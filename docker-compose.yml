@@ -1,0 +1,11 @@
+services:
+  nuskak:
+    build:
+      context: https://github.com/mohabtarig2/nuskak.git#main
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.nuskak.entrypoints=websecure"
+      - "traefik.http.routers.nuskak.rule=Host(`nuskak.com`) || Host(`www.nuskak.com`)"
+      - "traefik.http.routers.nuskak.tls.certresolver=letsencrypt"
+      - "traefik.http.services.nuskak.loadbalancer.server.port=80"
