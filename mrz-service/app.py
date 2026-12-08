@@ -14,6 +14,7 @@ from passporteye import read_mrz
 from PIL import Image
 from pydantic import BaseModel
 
+from fallback import read_fallback
 from viz import read_viz
 
 app = FastAPI()
@@ -47,12 +48,25 @@ def read(req: ReadRequest):
     try:
         mrz = read_mrz(io.BytesIO(data), save_roi=False)
     except Exception as exc:  # PassportEye raises on undecodable images
-        return {"found": False, "valid": False, "error": f"read_failed: {exc}"}
+        mrz = None
+        error = f"read_failed: {exc}"
+    else:
+        error = None
 
-    if mrz is None:
-        return {"found": False, "valid": False}
+    d = mrz.to_dict() if mrz is not None else None
+    # PassportEye كثيراً ما يقصّ بداية السطرين في صور الجواز الملتقطة بالجوال،
+    # فتنزاح كل الحقول. لو لم تتطابق أرقام التحقق نقرأ أسفل الصفحة بأنفسنا.
+    if d is None or (d.get("valid_score") or 0) < 100:
+        try:
+            alt = read_fallback(Image.open(io.BytesIO(data)))
+        except Exception:
+            alt = None
+        if alt is not None and alt[0].valid_score > ((d or {}).get("valid_score") or -1):
+            d = alt[0].to_dict()
+            d["raw_text"] = f"{alt[1]}\n{alt[2]}"
 
-    d = mrz.to_dict()
+    if d is None:
+        return {"found": False, "valid": False, **({"error": error} if error else {})}
 
     # الاسم الكامل ومكان الميلاد ومكان وتاريخ الإصدار من نص الصفحة نفسها
     try:

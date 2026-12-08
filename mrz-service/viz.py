@@ -10,8 +10,9 @@
 import re
 from datetime import date
 
+import numpy as np
 import pytesseract
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 
 LABELS = {
     "surname": [["surname"]],
@@ -33,6 +34,26 @@ OTHER_LABEL_WORDS = {"type", "code", "passport", "no", "nationality", "sex", "da
 
 MONTHS = {m: i + 1 for i, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"])}
 TOKEN = re.compile(r"^[A-Z][A-Z'\-]*$")
+
+
+def _lev(a: str, b: str) -> int:
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+def _like(word: str, label: str, multi: bool) -> bool:
+    """OCR يخطئ في حرف أو حرفين من العنوان («Bisth»، «fesue»). نتسامح فقط في
+    الكلمات الطويلة، وبحرفين فقط داخل عنوان من عدة كلمات (Place of …)."""
+    if word == label:
+        return True
+    if len(label) < 4:
+        return False
+    return _lev(word, label) <= (2 if multi and len(label) >= 5 else 1)
 
 
 def _norm(w: str) -> str:
@@ -80,7 +101,7 @@ def _find_labels(rows):
                 for i in range(len(ws) - len(v) + 1):
                     if any(j in used for j in range(i, i + len(v))):
                         continue
-                    if all(ws[i + k]["n"] == v[k] for k in range(len(v))):
+                    if all(_like(ws[i + k]["n"], v[k], len(v) > 1) for k in range(len(v))):
                         # «Name» وحدها: تجاهلها إن سبقتها Given/Sur
                         if v == ["name"] and i > 0 and ws[i - 1]["n"] in ("given", "sur", "full"):
                             continue
@@ -138,10 +159,19 @@ def _value_words(rows, lab, labels, page_w, max_lines):
 def _letters_value(lines, min_tokens=1):
     toks = []
     for ws in lines:
-        for t in _clean_tokens(ws):
-            t = t.upper().strip(".-/")
-            if TOKEN.match(t) and len(t) >= 2 and t.lower() not in OTHER_LABEL_WORDS:
+        for w in ws:
+            raw = w["t"]
+            if raw in ("/", "|", "!"):
+                break  # فاصل القيمة الإنجليزية عن العربية: «KSA / السعودية»
+            t = re.sub(r"[^A-Za-z'-]", "", raw)
+            # القيم مكتوبة بأحرف كبيرة؛ الأحرف الصغيرة غالباً قراءة خاطئة للعربي
+            if t and t == t.upper() and TOKEN.match(t) and len(t) >= 2 and t.lower() not in OTHER_LABEL_WORDS:
                 toks.append(t)
+            if re.search(r"[/|!]$", raw):
+                break
+        else:
+            continue
+        break
     return " ".join(toks) if len(toks) >= min_tokens else None
 
 
@@ -162,12 +192,28 @@ def _date_value(lines):
     return None
 
 
+def _flatten(img: Image.Image) -> Image.Image:
+    """يقسم على الخلفية المموّهة: يزيل الظل واللمعان (إصبع أو انحناء الجواز
+    يُعتّم جانباً من الصفحة فيضيع نص العمود كله)."""
+    a = np.asarray(img, dtype=np.float32)
+    bg = np.asarray(img.filter(ImageFilter.GaussianBlur(radius=max(8, img.width // 60))), dtype=np.float32)
+    return Image.fromarray(np.clip(a / (bg + 1.0) * 235.0, 0, 255).astype(np.uint8))
+
+
 def read_viz(image: Image.Image) -> dict:
     img = ImageOps.exif_transpose(image).convert("L")
     if img.width < 1600:
         k = 1600 / img.width
         img = img.resize((1600, round(img.height * k)), Image.LANCZOS)
-    img = ImageOps.autocontrast(img)
+    out = _read(ImageOps.autocontrast(img))
+    if len(out) < 4:
+        # قراءة ثانية بعد إزالة الظل، تكمل الحقول الناقصة فقط
+        for k, v in _read(_flatten(img)).items():
+            out.setdefault(k, v)
+    return {k: out[k] for k in ("full_name", "place_of_birth", "place_of_issue", "date_of_issue") if k in out}
+
+
+def _read(img: Image.Image) -> dict:
     rows = _lines(_words(img))
     labels = _find_labels(rows)
     out = {}
@@ -191,4 +237,4 @@ def read_viz(image: Image.Image) -> dict:
             out[key] = v
     if "full_name" not in out and out.get("given_names") and out.get("surname"):
         out["full_name"] = f"{out['given_names']} {out['surname']}"
-    return {k: out[k] for k in ("full_name", "place_of_birth", "place_of_issue", "date_of_issue") if k in out}
+    return out
