@@ -9,6 +9,7 @@ import { Button, Field, FileThumb, Flash, Notice, StatusBadge, statusLabel } fro
 import { PrintButton, Submit } from "@/components/client";
 import { editRequestAction, requestAction } from "@/app/actions/admin";
 import { FileDrop } from "@/components/upload";
+import { ImageViewer } from "@/components/viewer";
 
 const ACTIONS: Record<string, string> = {
   submitted: "أُرسل الطلب", charged: "خُصم المبلغ", forwarded: "حُوّل للمورّد", returned: "أُرجع للعميل", resubmitted: "أعاد العميل الإرسال",
@@ -154,10 +155,11 @@ export default async function AdminRequest({ params, searchParams }: { params: P
         <section className="card wide stack">
           <h2>بيانات المتقدم</h2>
           <div className="thumbs">
-            <FileThumb id={r.passportFileId} label="الجواز" mime={mime(r.passportFileId)} />
             <FileThumb id={r.photoFileId} label="الصورة الشخصية" mime={mime(r.photoFileId)} />
             {r.visaFileId ? <FileThumb id={r.visaFileId} label={`التأشيرة ${r.visaNumber ?? ""}`} mime={mime(r.visaFileId)} /> : null}
           </div>
+          <div className="nk-compare">
+            {r.passportFileId ? <aside className="nk-passport-side"><ImageViewer src={`/api/files/${r.passportFileId}`} mime={mime(r.passportFileId)} alt="صورة الجواز" tall /></aside> : <aside className="nk-passport-side"><div className="nk-viewer is-empty tall"><p>لا توجد صورة جواز.</p></div></aside>}
           {editable ? (
             <form action={editRequestAction} className="stack">
               <input type="hidden" name="id" value={r.id} />
@@ -196,6 +198,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
               {r.visaNumber ? <><dt>التأشيرة</dt><dd className="num">{r.visaNumber} · {dateOnly(r.visaIssuedAt)} → {dateOnly(r.visaExpiresAt)}</dd></> : null}
             </dl>
           )}
+          </div>
           <p className="caption">الإقرار: {r.eligAck ? `لم يُرحَّل: ${r.eligDeported === false ? "نعم" : "لا"} · لا تأشيرة سارية: ${r.eligActiveVisa === false ? "نعم" : "لا"} — ${r.eligByName}${r.eligAgencyName ? ` (${r.eligAgencyName})` : ""} · ${dateTime(r.eligAt)}` : "—"}</p>
         </section>
 

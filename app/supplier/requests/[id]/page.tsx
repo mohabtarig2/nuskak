@@ -7,6 +7,7 @@ import { Button, Field, FileThumb, Flash, Notice, StatusBadge } from "@/componen
 import { PrintButton, Submit } from "@/components/client";
 import { supplierAction } from "@/app/actions/supplier";
 import { FileDrop } from "@/components/upload";
+import { ImageViewer } from "@/components/viewer";
 
 function Op({ id, op }: { id: string; op: string }) {
   return <><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} /></>;
@@ -95,10 +96,11 @@ export default async function SupplierRequest({ params, searchParams }: { params
       <section className="card stack">
         <h2>بيانات المتقدم</h2>
         <div className="thumbs">
-          <FileThumb id={r.passportFileId} label="الجواز" mime={mime(r.passportFileId)} />
           <FileThumb id={r.photoFileId} label="الصورة الشخصية" mime={mime(r.photoFileId)} />
           {r.visaFileId ? <FileThumb id={r.visaFileId} label="التأشيرة" mime={mime(r.visaFileId)} /> : null}
         </div>
+        <div className="nk-compare">
+        {r.passportFileId ? <aside className="nk-passport-side"><ImageViewer src={`/api/files/${r.passportFileId}`} mime={mime(r.passportFileId)} alt="صورة الجواز" tall /></aside> : null}
         <dl className="dl">
           <dt>الاسم الكامل</dt><dd dir="ltr" style={{ textAlign: "right" }}>{r.fullName}</dd>
           <dt>رقم الجواز</dt><dd className="num" style={{ textAlign: "right" }}>{r.passportNo}</dd>
@@ -114,6 +116,7 @@ export default async function SupplierRequest({ params, searchParams }: { params
           <dt>البريد</dt><dd className="ltr" style={{ textAlign: "right" }}>{r.email}</dd>
           <dt>الهاتف</dt><dd className="num" style={{ textAlign: "right" }}>{r.phone}</dd>
         </dl>
+        </div>
       </section>
     </>
   );

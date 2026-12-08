@@ -2,6 +2,7 @@ import type { Nationality, VisaRequest } from "@prisma/client";
 import { Field, Notice } from "./ui";
 import { EligibilityCheck, Submit } from "./client";
 import { FileDrop, PassportDrop } from "./upload";
+import { PassportViewer } from "./viewer";
 import { isoDate } from "@/lib/format";
 
 type Mode = "new" | "draft" | "returned";
@@ -47,6 +48,9 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
 
       <section className="card">
         <h2>بيانات الجواز</h2>
+        <p className="caption">قارن كل حقل بصورة الجواز. اضغط الصورة لتكبيرها.</p>
+        <div className="nk-compare">
+        <PassportViewer initialId={r?.passportFileId} />
         <div className="grid g2">
           <Field label="الاسم الكامل كما في الجواز" name="fullName" ltr star defaultValue={d("fullName")} disabled={dis("fullName")} flag={flag("fullName")} hint="بالأحرف اللاتينية، مطابق لسطر MRZ." autoComplete="off" />
           <Field label="رقم الجواز" name="passportNo" ltr star defaultValue={d("passportNo")} disabled={dis("passportNo")} flag={flag("passportNo")} hint="أحرف وأرقام فقط." autoComplete="off" />
@@ -58,6 +62,7 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
           <Field label="تاريخ إصدار الجواز" name="passportIssuedAt" type="date" ltr star defaultValue={d("passportIssuedAt")} disabled={dis("passportIssuedAt")} flag={flag("passportIssuedAt")} />
           <Field label="تاريخ انتهاء الجواز" name="passportExpiry" type="date" ltr star defaultValue={d("passportExpiry")} disabled={dis("passportExpiry")} flag={flag("passportExpiry")} hint="المعتاد صلاحية 6 أشهر على الأقل." />
           <Field label="جهة الإصدار" name="issuer" star defaultValue={d("issuer")} disabled={dis("issuer")} flag={flag("issuer")} />
+        </div>
         </div>
       </section>
 

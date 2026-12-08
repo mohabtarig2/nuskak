@@ -312,3 +312,46 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
 .nk-combo-list li[aria-selected="true"]::before { content: "✓"; color: var(--gold-text); margin-inline-end: 6px; }
 .nk-combo-list li span:first-child { flex: 1; }
 .nk-combo-empty { color: var(--ink-muted); cursor: default !important; }
+
+/* ─── عارض صورة الجواز ─── */
+.nk-compare { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; margin-top: var(--space-4); }
+.nk-passport-side { position: sticky; top: 16px; min-width: 0; }
+@media (max-width: 1100px) { .nk-compare { grid-template-columns: 1fr; } .nk-passport-side { position: static; } }
+.nk-viewer { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-raised); }
+.nk-viewer-img { position: relative; display: grid; place-items: center; height: 340px; padding: 12px; border: 0; cursor: zoom-in;
+  background: repeating-conic-gradient(#00000006 0 25%, transparent 0 50%) 0 0 / 20px 20px, #EDE6D8; }
+.nk-viewer.tall .nk-viewer-img { height: min(62vh, 560px); }
+.nk-viewer-img img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 6px 24px #0000002e; transition: transform .2s; image-rendering: auto; }
+.nk-viewer-img img.is-side { max-width: min(100%, 62vh); max-height: 100%; }
+.nk-viewer-img:hover img { transform-origin: center; }
+.nk-viewer-zoom { position: absolute; bottom: 12px; inset-inline-start: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+  border-radius: var(--radius-pill); background: #14231Cd9; color: #F3EBDD; font-size: 13px; font-weight: 600; opacity: .9; transition: opacity .15s; }
+.nk-viewer-img:hover .nk-viewer-zoom, .nk-viewer-img:focus-visible .nk-viewer-zoom { opacity: 1; }
+.nk-viewer-bar { display: flex; gap: 4px; justify-content: flex-end; padding: 6px 8px; border-top: 1px solid var(--line); }
+.nk-viewer.is-empty, .nk-viewer.is-file { display: grid; place-items: center; text-align: center; padding: 24px; min-height: 220px; color: var(--ink-muted); border-style: dashed; }
+.nk-viewer.is-empty.tall { min-height: min(40vh, 360px); }
+.nk-viewer-file { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.nk-viewer-file .pdf { font: 800 20px var(--font-mono); color: var(--danger); }
+@media (max-width: 600px) { .nk-viewer-img, .nk-viewer.tall .nk-viewer-img { height: 260px; } }
+
+.nk-lightbox { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: #0d1511f2; color: #F3EBDD; }
+.nk-lb-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; flex-wrap: wrap; }
+.nk-lb-title { font-weight: 700; }
+.nk-lb-tools { display: flex; align-items: center; gap: 6px; }
+.nk-lb-tools button { min-width: 40px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #F3EBDD33; background: #F3EBDD14;
+  color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.nk-lb-tools button:hover:not(:disabled) { background: #F3EBDD2e; }
+.nk-lb-tools button:disabled { opacity: .35; cursor: default; }
+.nk-lb-close { background: #D9A852 !important; color: #14231C !important; border-color: #D9A852 !important; }
+.nk-lb-zoom { min-width: 52px; text-align: center; font-family: var(--font-mono); font-size: 14px; }
+.nk-lb-stage { flex: 1; position: relative; overflow: hidden; display: grid; place-items: center; touch-action: none; cursor: zoom-in; user-select: none; }
+.nk-lb-stage.is-zoomed { cursor: grab; }
+.nk-lb-stage.is-zoomed:active { cursor: grabbing; }
+.nk-lb-stage img { max-width: 94vw; max-height: calc(100vh - 120px); object-fit: contain; transform-origin: center; will-change: transform; border-radius: 4px; }
+.nk-lb-stage img.is-side { max-width: calc(100vh - 120px); max-height: 94vw; }
+.nk-lb-hint { text-align: center; font-size: 13px; padding: 8px; color: #D9C9A8; }
+@media (max-width: 600px) { .nk-lb-hint { display: none; } .nk-lb-title { display: none; } }
+.nk-lightbox:focus { outline: none; }
+.nk-lightbox { background: #0d1511; }
+.nk-lb-bar, .nk-lb-hint { background: #0d1511; position: relative; z-index: 2; }
+.nk-field.is-ocr .nk-label::after { white-space: nowrap; display: inline-block; }

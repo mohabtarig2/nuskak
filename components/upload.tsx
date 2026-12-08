@@ -80,6 +80,7 @@ export type FileDropProps = {
   existing?: { id: string; mime?: string } | null;
   compact?: boolean;
   onUploaded?: (f: { id: string; mime: string }) => void;
+  onCleared?: () => void;
 };
 
 export function FileDrop(p: FileDropProps) {
@@ -132,6 +133,7 @@ export function FileDrop(p: FileDropProps) {
   }
 
   function reset() {
+    p.onCleared?.();
     setId("");
     setSt({ s: "idle" });
     if (input.current) input.current.value = "";
@@ -223,6 +225,7 @@ export function PassportDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
   const [read, setRead] = useState<Read>({ status: "idle" });
 
   async function onUploaded(f: { id: string; mime: string }) {
+    window.dispatchEvent(new CustomEvent("nk:passport", { detail: f }));
     if (f.mime === "application/pdf") return setRead({ status: "fail", msg: "القراءة التلقائية تعمل مع صور الجواز فقط. أدخل البيانات يدوياً، أو ارفع صورة بدل PDF." });
     setRead({ status: "reading" });
     try {
@@ -255,6 +258,7 @@ export function PassportDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
   return (
     <div ref={box} className="stack-6">
       <FileDrop {...p} kind="passport" onUploaded={onUploaded}
+        onCleared={() => { setRead({ status: "idle" }); window.dispatchEvent(new CustomEvent("nk:passport", { detail: null })); }}
         hint={p.hint ?? "صورة واضحة لصفحة البيانات كاملة، والسطرين السفليين ظاهرين. نقرأ البيانات تلقائياً."} />
       {read.status === "reading" ? <div className="nk-notice nk-notice-info" role="status"><div className="nk-notice-title"><span className="spin" aria-hidden /> نقرأ بيانات الجواز…</div></div> : null}
       {read.status === "fail" ? <div className="nk-notice nk-notice-warning" role="status"><div className="nk-notice-body">{read.msg}</div></div> : null}
