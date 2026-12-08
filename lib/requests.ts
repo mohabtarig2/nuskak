@@ -88,6 +88,17 @@ export async function passportChecks(tx: Tx | typeof db, passportNo: string, exc
   return null;
 }
 
+/** فحص منطقية تواريخ الجواز قبل الإرسال (نفس فحص الفورم، على الخادم) */
+export function passportDateProblem(r: Pick<VisaRequest, "birthDate" | "passportIssuedAt" | "passportExpiry">) {
+  const today = new Date(new Date().toISOString().slice(0, 10));
+  if (r.passportExpiry && r.passportExpiry < today) return "الجواز منتهي الصلاحية. لا يمكن التقديم بجواز منتهٍ.";
+  if (r.birthDate && r.birthDate > today) return "تاريخ الميلاد في المستقبل. راجعه.";
+  if (r.passportIssuedAt && r.passportIssuedAt > today) return "تاريخ إصدار الجواز في المستقبل. راجعه.";
+  if (r.passportIssuedAt && r.passportExpiry && r.passportIssuedAt >= r.passportExpiry) return "تاريخ إصدار الجواز بعد تاريخ انتهائه. راجع التاريخين.";
+  if (r.birthDate && r.passportIssuedAt && r.birthDate >= r.passportIssuedAt) return "تاريخ إصدار الجواز قبل تاريخ الميلاد. راجع التاريخين.";
+  return null;
+}
+
 const REQUIRED: (keyof VisaRequest)[] = [
   "passportFileId", "photoFileId", "fullName", "passportNo", "nationality", "birthDate", "gender", "birthPlace",
   "passportIssuedAt", "passportExpiry", "issuer", "occupation", "maritalStatus", "email", "phone",
@@ -117,6 +128,8 @@ export async function submitRequest(id: string, currency: string, actor: Actor) 
     need(r.status === "draft", "الطلب أُرسل من قبل.");
     const miss = missingFields(r);
     need(!miss.length, `أكمل الحقول: ${miss.join("، ")}.`);
+    const dateErr = passportDateProblem(r);
+    need(!dateErr, dateErr!);
     need(r.eligDeported === false && r.eligActiveVisa === false, "المتقدم غير مؤهل حسب شروط التقديم. الطلب لن يُرسل.");
     need(r.eligAck, "الإقرار إلزامي قبل الإرسال.");
     const nat = await tx.nationality.findUnique({ where: { code: r.nationality } });
@@ -292,6 +305,8 @@ export async function customerResubmit(id: string, actor: Actor) {
     need(r.status === "returned", "الطلب ليس مُرجعاً للتعديل.");
     const miss = missingFields(r);
     need(!miss.length, `أكمل الحقول: ${miss.join("، ")}.`);
+    const dateErr = passportDateProblem(r);
+    need(!dateErr, dateErr!);
     const check = await passportChecks(tx, r.passportNo, r.id);
     need(!check, check!);
     await tx.visaRequest.update({ where: { id }, data: { status: "under_review", returnedFields: [], returnDeadline: null } });

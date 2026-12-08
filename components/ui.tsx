@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { RequestStatus } from "@prisma/client";
 import { SearchSelect } from "./search-select";
+import { DateParts, type DateCheck } from "./date-parts";
 
 const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
 
@@ -47,6 +48,8 @@ type FieldProps = {
   star?: boolean;
   /** قائمة بحث بالكتابة — تلقائياً عند أكثر من 6 خيارات */
   search?: boolean;
+  /** تاريخ بثلاث خانات (يوم/شهر/سنة) مع فحص المعنى: ميلاد، إصدار، انتهاء */
+  parts?: DateCheck | true;
 };
 
 export function Field(p: FieldProps) {
@@ -58,7 +61,12 @@ export function Field(p: FieldProps) {
     defaultValue: p.type === "file" ? undefined : (p.defaultValue ?? undefined) as string | undefined,
   };
   let control: ReactNode;
-  if (p.options && (p.search ?? p.options.length > 6)) {
+  if (p.type === "date" && p.parts) {
+    control = (
+      <DateParts id={id} name={p.name} defaultValue={p.defaultValue == null ? null : String(p.defaultValue)} required={p.required}
+        disabled={p.disabled} check={p.parts === true ? undefined : p.parts} describedBy={desc} invalid={!!p.error} />
+    );
+  } else if (p.options && (p.search ?? p.options.length > 6)) {
     control = (
       <SearchSelect id={id} name={p.name} required={p.required} disabled={p.disabled} placeholder={p.placeholder} describedBy={desc} invalid={!!p.error}
         defaultValue={p.defaultValue == null ? null : String(p.defaultValue)}

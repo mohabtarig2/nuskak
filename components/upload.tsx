@@ -91,7 +91,10 @@ export function FileDrop(p: FileDropProps) {
   const [id, setId] = useState("");
   const [over, setOver] = useState(false);
   const [badThumb, setBadThumb] = useState(false);
-  const [cropping, setCropping] = useState(false);
+  const [cropping, setCropping] = useState<false | "first" | "again">(false);
+  const cam = useRef<HTMLInputElement>(null);
+  // الجواز والصورة الشخصية: نافذة القص تفتح أول ما يختار الصورة، قبل الرفع والقراءة
+  const autoCrop = p.kind === "passport" || p.kind === "photo";
   const orig = useRef<File | null>(null); // الملف الأصلي: القص دائماً منه، فيقدر يعيد القص بحرية
   const proxy = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -107,9 +110,14 @@ export function FileDrop(p: FileDropProps) {
   const lastPreview = useRef<string | undefined>(undefined);
   useEffect(() => () => { if (lastPreview.current) URL.revokeObjectURL(lastPreview.current); }, []);
 
-  async function handle(file?: File | null, cropped = false) {
+  /** stage: new = ملف اختاره للتو، cropped = بعد القص، asis = رفض القص فنرفع الأصل */
+  async function handle(file?: File | null, stage: "new" | "cropped" | "asis" = "new") {
     if (!file || p.disabled) return;
-    if (!cropped) orig.current = file.type.startsWith("image/") ? file : null;
+    const cropped = stage === "cropped";
+    if (stage === "new") {
+      orig.current = file.type.startsWith("image/") ? file : null;
+      if (orig.current && autoCrop) { setCropping("first"); return; }
+    }
     const shown = orig.current?.name ?? file.name;
     const fromSize = orig.current?.size ?? file.size;
     const okType = file.type.startsWith("image/") || (prof.pdf && file.type === "application/pdf");
@@ -166,7 +174,7 @@ export function FileDrop(p: FileDropProps) {
             <div className="caption">{st.to < st.from ? <>ضُغطت من {fmtSize(st.from)} إلى <strong>{fmtSize(st.to)}</strong></> : fmtSize(st.to)}</div>
           </div>
           <div className="nk-drop-actions">
-            {orig.current && !st.pdf ? <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm nk-crop-btn" onClick={() => setCropping(true)}><CropIcon /> قص</button> : null}
+            {orig.current && !st.pdf ? <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm nk-crop-btn" onClick={() => setCropping("again")}><CropIcon /> قص</button> : null}
             <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" onClick={() => input.current?.click()}>استبدل</button>
             <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" onClick={reset} aria-label={`احذف ${p.label}`}>احذف</button>
           </div>
@@ -183,7 +191,7 @@ export function FileDrop(p: FileDropProps) {
           </div>
         </div>
       ) : (
-        <label
+        <label htmlFor={`${uid}-f`}
           className={`nk-drop${over ? " is-over" : ""}${p.disabled ? " is-disabled" : ""}${st.s === "error" ? " is-error" : ""}`}
           onDragOver={(e) => { e.preventDefault(); if (!p.disabled) setOver(true); }}
           onDragLeave={() => setOver(false)}
@@ -199,7 +207,11 @@ export function FileDrop(p: FileDropProps) {
               <div className="caption">{existingUrl ? "الملف الحالي — غير مطلوب تعديله." : "غير متاح."}</div>
             ) : (
               <>
-                <div className="nk-drop-cta">{existingUrl ? "مرفوع. اسحب ملفاً جديداً هنا لاستبداله" : "اسحب الملف هنا"} <span>أو <u>اختر من جهازك</u></span></div>
+                <div className="nk-drop-cta"><span className="nk-drop-drag">{existingUrl ? "مرفوع. اسحب ملفاً جديداً هنا لاستبداله، أو:" : "اسحب الصورة هنا، أو:"}</span><span className="nk-drop-tap">{existingUrl ? "مرفوع. لاستبداله:" : "ارفع الصورة:"}</span></div>
+                <div className="nk-drop-btns">
+                  <span className="nk-btn nk-btn-primary nk-btn-sm"><FolderIcon /> اختر من جهازك</span>
+                  <button type="button" className="nk-btn nk-btn-secondary nk-btn-sm nk-drop-cam" onClick={(e) => { e.preventDefault(); e.stopPropagation(); cam.current?.click(); }}><CameraIcon /> صوّر الآن</button>
+                </div>
                 <div className="caption">{p.hint ?? (prof.pdf ? "صورة أو PDF — حتى 8 ميجا. الصور تُضغط تلقائياً." : "صورة JPG أو PNG — تُضغط تلقائياً.")}</div>
               </>
             )}
@@ -212,11 +224,17 @@ export function FileDrop(p: FileDropProps) {
         aria-labelledby={`${uid}-l`} tabIndex={st.s === "done" || busy ? -1 : 0}
         onChange={(e) => handle(e.target.files?.[0])}
         onClick={(e) => { (e.target as HTMLInputElement).value = ""; }} />
+      {/* الكاميرا مباشرة (في الجوال) */}
+      <input ref={cam} type="file" accept="image/*" capture="environment" className="nk-drop-input" tabIndex={-1} aria-hidden disabled={p.disabled}
+        onChange={(e) => handle(e.target.files?.[0])}
+        onClick={(e) => { (e.target as HTMLInputElement).value = ""; }} />
       <input ref={proxy} className="nk-drop-proxy" tabIndex={-1} aria-hidden value={id} onChange={() => {}} />
       {cropping && orig.current ? (
         <CropModal file={orig.current} title={p.label} aspects={ASPECTS[p.kind === "passport" ? "passport" : p.kind === "photo" ? "photo" : "doc"]}
-          onCancel={() => setCropping(false)}
-          onApply={(f) => { setCropping(false); handle(f, true); }} />
+          hint={p.kind === "passport" ? "حدّد صفحة البيانات كاملة مع السطرين السفليين (<<<)، ودوّرها لو مقلوبة — القراءة تكون أدق." : p.kind === "photo" ? "حدّد الوجه والكتفين. «صورة جواز 4.5×3.5» تعطيك المقاس المعتاد." : undefined}
+          cancelLabel={cropping === "first" ? "ارفعها بدون قص" : "إلغاء"}
+          onCancel={() => { const first = cropping === "first"; setCropping(false); if (first) handle(orig.current, "asis"); }}
+          onApply={(f) => { setCropping(false); handle(f, "cropped"); }} />
       ) : null}
     </div>
   );
@@ -304,6 +322,12 @@ function UploadIcon() {
 }
 function CropIcon() {
   return <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" /></svg>;
+}
+function FolderIcon() {
+  return <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>;
+}
+function CameraIcon() {
+  return <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" /></svg>;
 }
 function CheckIcon() {
   return <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>;

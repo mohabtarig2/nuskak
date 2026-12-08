@@ -404,3 +404,33 @@ select.nk-input { appearance: none; -webkit-appearance: none; padding-inline-end
 /* عنوان «شروط التقديم» داخل البطاقة بدل ما يطلع على حدّها */
 .nk-elig > legend.nk-elig-title { float: inline-start; width: 100%; padding: 0; margin: 0; }
 .nk-label .nk-req { margin-inline-start: 4px; }
+
+/* تاريخ بثلاث خانات */
+.nk-date-wrap { display: flex; flex-direction: column; gap: 6px; }
+.nk-date { display: flex; align-items: flex-start; gap: 6px; justify-content: flex-start; }
+.nk-date-part { display: flex; align-items: flex-start; gap: 6px; flex: 1 1 0; min-width: 0; }
+.nk-date-part.p2 { flex: 1.6 1 0; }
+.nk-date-part > .nk-input { width: 100%; min-width: 0; text-align: center; padding: 0 6px; font-family: var(--font-mono); font-size: 17px; letter-spacing: .5px; }
+.nk-date-part { position: relative; padding-bottom: 18px; }
+.nk-date-cap { position: absolute; bottom: 0; inset-inline: 0; text-align: center; font-size: 11px; color: var(--ink-muted); line-height: 16px; }
+.nk-date-part:has(.nk-date-sep) .nk-date-cap { inset-inline-start: 16px; }
+.nk-date-sep { line-height: 44px; color: var(--ink-muted); font-weight: 700; flex: none; width: 10px; text-align: center; }
+.nk-date.is-bad .nk-input { border-color: var(--danger); border-width: 2px; }
+.nk-date.is-disabled { opacity: .8; }
+.nk-date-msg { font-size: 13px; line-height: 20px; font-weight: 600; }
+.nk-date-msg.is-error { color: var(--danger); }
+.nk-date-msg.is-warn { color: var(--warning); }
+.nk-date-msg.is-ok { color: var(--success); font-weight: 500; }
+
+/* أزرار الرفع: من الجهاز دائماً، والكاميرا في الأجهزة اللمسية */
+.nk-drop-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 4px 2px; }
+.nk-drop-btns .nk-btn { display: inline-flex; align-items: center; gap: 6px; pointer-events: none; }
+.nk-drop-btns button.nk-btn { pointer-events: auto; }
+.nk-drop:hover .nk-drop-btns span.nk-btn { border-color: var(--gold); }
+.nk-drop-tap, .nk-drop-cam { display: none !important; }
+@media (pointer: coarse) {
+  .nk-drop-drag { display: none; }
+  .nk-drop-tap { display: inline !important; }
+  .nk-drop-cam { display: inline-flex !important; }
+}
+.nk-crop-guide { background: #D9A85222; color: #F3EBDD; border-block: 1px solid #D9A85255; padding: 8px 16px; font-size: 14px; text-align: center; position: relative; z-index: 2; }

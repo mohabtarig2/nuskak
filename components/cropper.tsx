@@ -46,8 +46,12 @@ function drag(mode: string, r: R, dx: number, dy: number, ratio: number | null):
   return { x: l, y: t, w: rt - l, h: b - t };
 }
 
-export function CropModal({ file, title, aspects, onApply, onCancel }: {
+export function CropModal({ file, title, aspects, onApply, onCancel, hint, cancelLabel = "إلغاء" }: {
   file: File; title: string; aspects: Aspect[]; onApply: (f: File) => void; onCancel: () => void;
+  /** إرشاد خاص بنوع الصورة يظهر فوق الصورة */
+  hint?: string;
+  /** نص زر الإلغاء — أول مرة: «ارفعها بدون قص» */
+  cancelLabel?: string;
 }) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -190,6 +194,7 @@ export function CropModal({ file, title, aspects, onApply, onCancel }: {
         </div>
       </div>
 
+      {hint ? <div className="nk-crop-guide" role="note">{hint}</div> : null}
       <div className="nk-crop-stage">
         {err ? <div className="nk-crop-err" role="alert">{err}</div> : !url ? <span className="spin" aria-hidden /> : (
           <div ref={wrap} className="nk-crop-wrap" dir="ltr" onPointerDown={down("new")} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
@@ -212,7 +217,7 @@ export function CropModal({ file, title, aspects, onApply, onCancel }: {
           {dim.W ? <span className="nk-crop-size">{Math.round(r.w * dim.W)} × {Math.round(r.h * dim.H)}</span> : null}
         </div>
         <div className="nk-lb-tools">
-          <button type="button" onClick={onCancel}>إلغاء</button>
+          <button type="button" onClick={onCancel}>{cancelLabel}</button>
           <button ref={applyBtn} type="button" className="nk-lb-close" onClick={apply} disabled={!url || busy}>{busy ? "…" : "قص واعتمد"}</button>
         </div>
       </div>
