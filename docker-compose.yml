@@ -23,8 +23,9 @@ services:
       retries: 20
 
   migrate:
-    # يبني من آخر كود في GitHub مع كل نشر، بدل إعادة استخدام صورة قديمة
-    pull_policy: build
+    # السيرفر لا يبني: يسحب الصورة الجاهزة التي يبنيها GitHub Actions (.github/workflows/images.yml)
+    # IMAGE_TAG = رقم الـ commit المراد نشره. محلياً: docker compose build يبني من الكود.
+    image: ghcr.io/mohabtarig2/nuskak-migrate:${IMAGE_TAG:-latest}
     build:
       <<: *build
       target: migrate
@@ -39,14 +40,14 @@ services:
 
   # قارئ جواز السفر (MRZ) — داخلي فقط، صور الجوازات لا تخرج من السيرفر
   mrz:
-    pull_policy: build
+    image: ghcr.io/mohabtarig2/nuskak-mrz:${IMAGE_TAG:-latest}
     build:
       context: ${MRZ_CONTEXT:-https://github.com/mohabtarig2/nuskak.git#main:mrz-service}
     restart: unless-stopped
     mem_limit: 768m
 
   app:
-    pull_policy: build
+    image: ghcr.io/mohabtarig2/nuskak-app:${IMAGE_TAG:-latest}
     build:
       <<: *build
       target: runner
