@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { Field } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { createAccountAction } from "@/app/actions/admin";
+import { COUNTRIES } from "@/lib/countries";
 
 export async function AccountCreateForm({ kind, join }: { kind: "AGENCY" | "SUPPLIER"; join?: { id: string; name: string; contactName: string | null; email: string; phone: string; country: string; city: string; agencyType: string } }) {
   const groups = kind === "AGENCY" ? await db.pricingGroup.findMany({ orderBy: { name: "asc" } }) : [];
@@ -15,7 +16,7 @@ export async function AccountCreateForm({ kind, join }: { kind: "AGENCY" | "SUPP
         <Field label="اسم المسؤول" name="contactName" defaultValue={join?.contactName} />
         <Field label="البريد (اسم الدخول)" name="email" type="email" required ltr defaultValue={join?.email} />
         <Field label="الهاتف / واتساب" name="phone" ltr defaultValue={join?.phone} />
-        <Field label="الدولة" name="country" defaultValue={join?.country} />
+        <Field label="الدولة" name="country" defaultValue={join?.country} options={COUNTRIES} search />
         <Field label="المدينة" name="city" defaultValue={join?.city} />
       </div>
       {groups.length ? (

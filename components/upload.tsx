@@ -1,0 +1,287 @@
+"use client";
+import { useEffect, useId, useRef, useState, type DragEvent } from "react";
+
+/* ─────────────────────────────────────────────
+ * رفع الملفات: سحب وإفلات + ضغط الصورة في المتصفح + مؤشر تقدّم
+ * القيمة المرسلة مع الفورم = معرّف الملف بعد رفعه (حقل مخفي بنفس الاسم)
+ * ───────────────────────────────────────────── */
+
+export type UploadKind = "passport" | "photo" | "visa" | "receipt" | "join" | "doc";
+
+const PROFILE: Record<UploadKind, { maxDim: number; quality: number; pdf: boolean }> = {
+  passport: { maxDim: 2000, quality: 0.86, pdf: true }, // دقة كافية لقراءة سطري MRZ
+  photo: { maxDim: 900, quality: 0.85, pdf: false },
+  visa: { maxDim: 2000, quality: 0.85, pdf: true },
+  receipt: { maxDim: 1600, quality: 0.8, pdf: true },
+  join: { maxDim: 1800, quality: 0.82, pdf: true },
+  doc: { maxDim: 1800, quality: 0.82, pdf: true },
+};
+
+const MAX = 8 * 1024 * 1024;
+
+export const fmtSize = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} ميجا` : `${Math.max(1, Math.round(n / 1024))} كيلو`);
+
+/** تصغير الأبعاد وضغط JPEG. لا يكبّر الملف أبداً */
+async function compress(file: File, maxDim: number, quality: number): Promise<File> {
+  if (!file.type.startsWith("image/")) return file;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const ctx = c.getContext("2d");
+    if (!ctx) return file;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bmp, 0, 0, w, h);
+    bmp.close();
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", quality));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
+function send(file: File, kind: UploadKind, onProgress: (p: number) => void) {
+  return new Promise<{ id: string; mime: string; size: number }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/upload?kind=${kind}`);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => {
+      let body: { id?: string; mime?: string; size?: number; error?: string } = {};
+      try { body = JSON.parse(xhr.responseText); } catch { /* */ }
+      if (xhr.status >= 200 && xhr.status < 300 && body.id) resolve({ id: body.id, mime: body.mime!, size: body.size! });
+      else reject(new Error(body.error || "تعذّر الرفع. حاول مرة أخرى."));
+    };
+    xhr.onerror = () => reject(new Error("انقطع الاتصال أثناء الرفع. حاول مرة أخرى."));
+    const fd = new FormData();
+    fd.append("file", file);
+    xhr.send(fd);
+  });
+}
+
+type State =
+  | { s: "idle" }
+  | { s: "prep"; name: string }
+  | { s: "up"; name: string; pct: number; preview?: string }
+  | { s: "done"; name: string; preview?: string; pdf: boolean; from: number; to: number }
+  | { s: "error"; msg: string };
+
+export type FileDropProps = {
+  name: string;
+  label: string;
+  hint?: string;
+  kind: UploadKind;
+  required?: boolean;
+  disabled?: boolean;
+  flag?: boolean;
+  existing?: { id: string; mime?: string } | null;
+  compact?: boolean;
+  onUploaded?: (f: { id: string; mime: string }) => void;
+};
+
+export function FileDrop(p: FileDropProps) {
+  const uid = useId();
+  const prof = PROFILE[p.kind];
+  const [st, setSt] = useState<State>({ s: "idle" });
+  const [id, setId] = useState("");
+  const [over, setOver] = useState(false);
+  const [badThumb, setBadThumb] = useState(false);
+  const proxy = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const accept = prof.pdf ? "image/jpeg,image/png,image/webp,image/*,application/pdf" : "image/jpeg,image/png,image/webp,image/*";
+  const needs = p.required && !p.existing;
+
+  // التحقق قبل الإرسال: لا يمر الفورم أثناء الرفع أو بدون ملف إلزامي
+  useEffect(() => {
+    const msg = st.s === "prep" || st.s === "up" ? `انتظر حتى يكتمل رفع «${p.label}».` : needs && !id ? `ارفع ${p.label}.` : "";
+    proxy.current?.setCustomValidity(msg);
+  }, [st.s, id, needs, p.label]);
+
+  const lastPreview = useRef<string | undefined>(undefined);
+  useEffect(() => () => { if (lastPreview.current) URL.revokeObjectURL(lastPreview.current); }, []);
+
+  async function handle(file?: File | null) {
+    if (!file || p.disabled) return;
+    const okType = file.type.startsWith("image/") || (prof.pdf && file.type === "application/pdf");
+    if (!okType) return setSt({ s: "error", msg: prof.pdf ? "الصيغ المسموحة: صورة (JPG / PNG) أو PDF." : "الصيغ المسموحة: صورة JPG أو PNG." });
+    setId("");
+    setSt({ s: "prep", name: file.name });
+    const small = await compress(file, prof.maxDim, prof.quality);
+    if (small.size > MAX) return setSt({ s: "error", msg: `الملف ${fmtSize(small.size)} — الحد الأقصى 8 ميجا.` });
+    if (lastPreview.current) URL.revokeObjectURL(lastPreview.current);
+    const preview = small.type.startsWith("image/") ? URL.createObjectURL(small) : undefined;
+    lastPreview.current = preview;
+    setSt({ s: "up", name: file.name, pct: 0, preview });
+    try {
+      const r = await send(small, p.kind, (pct) => setSt((o) => (o.s === "up" ? { ...o, pct } : o)));
+      setId(r.id);
+      setSt({ s: "done", name: file.name, preview, pdf: r.mime === "application/pdf", from: file.size, to: small.size });
+      p.onUploaded?.({ id: r.id, mime: r.mime });
+    } catch (e) {
+      setSt({ s: "error", msg: (e as Error).message });
+    }
+  }
+
+  function onDrop(e: DragEvent) {
+    e.preventDefault();
+    setOver(false);
+    handle(e.dataTransfer.files?.[0]);
+  }
+
+  function reset() {
+    setId("");
+    setSt({ s: "idle" });
+    if (input.current) input.current.value = "";
+  }
+
+  const busy = st.s === "prep" || st.s === "up";
+  const existingUrl = p.existing ? `/api/files/${p.existing.id}` : null;
+
+  return (
+    <div className={`nk-field nk-drop-field${p.compact ? " compact" : ""}`}>
+      <div className="nk-label" id={`${uid}-l`}>
+        <span className={p.flag ? "field-flag" : undefined}>{p.label}</span>
+        {p.required ? <span className="nk-req" aria-hidden> *</span> : null}
+      </div>
+      <input type="hidden" name={p.name} value={id} />
+
+      {st.s === "done" ? (
+        <div className="nk-drop is-done" role="status">
+          <div className="nk-drop-thumb">{st.pdf ? <span className="pdf">PDF</span> : st.preview ? <img src={st.preview} alt="" /> : null}</div>
+          <div className="nk-drop-info">
+            <div className="nk-drop-ok"><CheckIcon /> تم الرفع</div>
+            <div className="nk-drop-name" dir="auto">{st.name}</div>
+            <div className="caption">{st.to < st.from ? <>ضُغطت من {fmtSize(st.from)} إلى <strong>{fmtSize(st.to)}</strong></> : fmtSize(st.to)}</div>
+          </div>
+          <div className="nk-drop-actions">
+            <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" onClick={() => input.current?.click()}>استبدل</button>
+            <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" onClick={reset} aria-label={`احذف ${p.label}`}>احذف</button>
+          </div>
+        </div>
+      ) : busy ? (
+        <div className="nk-drop is-busy" role="status" aria-live="polite">
+          <div className="nk-drop-thumb">{st.s === "up" && st.preview ? <img src={st.preview} alt="" /> : <span className="spin" aria-hidden />}</div>
+          <div className="nk-drop-info">
+            <div className="nk-drop-name" dir="auto">{st.name}</div>
+            <div className="caption">{st.s === "prep" ? "نجهّز الصورة ونقلّل حجمها…" : `جارٍ الرفع… ${st.pct}%`}</div>
+            <div className="nk-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={st.s === "up" ? st.pct : 0} aria-labelledby={`${uid}-l`}>
+              <span style={{ width: `${st.s === "up" ? Math.max(4, st.pct) : 4}%` }} className={st.s === "prep" ? "indeterminate" : undefined} />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <label
+          className={`nk-drop${over ? " is-over" : ""}${p.disabled ? " is-disabled" : ""}${st.s === "error" ? " is-error" : ""}`}
+          onDragOver={(e) => { e.preventDefault(); if (!p.disabled) setOver(true); }}
+          onDragLeave={() => setOver(false)}
+          onDrop={onDrop}
+        >
+          {existingUrl ? (
+            <a className="nk-drop-thumb" href={existingUrl} target="_blank" rel="noreferrer" title="افتح الملف الحالي" onClick={(e) => e.stopPropagation()}>
+              {p.existing?.mime === "application/pdf" || badThumb ? <span className="pdf">ملف</span> : <img src={existingUrl} alt="" onError={() => setBadThumb(true)} />}
+            </a>
+          ) : <UploadIcon />}
+          <div className="nk-drop-info">
+            {p.disabled ? (
+              <div className="caption">{existingUrl ? "الملف الحالي — غير مطلوب تعديله." : "غير متاح."}</div>
+            ) : (
+              <>
+                <div className="nk-drop-cta">{existingUrl ? "مرفوع. اسحب ملفاً جديداً هنا لاستبداله" : "اسحب الملف هنا"} <span>أو <u>اختر من جهازك</u></span></div>
+                <div className="caption">{p.hint ?? (prof.pdf ? "صورة أو PDF — حتى 8 ميجا. الصور تُضغط تلقائياً." : "صورة JPG أو PNG — تُضغط تلقائياً.")}</div>
+              </>
+            )}
+            {st.s === "error" ? <div className="nk-error" role="alert">{st.msg}</div> : null}
+          </div>
+        </label>
+      )}
+
+      <input ref={input} id={`${uid}-f`} type="file" accept={accept} className="nk-drop-input" disabled={p.disabled}
+        aria-labelledby={`${uid}-l`} tabIndex={st.s === "done" || busy ? -1 : 0}
+        onChange={(e) => handle(e.target.files?.[0])}
+        onClick={(e) => { (e.target as HTMLInputElement).value = ""; }} />
+      <input ref={proxy} className="nk-drop-proxy" tabIndex={-1} aria-hidden value={id} onChange={() => {}} />
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────
+ * جواز السفر: بعد الرفع تُقرأ البيانات تلقائياً وتُعبّأ الحقول للمراجعة
+ * ───────────────────────────────────────────── */
+
+const LABELS: Record<string, string> = {
+  fullName: "الاسم الكامل", passportNo: "رقم الجواز", nationality: "الجنسية", birthDate: "تاريخ الميلاد",
+  gender: "الجنس", passportExpiry: "تاريخ انتهاء الجواز", issuer: "جهة الإصدار",
+};
+
+type Read = { status: "idle" } | { status: "reading" } | { status: "ok"; filled: string[]; unsure: string[]; skipped: string[] } | { status: "fail"; msg: string };
+
+export function PassportDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
+  const box = useRef<HTMLDivElement>(null);
+  const [read, setRead] = useState<Read>({ status: "idle" });
+
+  async function onUploaded(f: { id: string; mime: string }) {
+    if (f.mime === "application/pdf") return setRead({ status: "fail", msg: "القراءة التلقائية تعمل مع صور الجواز فقط. أدخل البيانات يدوياً، أو ارفع صورة بدل PDF." });
+    setRead({ status: "reading" });
+    try {
+      const res = await fetch("/api/passport/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileId: f.id }) });
+      const r = await res.json();
+      if (r.status !== "ok") {
+        return setRead({ status: "fail", msg: r.status === "offline" ? "خدمة القراءة التلقائية غير متاحة الآن. أدخل البيانات يدوياً." : "ما قدرنا نقرأ سطري الجواز السفليين. تأكد أن الصورة واضحة وكاملة، أو أدخل البيانات يدوياً." });
+      }
+      const form = box.current?.closest("form");
+      if (!form) return;
+      const filled: string[] = [], skipped: string[] = [];
+      form.querySelectorAll(".nk-field.is-ocr").forEach((el) => el.classList.remove("is-ocr", "is-unsure"));
+      for (const [k, v] of Object.entries(r.fields as Record<string, string>)) {
+        const el = form.elements.namedItem(k);
+        if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement) || el.disabled) continue;
+        el.value = v;
+        el.dispatchEvent(new Event("nk:set"));
+        if (el.value !== v) { skipped.push(k); continue; }
+        const wrap = el.closest(".nk-field");
+        wrap?.classList.add("is-ocr");
+        if ((r.unsure as string[]).includes(k)) wrap?.classList.add("is-unsure");
+        filled.push(k);
+      }
+      setRead({ status: "ok", filled, unsure: (r.unsure as string[]).filter((k) => filled.includes(k)), skipped });
+    } catch {
+      setRead({ status: "fail", msg: "تعذّرت القراءة التلقائية. أدخل البيانات يدوياً." });
+    }
+  }
+
+  return (
+    <div ref={box} className="stack-6">
+      <FileDrop {...p} kind="passport" onUploaded={onUploaded}
+        hint={p.hint ?? "صورة واضحة لصفحة البيانات كاملة، والسطرين السفليين ظاهرين. نقرأ البيانات تلقائياً."} />
+      {read.status === "reading" ? <div className="nk-notice nk-notice-info" role="status"><div className="nk-notice-title"><span className="spin" aria-hidden /> نقرأ بيانات الجواز…</div></div> : null}
+      {read.status === "fail" ? <div className="nk-notice nk-notice-warning" role="status"><div className="nk-notice-body">{read.msg}</div></div> : null}
+      {read.status === "ok" ? (
+        <div className="nk-notice nk-notice-success" role="status">
+          <div className="nk-notice-title">قرأنا {read.filled.length} حقول من الجواز — راجعها قبل الإرسال</div>
+          <div className="nk-notice-body stack-6">
+            <div>{read.filled.map((k) => <span key={k} className="chip" style={{ marginInlineEnd: 6 }}>{LABELS[k] ?? k}</span>)}</div>
+            {read.unsure.length ? <div><strong>تحقق بعناية:</strong> {read.unsure.map((k) => LABELS[k]).join("، ")} — أرقام التحقق لم تتطابق، قد تكون القراءة غير دقيقة.</div> : null}
+            {read.skipped.includes("nationality") ? <div>الجنسية المقروءة غير متاحة للتقديم حالياً.</div> : null}
+            <div>أكمل يدوياً: مكان الميلاد، تاريخ إصدار الجواز، والبيانات الإضافية.</div>
+            <input type="hidden" name="ocrFields" value={read.filled.join(",")} />
+            <label className="nk-check"><input type="checkbox" name="ocr_confirm" value="true" required /> راجعت البيانات المقروءة وهي مطابقة للجواز</label>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function UploadIcon() {
+  return (
+    <svg className="nk-drop-icon" viewBox="0 0 24 24" width="32" height="32" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 15V4m0 0L8 8m4-4 4 4" /><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </svg>
+  );
+}
+function CheckIcon() {
+  return <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>;
+}

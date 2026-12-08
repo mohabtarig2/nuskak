@@ -35,6 +35,13 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # قارئ جواز السفر (MRZ) — داخلي فقط، صور الجوازات لا تخرج من السيرفر
+  mrz:
+    build:
+      context: ${MRZ_CONTEXT:-https://github.com/mohabtarig2/nuskak.git#main:mrz-service}
+    restart: unless-stopped
+    mem_limit: 768m
+
   app:
     build:
       <<: *build
@@ -46,9 +53,12 @@ services:
       APP_PUBLIC_URL: https://${APP_DOMAIN:-nuskak.com}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MRZ_SERVICE_URL: http://mrz:8000
     depends_on:
       migrate:
         condition: service_completed_successfully
+      mrz:
+        condition: service_started
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.nuskak.entrypoints=websecure"

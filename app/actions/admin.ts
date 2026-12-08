@@ -10,7 +10,7 @@ import { membershipConflict, priceEditConflicts } from "@/lib/pricing";
 import { setSettings, type Settings } from "@/lib/settings";
 import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
-import { saveUpload } from "@/lib/files";
+import { takeFile } from "@/lib/files";
 import { DEFAULT_STAFF_PERMISSIONS } from "@/lib/permissions";
 
 async function admin() {
@@ -90,9 +90,9 @@ export async function editRequestAction(fd: FormData) {
       const v = parseDate(fd.get(k));
       if (v?.getTime() !== ((r as Record<string, unknown>)[k] as Date | null)?.getTime()) { data[k] = v; changed.push(RETURNABLE_FIELDS[k]); }
     }
-    const pf = await saveUpload(fd.get("passportFile"), { ownerId: r.accountId, label: "صورة الجواز", pdf: true });
+    const pf = await takeFile(fd, "passportFileId", { owner: null, moveTo: r.accountId, label: "صورة الجواز", pdf: true });
     if (pf) { data.passportFileId = pf; changed.push(RETURNABLE_FIELDS.passportFileId); }
-    const ph = await saveUpload(fd.get("photoFile"), { ownerId: r.accountId, label: "الصورة الشخصية" });
+    const ph = await takeFile(fd, "photoFileId", { owner: null, moveTo: r.accountId, label: "الصورة الشخصية" });
     if (ph) { data.photoFileId = ph; changed.push(RETURNABLE_FIELDS.photoFileId); }
     if (!changed.length) return "لا توجد تغييرات.";
     const sources = { ...((r.fieldSources as Record<string, string>) ?? {}) };

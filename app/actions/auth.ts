@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { checkPassword, createSession, currentUser, destroySession, hashPassword, homeFor } from "@/lib/auth";
 import { RuleError } from "@/lib/requests";
 import { run } from "@/lib/run";
-import { saveUpload } from "@/lib/files";
+import { takeFile } from "@/lib/files";
 import { str } from "@/lib/format";
 
 export async function logoutAction() {
@@ -65,9 +65,9 @@ export async function joinAction(fd: FormData) {
     const get = (k: string) => str(fd.get(k));
     const need = ["name", "phone", "email", "country", "city", "monthlyVolume", "currency", ...(type === "COMPANY" ? ["contactName", "address", "crNumber"] : [])];
     for (const k of need) if (!get(k)) throw new RuleError("أكمل الحقول المطلوبة.");
-    const idFileId = type === "FREELANCER" ? await saveUpload(fd.get("idFile"), { label: "صورة الهوية أو الجواز", pdf: true, required: true }) : null;
-    const crFileId = type === "COMPANY" ? await saveUpload(fd.get("crFile"), { label: "صورة السجل التجاري", pdf: true, required: true }) : null;
-    const licenseFileId = type === "COMPANY" ? await saveUpload(fd.get("licenseFile"), { label: "ترخيص السياحة", pdf: true }) : null;
+    const idFileId = type === "FREELANCER" ? await takeFile(fd, "idFile", { owner: null, label: "صورة الهوية أو الجواز", pdf: true, required: true, maxAgeHours: 24 }) : null;
+    const crFileId = type === "COMPANY" ? await takeFile(fd, "crFile", { owner: null, label: "صورة السجل التجاري", pdf: true, required: true, maxAgeHours: 24 }) : null;
+    const licenseFileId = type === "COMPANY" ? await takeFile(fd, "licenseFile", { owner: null, label: "ترخيص السياحة", pdf: true, maxAgeHours: 24 }) : null;
     await db.joinRequest.create({
       data: {
         agencyType: type, name: get("name"), contactName: get("contactName") || null, phone: get("phone"), email: get("email").toLowerCase(),

@@ -249,3 +249,66 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
   body { background: #fff; }
 }
 @media (max-width: 900px) { .side > .brand { display: none; } }
+
+/* ─── رفع الملفات: سحب وإفلات + تقدّم ─── */
+.nk-drop-field { position: relative; }
+.nk-drop { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); min-height: 112px;
+  border: 2px dashed var(--line-strong); border-radius: var(--radius-md); background: var(--surface-field);
+  cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
+.nk-drop:hover { border-color: var(--gold); background: var(--gold-soft); }
+.nk-drop.is-over { border-color: var(--gold); background: var(--gold-soft); transform: scale(1.01); }
+.nk-drop.is-error { border-color: var(--danger); }
+.nk-drop.is-disabled { cursor: default; opacity: .75; border-style: solid; }
+.nk-drop.is-disabled:hover { background: var(--surface-field); border-color: var(--line-strong); }
+.nk-drop.is-busy { cursor: progress; border-style: solid; border-color: var(--gold); }
+.nk-drop.is-done { cursor: default; border-style: solid; border-color: var(--success); background: var(--success-soft); }
+.nk-drop-field:focus-within .nk-drop:not(.is-done) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.compact .nk-drop { min-height: 76px; padding: var(--space-3); }
+.nk-drop-icon { color: var(--gold-text); flex: none; }
+.nk-drop-thumb { width: 72px; height: 72px; flex: none; border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-raised);
+  border: 1px solid var(--line); display: grid; place-items: center; }
+.compact .nk-drop-thumb { width: 52px; height: 52px; }
+.nk-drop-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.nk-drop-thumb .pdf { font: 700 13px var(--font-mono); color: var(--danger); }
+.nk-drop-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.nk-drop-cta { font-weight: 700; }
+.nk-drop-cta span { font-weight: 500; color: var(--ink-muted); }
+.nk-drop-cta u { color: var(--gold-text); text-underline-offset: 3px; }
+.nk-drop-name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nk-drop-ok { display: flex; align-items: center; gap: 6px; color: var(--success); font-weight: 800; }
+.nk-drop-actions { display: flex; flex-direction: column; gap: 2px; }
+.nk-drop-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); }
+.nk-drop-proxy { position: absolute; bottom: 0; inset-inline-start: 50%; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.nk-progress { height: 8px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; margin-top: 4px; }
+.nk-progress span { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--brand)); border-radius: inherit; transition: width .2s; }
+.nk-progress span.indeterminate { width: 35% !important; animation: nk-indet 1.1s ease-in-out infinite; }
+@keyframes nk-indet { from { margin-inline-start: -35%; } to { margin-inline-start: 100%; } }
+.spin { display: inline-block; width: 16px; height: 16px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%;
+  animation: nk-spin .7s linear infinite; vertical-align: -3px; }
+.nk-drop-thumb .spin { width: 24px; height: 24px; color: var(--gold-text); }
+@keyframes nk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin, .nk-progress span.indeterminate { animation-duration: 3s; } .nk-drop.is-over { transform: none; } }
+@media (max-width: 600px) { .nk-drop { flex-wrap: wrap; } .nk-drop-actions { flex-direction: row; } }
+
+/* حقول مقروءة من الجواز: مميّزة حتى يراجعها المستخدم */
+.nk-field.is-ocr .nk-input { border-color: var(--gold); background: var(--gold-soft); }
+.nk-field.is-ocr .nk-label::after { content: "من الجواز"; margin-inline-start: 8px; font-size: 11px; font-weight: 700; color: var(--gold-text);
+  background: var(--gold-soft); border-radius: var(--radius-pill); padding: 1px 8px; }
+.nk-field.is-unsure .nk-input { border-color: var(--warning); background: var(--warning-soft); border-width: 2px; }
+.nk-field.is-unsure .nk-label::after { content: "تحقق منه"; color: var(--warning); background: var(--warning-soft); }
+.nk-notice-title .spin { margin-inline-end: 6px; }
+.nk-step-card { border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-4); background: var(--surface); }
+
+/* ─── قائمة اختيار بالبحث ─── */
+.nk-combo { position: relative; }
+.nk-combo .nk-input { padding-inline-end: 36px; cursor: text; }
+.nk-combo-chev { position: absolute; inset-inline-end: 12px; top: 13px; color: var(--ink-muted); pointer-events: none; transition: transform .15s; }
+.nk-combo.is-open .nk-combo-chev { transform: rotate(180deg); }
+.nk-combo-list { position: absolute; z-index: 30; inset-inline: 0; top: calc(100% + 4px); max-height: 264px; overflow-y: auto; margin: 0; padding: 4px;
+  list-style: none; background: var(--surface-raised); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); box-shadow: var(--shadow-card); }
+.nk-combo-list li { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 6px; cursor: pointer; }
+.nk-combo-list li.is-active { background: var(--gold-soft); }
+.nk-combo-list li[aria-selected="true"] { font-weight: 700; }
+.nk-combo-list li[aria-selected="true"]::before { content: "✓"; color: var(--gold-text); margin-inline-end: 6px; }
+.nk-combo-list li span:first-child { flex: 1; }
+.nk-combo-empty { color: var(--ink-muted); cursor: default !important; }

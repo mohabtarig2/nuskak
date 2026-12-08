@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { RequestStatus } from "@prisma/client";
+import { SearchSelect } from "./search-select";
 
 const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
 
@@ -19,7 +20,7 @@ export function Button({ variant = "secondary", size = "md", block, href, childr
   return <button type="button" className={cls} {...rest}>{children}</button>;
 }
 
-type Opt = string | { value: string; label: string };
+type Opt = string | { value: string; label: string; hint?: string };
 type FieldProps = {
   label: string;
   name: string;
@@ -42,6 +43,8 @@ type FieldProps = {
   flag?: boolean;
   /** نجمة إلزامي بدون منع حفظ المسودة */
   star?: boolean;
+  /** قائمة بحث بالكتابة — تلقائياً عند أكثر من 6 خيارات */
+  search?: boolean;
 };
 
 export function Field(p: FieldProps) {
@@ -53,7 +56,13 @@ export function Field(p: FieldProps) {
     defaultValue: p.type === "file" ? undefined : (p.defaultValue ?? undefined) as string | undefined,
   };
   let control: ReactNode;
-  if (p.options) {
+  if (p.options && (p.search ?? p.options.length > 6)) {
+    control = (
+      <SearchSelect id={id} name={p.name} required={p.required} disabled={p.disabled} placeholder={p.placeholder} describedBy={desc} invalid={!!p.error}
+        defaultValue={p.defaultValue == null ? null : String(p.defaultValue)}
+        options={p.options.map((o) => (typeof o === "string" ? { value: o, label: o } : o))} />
+    );
+  } else if (p.options) {
     control = (
       <select {...common} className="nk-input">
         <option value="">{p.placeholder || "اختر"}</option>

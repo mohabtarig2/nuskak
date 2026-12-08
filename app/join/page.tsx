@@ -3,6 +3,8 @@ import { AuthLayout } from "@/components/shell";
 import { Field, Flash } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { joinAction } from "@/app/actions/auth";
+import { FileDrop } from "@/components/upload";
+import { COUNTRIES } from "@/lib/countries";
 
 export const metadata = { title: "طلب انضمام وكيل" };
 
@@ -28,7 +30,7 @@ export default async function Join({ searchParams }: { searchParams: Promise<Rec
             {type === "COMPANY" ? <Field label="اسم المسؤول" name="contactName" required /> : null}
             <Field label="رقم الهاتف (واتساب)" name="phone" type="tel" ltr required placeholder="+249..." />
             <Field label="البريد الإلكتروني" name="email" type="email" ltr required />
-            <Field label="الدولة" name="country" required defaultValue="السودان" />
+            <Field label="الدولة" name="country" required defaultValue="السودان" options={COUNTRIES} search />
             <Field label="المدينة" name="city" required />
             <Field label={type === "COMPANY" ? "العنوان" : "العنوان (اختياري)"} name="address" required={type === "COMPANY"} />
             {type === "COMPANY" ? <Field label="رقم السجل التجاري" name="crNumber" ltr required /> : null}
@@ -37,11 +39,11 @@ export default async function Join({ searchParams }: { searchParams: Promise<Rec
             <Field label="كيف عرفت نُسُكَك؟ (اختياري)" name="source" />
           </div>
           {type === "FREELANCER" ? (
-            <Field label="صورة الهوية أو الجواز" name="idFile" type="file" accept="image/jpeg,image/png,application/pdf" required hint="JPG أو PNG أو PDF، حتى 8 ميجابايت." />
+            <FileDrop name="idFile" kind="join" label="صورة الهوية أو الجواز" required />
           ) : (
             <div className="grid g2">
-              <Field label="صورة السجل التجاري" name="crFile" type="file" accept="image/jpeg,image/png,application/pdf" required />
-              <Field label="ترخيص السياحة والسفر (إن وُجد)" name="licenseFile" type="file" accept="image/jpeg,image/png,application/pdf" />
+              <FileDrop name="crFile" kind="join" label="صورة السجل التجاري" required />
+              <FileDrop name="licenseFile" kind="join" label="ترخيص السياحة والسفر (إن وُجد)" />
             </div>
           )}
           <Submit size="lg">أرسل طلب الانضمام</Submit>

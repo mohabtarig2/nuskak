@@ -6,6 +6,7 @@ import { PageHead } from "@/components/shell";
 import { Button, Field, FileThumb, Flash, Notice, StatusBadge } from "@/components/ui";
 import { PrintButton, Submit } from "@/components/client";
 import { supplierAction } from "@/app/actions/supplier";
+import { FileDrop } from "@/components/upload";
 
 function Op({ id, op }: { id: string; op: string }) {
   return <><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} /></>;
@@ -53,17 +54,20 @@ export default async function SupplierRequest({ params, searchParams }: { params
             </form>
           ) : null}
 
-          <form action={supplierAction} className="stack">
+          <form action={supplierAction} className="stack nk-step-card">
             <Op id={r.id} op="issue" />
-            <h3>ارفع التأشيرة</h3>
-            <div className="grid g2">
-              <Field label="ملف التأشيرة (PDF أو صورة)" name="visaFile" type="file" accept="application/pdf,image/*" required />
-              <Field label="رقم التأشيرة" name="visaNumber" required ltr />
+            <div>
+              <h3>صدرت التأشيرة؟ ارفعها وأرسلها</h3>
+              <p className="caption">مرحلة تجريبية: الرفع يدوي إلى أن يُفعَّل الربط الآلي (API). ارفع الملف، أكمل الرقم والتواريخ، ثم اضغط «أرسل التأشيرة».</p>
+            </div>
+            <FileDrop name="visaFile" kind="visa" label="ملف التأشيرة" required hint="PDF أو صورة واضحة للتأشيرة — حتى 8 ميجا." />
+            <div className="grid g3">
+              <Field label="رقم التأشيرة" name="visaNumber" required ltr autoComplete="off" />
               <Field label="تاريخ الإصدار" name="visaIssuedAt" type="date" defaultValue={isoDate(new Date())} />
               <Field label="صالحة حتى" name="visaExpiresAt" type="date" required />
             </div>
-            <p className="caption">رفع التأشيرة يسجّل الطلب في نظام العمرة تلقائياً لو لم يُسجَّل.</p>
-            <div><Submit>ارفع التأشيرة</Submit></div>
+            <p className="caption">الإرسال يسجّل الطلب في نظام العمرة تلقائياً لو لم يُسجَّل، ويُخطَر العميل فوراً.</p>
+            <div><Submit size="lg" confirm="ترسل التأشيرة للعميل؟ تأكد من الرقم والتواريخ.">أرسل التأشيرة</Submit></div>
           </form>
 
           {!r.inUmrahSystem ? (

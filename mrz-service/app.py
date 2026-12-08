@@ -1,0 +1,78 @@
+"""Passport MRZ reader.
+
+POST /read  {"image_base64": "...", "mime_type": "image/jpeg"}
+  -> {"found": bool, "valid": bool, "fields": {...}, "checks": {...}}
+
+"valid" means the check digits for the passport number, date of birth and
+expiry date all verify — i.e. the OCR read is provably correct, not a guess.
+"""
+import base64
+import io
+
+from fastapi import FastAPI
+from passporteye import read_mrz
+from pydantic import BaseModel
+
+app = FastAPI()
+
+
+class ReadRequest(BaseModel):
+    image_base64: str
+    mime_type: str | None = None
+
+
+def clean(value):
+    if value is None:
+        return None
+    text = str(value).replace("<", " ").strip()
+    return " ".join(text.split()) or None
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}
+
+
+@app.post("/read")
+def read(req: ReadRequest):
+    raw = req.image_base64.split(",", 1)[-1]
+    try:
+        data = base64.b64decode(raw)
+    except Exception:
+        return {"found": False, "valid": False, "error": "bad_base64"}
+
+    try:
+        mrz = read_mrz(io.BytesIO(data), save_roi=False)
+    except Exception as exc:  # PassportEye raises on undecodable images
+        return {"found": False, "valid": False, "error": f"read_failed: {exc}"}
+
+    if mrz is None:
+        return {"found": False, "valid": False}
+
+    d = mrz.to_dict()
+    checks = {
+        "number": bool(d.get("valid_number")),
+        "date_of_birth": bool(d.get("valid_date_of_birth")),
+        "expiration_date": bool(d.get("valid_expiration_date")),
+        "composite": bool(d.get("valid_composite")),
+    }
+    lines = (d.get("raw_text") or "").split("\n")
+    return {
+        "found": True,
+        "valid": checks["number"] and checks["date_of_birth"] and checks["expiration_date"],
+        "valid_score": d.get("valid_score"),
+        "checks": checks,
+        "fields": {
+            "document_type": clean(d.get("type")),
+            "issuing_country": clean(d.get("country")),
+            "surname": clean(d.get("surname")),
+            "given_names": clean(d.get("names")),
+            "passport_number": clean(d.get("number")),
+            "nationality": clean(d.get("nationality")),
+            "date_of_birth": d.get("date_of_birth"),  # YYMMDD
+            "sex": clean(d.get("sex")),
+            "expiration_date": d.get("expiration_date"),  # YYMMDD
+            "mrz_line_1": lines[0].strip() if len(lines) > 0 else None,
+            "mrz_line_2": lines[1].strip() if len(lines) > 1 else None,
+        },
+    }

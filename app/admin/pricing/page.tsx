@@ -40,9 +40,9 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
             <form action={priceAction} className="grid g3" style={{ alignItems: "end" }}>
               <input type="hidden" name="target" value="sale" />
               <Field label="النوع" name="scope" required options={Object.entries(SCOPE).map(([value, label]) => ({ value, label }))} hint="للقروب اختر القروب، وللسعر الخاص اختر الوكيل." />
-              <Field label="القروب" name="groupId" options={groups.map((g) => ({ value: g.id, label: g.name }))} />
-              <Field label="الوكيل" name="accountId" options={agencies.map((a) => ({ value: a.id, label: a.name }))} />
-              <Field label="الجنسية" name="nationality" options={natOpts} required />
+              <Field label="القروب" name="groupId" search options={groups.map((g) => ({ value: g.id, label: g.name }))} />
+              <Field label="الوكيل" name="accountId" search options={agencies.map((a) => ({ value: a.id, label: a.name }))} />
+              <Field label="الجنسية" name="nationality" options={natOpts} search required />
               <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue="SAR" required />
               <Field label="السعر" name="amount" type="number" step="0.01" min="0" required />
               <Field label="يسري من" name="effectiveFrom" type="date" defaultValue={isoDate(now)} />
@@ -72,8 +72,8 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
             <h2>أضف سعر شراء</h2>
             <form action={priceAction} className="grid g3" style={{ alignItems: "end" }}>
               <input type="hidden" name="target" value="supplier" />
-              <Field label="المورّد" name="supplierId" options={suppliers.map((s) => ({ value: s.id, label: s.name }))} required />
-              <Field label="الجنسية" name="nationality" options={natOpts} required />
+              <Field label="المورّد" name="supplierId" search options={suppliers.map((s) => ({ value: s.id, label: s.name }))} required />
+              <Field label="الجنسية" name="nationality" options={natOpts} search required />
               <input type="hidden" name="currency" value="SAR" />
               <Field label="السعر (SAR)" name="amount" type="number" step="0.01" min="0" required />
               <Field label="يسري من" name="effectiveFrom" type="date" defaultValue={isoDate(now)} />

@@ -1,6 +1,7 @@
 import type { Nationality, VisaRequest } from "@prisma/client";
-import { Field, FileThumb, Notice } from "./ui";
+import { Field, Notice } from "./ui";
 import { EligibilityCheck, Submit } from "./client";
+import { FileDrop, PassportDrop } from "./upload";
 import { isoDate } from "@/lib/format";
 
 type Mode = "new" | "draft" | "returned";
@@ -31,17 +32,17 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
     <form action={action} className="stack-6">
       {r ? <input type="hidden" name="id" value={r.id} /> : null}
 
-      <section className="card">
-        <h2>المستندات</h2>
-        <div className="grid g2">
-          <Field label="صورة صفحة بيانات الجواز" name="passportFile" type="file" accept="image/jpeg,image/png,application/pdf" star disabled={dis("passportFileId")} flag={flag("passportFileId")}
-            hint={r?.passportFileId ? "مرفوعة. ارفع ملفاً جديداً لاستبدالها." : "واضحة، كاملة الحواف، بدون انعكاس. JPG أو PNG أو PDF."} />
-          <Field label="صورة شخصية" name="photoFile" type="file" accept="image/jpeg,image/png" star disabled={dis("photoFileId")} flag={flag("photoFileId")}
-            hint={r?.photoFileId ? "مرفوعة. ارفع صورة جديدة لاستبدالها." : "حديثة، بخلفية بيضاء وإضاءة واضحة. JPG أو PNG."} />
+      <section className="card stack">
+        <div>
+          <h2>المستندات</h2>
+          <p className="caption">ابدأ بصورة الجواز: نقرأ منها الاسم ورقم الجواز والتواريخ تلقائياً، وأنت تراجعها.</p>
         </div>
-        {r?.passportFileId || r?.photoFileId ? (
-          <div className="thumbs"><FileThumb id={r.passportFileId} label="الجواز" /><FileThumb id={r.photoFileId} label="الصورة الشخصية" /></div>
-        ) : null}
+        <div className="grid g2">
+          <PassportDrop name="passportFileId" label="صورة صفحة بيانات الجواز" required={!r?.passportFileId} disabled={dis("passportFileId")} flag={flag("passportFileId")}
+            existing={r?.passportFileId ? { id: r.passportFileId } : null} />
+          <FileDrop name="photoFileId" kind="photo" label="الصورة الشخصية" required={!r?.photoFileId} disabled={dis("photoFileId")} flag={flag("photoFileId")}
+            existing={r?.photoFileId ? { id: r.photoFileId } : null} hint="حديثة، بخلفية بيضاء وإضاءة واضحة. تُضغط تلقائياً." />
+        </div>
       </section>
 
       <section className="card">
@@ -50,7 +51,7 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
           <Field label="الاسم الكامل كما في الجواز" name="fullName" ltr star defaultValue={d("fullName")} disabled={dis("fullName")} flag={flag("fullName")} hint="بالأحرف اللاتينية، مطابق لسطر MRZ." autoComplete="off" />
           <Field label="رقم الجواز" name="passportNo" ltr star defaultValue={d("passportNo")} disabled={dis("passportNo")} flag={flag("passportNo")} hint="أحرف وأرقام فقط." autoComplete="off" />
           <Field label="الجنسية" name="nationality" star defaultValue={d("nationality") ?? enabled[0]?.code} disabled={mode === "returned"}
-            options={enabled.map((n) => ({ value: n.code, label: n.nameAr }))} />
+            search options={enabled.map((n) => ({ value: n.code, label: n.nameAr, hint: n.code }))} />
           <Field label="تاريخ الميلاد" name="birthDate" type="date" ltr star defaultValue={d("birthDate")} disabled={dis("birthDate")} flag={flag("birthDate")} />
           <Field label="الجنس" name="gender" star defaultValue={d("gender")} disabled={dis("gender")} flag={flag("gender")} options={GENDERS} />
           <Field label="مكان الميلاد" name="birthPlace" star defaultValue={d("birthPlace")} disabled={dis("birthPlace")} flag={flag("birthPlace")} />
@@ -73,7 +74,7 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
       {mode === "returned" ? (
         <div className="row">
           <Submit size="lg" name="intent" value="resubmit">أعد الإرسال</Submit>
-          <Submit variant="secondary" size="lg" name="intent" value="save">احفظ التعديلات</Submit>
+          <Submit variant="secondary" size="lg" name="intent" value="save" noValidate>احفظ التعديلات</Submit>
         </div>
       ) : (
         <EligibilityCheck

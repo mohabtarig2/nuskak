@@ -11,15 +11,17 @@ export function NavLink({ href, children, exact }: { href: string; children: Rea
 }
 
 /** زر إرسال مع حالة انتظار، وتأكيد اختياري للأفعال التي لا رجعة فيها */
-export function Submit({ children, variant = "primary", size = "md", confirm, block, disabled, name, value }: {
+export function Submit({ children, variant = "primary", size = "md", confirm, block, disabled, name, value, noValidate }: {
   children: ReactNode; variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md" | "lg"; confirm?: string; block?: boolean; disabled?: boolean; name?: string; value?: string;
+  /** حفظ مسودة: بدون فحص الحقول الإلزامية */
+  noValidate?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" name={name} value={value} disabled={pending || disabled}
+    <button type="submit" name={name} value={value} disabled={pending || disabled} formNoValidate={noValidate} aria-busy={pending || undefined}
       className={`nk-btn nk-btn-${variant} nk-btn-${size}${block ? " nk-btn-block" : ""}`}
       onClick={(e) => { if (confirm && !window.confirm(confirm)) e.preventDefault(); }}>
-      {pending ? "جارٍ..." : children}
+      {pending ? <><span className="spin" aria-hidden /> جارٍ الحفظ…</> : children}
     </button>
   );
 }
@@ -76,7 +78,7 @@ export function EligibilityCheck({ title, defaultValue, agencyName, submitLabel,
       {extra}
       <div className="row">
         <Submit size="lg" name="intent" value="submit" disabled={!eligible}>{submitLabel}</Submit>
-        {draftLabel ? <Submit variant="secondary" size="lg" name="intent" value="draft">{draftLabel}</Submit> : null}
+        {draftLabel ? <Submit variant="secondary" size="lg" name="intent" value="draft" noValidate>{draftLabel}</Submit> : null}
       </div>
       {!eligible ? <p className="caption">زر الإرسال يتفعّل بعد الإجابة على الشروط والإقرار. لا يُخصم أي مبلغ قبلها.</p> : null}
     </>

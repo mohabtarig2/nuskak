@@ -25,7 +25,7 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
             <thead><tr><th>المورّد</th><th>الربط</th><th>طلبات مفتوحة</th><th>المستحق له</th><th>الحالة</th></tr></thead>
             <tbody>{rows.map((s) => (
               <tr key={s.id}>
-                <td><Link className="rowlink" href={`/admin/suppliers/${s.id}`}>{s.name}</Link><div className="caption ltr">{s.email}</div></td>
+                <td><Link className="rowlink" href={`/admin/suppliers/${s.id}`}>{s.name}</Link><div className="caption ltr">{s.email}{s.phone ? <> · <a href={`https://wa.me/${s.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">واتساب {s.phone}</a></> : null}</div></td>
                 <td className="caption">{LINKS[s.supplierLink]}</td>
                 <td className="num">{open.find((o) => o.supplierId === s.id)?._count ?? 0}</td>
                 <td className="num">{money(-Number(owed.find((o) => o.accountId === s.id)?._sum.amount ?? 0), "SAR")}</td>

@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { actorName, checkPassword, hashPassword, requireSupplier } from "@/lib/auth";
 import { RuleError, supplierIssue, supplierMarkUmrah, supplierReject, supplierReturn } from "@/lib/requests";
 import { parseDate, str } from "@/lib/format";
-import { saveUpload } from "@/lib/files";
+import { takeFile } from "@/lib/files";
 import { run } from "@/lib/run";
 
 export async function supplierAction(fd: FormData) {
@@ -23,7 +23,7 @@ export async function supplierAction(fd: FormData) {
         const expiresAt = parseDate(fd.get("visaExpiresAt"));
         if (!number || !expiresAt) throw new RuleError("رقم التأشيرة وتاريخ انتهائها إلزاميان.");
         // الملف ملك العميل (حتى يقدر ينزّله) والمورّد يصل له عبر الطلب
-        const fileId = await saveUpload(fd.get("visaFile"), { ownerId: r.accountId, label: "ملف التأشيرة", pdf: true, required: true });
+        const fileId = await takeFile(fd, "visaFile", { owner: u.account.id, moveTo: r.accountId, label: "ملف التأشيرة", pdf: true, required: true });
         await supplierIssue(id, u.account.id, { fileId: fileId!, number, issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt }, actor);
         return "رُفعت التأشيرة.";
       }
@@ -36,6 +36,18 @@ export async function supplierAction(fd: FormData) {
       default:
         throw new RuleError("إجراء غير معروف.");
     }
+  });
+}
+
+/** رقم الجوال (واتساب) — يُستخدم للتواصل وإرسال التنبيهات لاحقاً */
+export async function supplierProfileAction(fd: FormData) {
+  const u = await requireSupplier();
+  await run("/supplier/account", async () => {
+    const phone = str(fd.get("phone")).replace(/[^\d+]/g, "");
+    if (!/^\+?\d{9,15}$/.test(phone)) throw new RuleError("اكتب رقم الجوال كاملاً مع رمز الدولة، مثل +249912345678.");
+    await db.user.update({ where: { id: u.id }, data: { phone } });
+    if (u.isOwner) await db.account.update({ where: { id: u.account.id }, data: { phone } });
+    return "حُفظ رقم الجوال (واتساب).";
   });
 }
 

@@ -33,7 +33,7 @@ export default async function Group({ params, searchParams }: { params: Promise<
           ) : <Empty>لا توجد أسعار. بدون سعر يتسعّر الوكلاء بالسعر الافتراضي.</Empty>}
           <form action={groupAction} className="grid g4" style={{ alignItems: "end" }}>
             <input type="hidden" name="op" value="price" /><input type="hidden" name="id" value={g.id} />
-            <Field label="الجنسية" name="nationality" options={nats.map((n) => ({ value: n.code, label: n.nameAr }))} required />
+            <Field label="الجنسية" name="nationality" search options={nats.map((n) => ({ value: n.code, label: n.nameAr }))} required />
             <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue="SAR" />
             <Field label="السعر" name="amount" type="number" step="0.01" min="0" required />
             <Field label="يسري من" name="effectiveFrom" type="date" defaultValue={isoDate(new Date())} />
@@ -52,7 +52,7 @@ export default async function Group({ params, searchParams }: { params: Promise<
           {agencies.length ? (
             <form action={groupAction} className="stack">
               <input type="hidden" name="op" value="add" /><input type="hidden" name="id" value={g.id} />
-              <Field label="أضف وكيلاً" name="accountId" options={agencies.map((a) => ({ value: a.id, label: a.name }))} required />
+              <Field label="أضف وكيلاً" name="accountId" search options={agencies.map((a) => ({ value: a.id, label: a.name }))} required />
               <div><Submit variant="secondary" size="sm">أضف</Submit></div>
             </form>
           ) : null}

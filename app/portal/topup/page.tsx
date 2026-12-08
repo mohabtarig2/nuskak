@@ -8,6 +8,7 @@ import { PageHead } from "@/components/shell";
 import { BankAccountCard, Field, Flash, Notice } from "@/components/ui";
 import { BankCardActions, ConfirmGate, Submit } from "@/components/client";
 import { topupAction } from "@/app/actions/portal";
+import { FileDrop } from "@/components/upload";
 
 export const metadata = { title: "شحن الرصيد" };
 
@@ -100,12 +101,12 @@ export default async function TopUp({ searchParams }: { searchParams: Promise<Re
             <h2>4. ارفع الإشعار</h2>
             {pay === "SDG" ? (
               <ConfirmGate label="تأكدت من المبلغ بالجنيه مع قسم الحسابات">
-                <Field label="صورة إشعار التحويل" name="receipt" type="file" accept="image/jpeg,image/png,application/pdf" required />
+                <FileDrop name="receipt" kind="receipt" label="صورة إشعار التحويل" required hint="لقطة شاشة أو صورة الإشعار، أو PDF. تُضغط تلقائياً." />
                 <div><Submit size="lg">ارفع الإشعار</Submit></div>
               </ConfirmGate>
             ) : (
               <>
-                <Field label="صورة إشعار التحويل" name="receipt" type="file" accept="image/jpeg,image/png,application/pdf" required />
+                <FileDrop name="receipt" kind="receipt" label="صورة إشعار التحويل" required hint="لقطة شاشة أو صورة الإشعار، أو PDF. تُضغط تلقائياً." />
                 <div><Submit size="lg">ارفع الإشعار</Submit></div>
               </>
             )}

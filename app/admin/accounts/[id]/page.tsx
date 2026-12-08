@@ -129,7 +129,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
               {purchase.length ? <ul className="stack-6">{purchase.map((p) => <li key={p.id} className="row between"><span>{p.nationality} · من {dateOnly(p.effectiveFrom)}</span><span className="num">{money(p.amount, p.currency)}</span></li>)}</ul> : <Empty>لا توجد أسعار.</Empty>}
               <form action={priceAction} className="stack">
                 <input type="hidden" name="target" value="supplier" /><input type="hidden" name="supplierId" value={a.id} />
-                <Field label="الجنسية" name="nationality" options={natOpts} required />
+                <Field label="الجنسية" name="nationality" options={natOpts} search required />
                 <input type="hidden" name="currency" value="SAR" />
                 <Field label="سعر الشراء (SAR)" name="amount" type="number" step="0.01" min="0" required />
                 <Field label="يسري من" name="effectiveFrom" type="date" defaultValue={isoDate(new Date())} />
@@ -163,7 +163,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
               {special.length ? <ul className="stack-6">{special.map((p) => <li key={p.id} className="row between"><span>{p.nationality} · من {dateOnly(p.effectiveFrom)}</span><span className="num">{money(p.amount, p.currency)}</span></li>)}</ul> : null}
               <form action={accountAction} className="stack">
                 <Op id={a.id} op="special_price" back={back} />
-                <Field label="الجنسية" name="nationality" options={natOpts} required />
+                <Field label="الجنسية" name="nationality" options={natOpts} search required />
                 <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue="SAR" />
                 <Field label="السعر" name="amount" type="number" step="0.01" min="0" required />
                 <Field label="يسري من" name="effectiveFrom" type="date" defaultValue={isoDate(new Date())} />

@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { actorName, can, hashPassword, randomPassword, requireCustomer } from "@/lib/auth";
 import { customerRequestCancel, customerResubmit, passportChecks, RETURNABLE_FIELDS, RuleError, submitRequest } from "@/lib/requests";
-import { saveUpload } from "@/lib/files";
+import { takeFile } from "@/lib/files";
 import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
 import { getSettings } from "@/lib/settings";
@@ -28,16 +28,25 @@ async function readApplicant(fd: FormData, ownerId: string, allowed?: string[]) 
   for (const k of ["birthDate", "passportIssuedAt", "passportExpiry"] as const) if (ok(k) && fd.has(k)) (data as Record<string, unknown>)[k] = parseDate(fd.get(k));
   if (!allowed && fd.has("nationality")) data.nationality = str(fd.get("nationality"));
   if (ok("passportFileId")) {
-    const id = await saveUpload(fd.get("passportFile"), { ownerId, label: "صورة صفحة الجواز", pdf: true });
+    const id = await takeFile(fd, "passportFileId", { owner: ownerId, label: "صورة صفحة الجواز", pdf: true });
     if (id) data.passportFileId = id;
   }
   if (ok("photoFileId")) {
-    const id = await saveUpload(fd.get("photoFile"), { ownerId, label: "الصورة الشخصية" });
+    const id = await takeFile(fd, "photoFileId", { owner: ownerId, label: "الصورة الشخصية" });
     if (id) data.photoFileId = id;
   }
   if (data.passportNo !== undefined && data.passportNo && !/^[A-Z0-9]{5,15}$/.test(String(data.passportNo))) throw new RuleError("رقم الجواز: أحرف وأرقام لاتينية فقط.");
   if (data.fullName !== undefined && data.fullName && !/^[A-Z' -]+$/.test(String(data.fullName))) throw new RuleError("الاسم الكامل بالأحرف اللاتينية كما في الجواز.");
   return data;
+}
+
+/** مصدر البيانات: ocr للحقول المقروءة من الجواز (وأكّدها المستخدم)، manual للباقي */
+function sources(fd: FormData, prev?: unknown, changed?: string[]) {
+  const out: Record<string, string> = { ...((prev as Record<string, string>) ?? {}) };
+  const ocr = fd.get("ocr_confirm") === "true" ? str(fd.get("ocrFields")).split(",").filter(Boolean) : [];
+  for (const k of changed ?? Object.keys(RETURNABLE_FIELDS).concat("nationality")) out[k] = ocr.includes(k) ? "ocr" : "manual";
+  for (const k of ocr) out[k] = "ocr";
+  return out;
 }
 
 function readElig(fd: FormData, u: Awaited<ReturnType<typeof requireCustomer>>) {
@@ -63,7 +72,7 @@ export async function createRequestAction(fd: FormData) {
       data: {
         ...(data as Prisma.VisaRequestUncheckedCreateInput),
         accountId: u.account.id, createdById: u.id, createdByName: u.name,
-        fieldSources: Object.fromEntries(Object.keys(RETURNABLE_FIELDS).map((k) => [k, "manual"])),
+        fieldSources: sources(fd),
         ...readElig(fd, u),
       },
     });
@@ -95,7 +104,7 @@ export async function updateRequestAction(fd: FormData) {
     if (r.status !== "draft" && r.status !== "returned") throw new RuleError("لا يمكن تعديل الطلب في حالته الحالية.");
     const data = await readApplicant(fd, u.account.id, r.status === "returned" ? r.returnedFields : undefined);
     const extra = r.status === "draft" ? readElig(fd, u) : {};
-    await db.visaRequest.update({ where: { id }, data: { ...data, ...extra } });
+    await db.visaRequest.update({ where: { id }, data: { ...data, ...extra, fieldSources: sources(fd, r.fieldSources, Object.keys(data)) } });
     if (intent === "submit" && r.status === "draft") {
       const to = await submitRequest(id, str(fd.get("currency")), await actor(u));
       return to === "awaiting_balance" ? "أُرسل الطلب، وهو بانتظار شحن الرصيد." : "أُرسل الطلب وهو الآن قيد المراجعة.";
@@ -156,7 +165,7 @@ export async function topupAction(fd: FormData) {
     } else if (pay !== currency) {
       throw new RuleError("حوّل بنفس عملة المحفظة، أو اختر الدفع بالجنيه.");
     }
-    const receiptFileId = (await saveUpload(fd.get("receipt"), { ownerId: u.account.id, label: "إشعار التحويل", pdf: true, required: true }))!;
+    const receiptFileId = (await takeFile(fd, "receipt", { owner: u.account.id, label: "إشعار التحويل", pdf: true, required: true }))!;
     await db.topUp.create({
       data: {
         accountId: u.account.id, currency, amount, payCurrency: pay, payAmount, rateUsed, rateLockedUntil, sdgConfirmedAt,

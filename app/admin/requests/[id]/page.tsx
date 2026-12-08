@@ -8,6 +8,7 @@ import { PageHead } from "@/components/shell";
 import { Button, Field, FileThumb, Flash, Notice, StatusBadge, statusLabel } from "@/components/ui";
 import { PrintButton, Submit } from "@/components/client";
 import { editRequestAction, requestAction } from "@/app/actions/admin";
+import { FileDrop } from "@/components/upload";
 
 const ACTIONS: Record<string, string> = {
   submitted: "أُرسل الطلب", charged: "خُصم المبلغ", forwarded: "حُوّل للمورّد", returned: "أُرجع للعميل", resubmitted: "أعاد العميل الإرسال",
@@ -94,7 +95,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
             <form action={requestAction} className="stack">
               <Hidden id={r.id} op="forward" />
               <Field label={r.status === "supplier_returned" ? "أعد التحويل إلى" : "حوّل إلى المورّد"} name="supplierId" defaultValue={r.supplierId}
-                options={supplierPrices.map((s) => ({ value: s.id, label: `${s.name} — ${s.price !== null ? `${s.price} SAR` : "لا يوجد سعر شراء"}${s.supplierLink !== "PORTAL" ? " (API لاحقاً)" : ""}` }))} required />
+                search options={supplierPrices.map((s) => ({ value: s.id, label: `${s.name} — ${s.price !== null ? `${s.price} SAR` : "لا يوجد سعر شراء"}${s.supplierLink !== "PORTAL" ? " (API لاحقاً)" : ""}` }))} required />
               <div><Submit>حوّل للمورّد</Submit></div>
             </form>
           ) : null}
@@ -173,8 +174,8 @@ export default async function AdminRequest({ params, searchParams }: { params: P
                 <Field label="الحالة الاجتماعية" name="maritalStatus" defaultValue={r.maritalStatus} />
                 <Field label="البريد" name="email" defaultValue={r.email} ltr />
                 <Field label="الهاتف" name="phone" defaultValue={r.phone} ltr />
-                <Field label="استبدل صورة الجواز" name="passportFile" type="file" accept="image/*,application/pdf" />
-                <Field label="استبدل الصورة الشخصية" name="photoFile" type="file" accept="image/*" />
+                <FileDrop name="passportFileId" kind="passport" label="استبدل صورة الجواز" compact />
+                <FileDrop name="photoFileId" kind="photo" label="استبدل الصورة الشخصية" compact />
               </div>
               <p className="caption">الجنسية: {nat?.nameAr ?? r.nationality} (لا تتغير بعد الإرسال لأنها تحدد السعر).</p>
               <div><Submit variant="secondary">احفظ التعديلات</Submit></div>
