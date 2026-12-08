@@ -4,3 +4,5 @@ node_modules
 *.tsbuildinfo
 next-env.d.ts
 .playwright-mcp
+.env*.local
+.env.production
