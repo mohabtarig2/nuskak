@@ -8,6 +8,7 @@ import {
 import { addEntry } from "@/lib/wallet";
 import { membershipConflict, priceEditConflicts } from "@/lib/pricing";
 import { setSettings, type Settings } from "@/lib/settings";
+import { MARITAL } from "@/lib/options";
 import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
 import { takeFile } from "@/lib/files";
@@ -415,6 +416,8 @@ export async function settingsAction(fd: FormData) {
       sdgLockHours: n("sdgLockHours") || 6,
       sdgStaleHours: n("sdgStaleHours") || 30,
       accountsWhatsapp: str(fd.get("accountsWhatsapp")),
+      defaultOccupation: str(fd.get("defaultOccupation")).slice(0, 80),
+      defaultMaritalStatus: MARITAL.includes(str(fd.get("defaultMaritalStatus"))) ? str(fd.get("defaultMaritalStatus")) : "",
     };
     await setSettings(patch);
     return "حُفظت الإعدادات.";

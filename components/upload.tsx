@@ -229,7 +229,10 @@ export function FileDrop(p: FileDropProps) {
 const LABELS: Record<string, string> = {
   fullName: "الاسم الكامل", passportNo: "رقم الجواز", nationality: "الجنسية", birthDate: "تاريخ الميلاد",
   gender: "الجنس", passportExpiry: "تاريخ انتهاء الجواز", issuer: "جهة الإصدار",
+  birthPlace: "مكان الميلاد", passportIssuedAt: "تاريخ إصدار الجواز",
 };
+// حقول الجواز اللي ممكن ما تتقري، فنطلب إكمالها يدوياً
+const MANUAL = ["birthPlace", "passportIssuedAt", "issuer"];
 
 type Read = { status: "idle" } | { status: "reading" } | { status: "ok"; filled: string[]; unsure: string[]; skipped: string[] } | { status: "fail"; msg: string };
 
@@ -280,9 +283,9 @@ export function PassportDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
           <div className="nk-notice-title">قرأنا {read.filled.length} حقول من الجواز — راجعها قبل الإرسال</div>
           <div className="nk-notice-body stack-6">
             <div>{read.filled.map((k) => <span key={k} className="chip" style={{ marginInlineEnd: 6 }}>{LABELS[k] ?? k}</span>)}</div>
-            {read.unsure.length ? <div><strong>تحقق بعناية:</strong> {read.unsure.map((k) => LABELS[k]).join("، ")} — أرقام التحقق لم تتطابق، قد تكون القراءة غير دقيقة.</div> : null}
+            {read.unsure.length ? <div><strong>تحقق بعناية من:</strong> {read.unsure.map((k) => LABELS[k] ?? k).join("، ")} — قرأناها من نص الصفحة أو لم تتطابق أرقام التحقق، فقارنها بالصورة.</div> : null}
             {read.skipped.includes("nationality") ? <div>الجنسية المقروءة غير متاحة للتقديم حالياً.</div> : null}
-            <div>أكمل يدوياً: مكان الميلاد، تاريخ إصدار الجواز، والبيانات الإضافية.</div>
+            <div>أكمل يدوياً: {[...MANUAL.filter((k) => !read.filled.includes(k)).map((k) => LABELS[k]), "البيانات الإضافية"].join("، ")}.</div>
             <input type="hidden" name="ocrFields" value={read.filled.join(",")} />
             <label className="nk-check"><input type="checkbox" name="ocr_confirm" value="true" required /> راجعت البيانات المقروءة وهي مطابقة للجواز</label>
           </div>

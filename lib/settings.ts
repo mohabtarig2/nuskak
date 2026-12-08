@@ -9,6 +9,8 @@ export const DEFAULT_SETTINGS = {
   sdgLockHours: 6, // مدة تثبيت سعر الجنيه للوكيل
   sdgStaleHours: 30, // يتقفل الدفع بالجنيه لو السعر ما اتحدّث خلالها
   accountsWhatsapp: "", // واتساب قسم الحسابات
+  defaultOccupation: "موظف", // تُعبّأ تلقائياً في كل طلب جديد
+  defaultMaritalStatus: "أعزب",
 };
 export type Settings = typeof DEFAULT_SETTINGS;
 

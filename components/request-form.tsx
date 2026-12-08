@@ -4,23 +4,25 @@ import { EligibilityCheck, Submit } from "./client";
 import { FileDrop, PassportDrop } from "./upload";
 import { PassportViewer } from "./viewer";
 import { isoDate } from "@/lib/format";
+import { MARITAL } from "@/lib/options";
 
 type Mode = "new" | "draft" | "returned";
 
 const GENDERS = [{ value: "M", label: "ذكر" }, { value: "F", label: "أنثى" }];
-const MARITAL = ["أعزب", "متزوج", "مطلّق", "أرمل"];
 
 /**
  * فورم بيانات المتقدم — الحقول بترتيب القسم 1 من قواعد المنصة.
  * عند الإرجاع: الحقول المحددة فقط قابلة للتعديل.
  */
-export function RequestForm({ action, r, mode, nationalities, prices, agencyName }: {
+export function RequestForm({ action, r, mode, nationalities, prices, agencyName, defaults }: {
   action: (fd: FormData) => Promise<void>;
   r?: VisaRequest | null;
   mode: Mode;
   nationalities: Nationality[];
   prices?: { currency: string; amount: number | null }[] | null;
   agencyName?: string | null;
+  /** قيم افتراضية للطلب الجديد (من إعدادات الإدارة) */
+  defaults?: { occupation?: string; maritalStatus?: string };
 }) {
   const editable = (k: string) => mode !== "returned" || (r?.returnedFields ?? []).includes(k);
   const dis = (k: string) => !editable(k);
@@ -69,8 +71,8 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
       <section className="card">
         <h2>بيانات إضافية</h2>
         <div className="grid g2">
-          <Field label="المهنة" name="occupation" star defaultValue={d("occupation")} disabled={dis("occupation")} flag={flag("occupation")} />
-          <Field label="الحالة الاجتماعية" name="maritalStatus" star defaultValue={d("maritalStatus")} disabled={dis("maritalStatus")} flag={flag("maritalStatus")} options={MARITAL} />
+          <Field label="المهنة" name="occupation" star defaultValue={d("occupation") ?? (r ? null : defaults?.occupation || null)} disabled={dis("occupation")} flag={flag("occupation")} />
+          <Field label="الحالة الاجتماعية" name="maritalStatus" star defaultValue={d("maritalStatus") ?? (r ? null : defaults?.maritalStatus || null)} disabled={dis("maritalStatus")} flag={flag("maritalStatus")} options={MARITAL} />
           <Field label="البريد الإلكتروني" name="email" type="email" ltr star defaultValue={d("email")} disabled={dis("email")} flag={flag("email")} hint="للمتقدم نفسه أو للوكالة." />
           <Field label="رقم الهاتف" name="phone" type="tel" ltr star defaultValue={d("phone")} disabled={dis("phone")} flag={flag("phone")} placeholder="+249..." hint="مع رمز الدولة. واتساب مفضّل." />
         </div>

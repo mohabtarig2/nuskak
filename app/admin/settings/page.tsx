@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
+import { MARITAL } from "@/lib/options";
 import { requireAdmin } from "@/lib/auth";
 import { PageHead } from "@/components/shell";
 import { Field, Flash } from "@/components/ui";
@@ -28,6 +29,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <Field label="مدة تثبيت سعر الجنيه (ساعات)" name="sdgLockHours" type="number" min="1" defaultValue={s.sdgLockHours} />
             <Field label="يتوقف الشحن بالجنيه بعد (ساعة بدون تحديث)" name="sdgStaleHours" type="number" min="1" defaultValue={s.sdgStaleHours} />
             <Field label="واتساب قسم الحسابات" name="accountsWhatsapp" defaultValue={s.accountsWhatsapp} ltr placeholder="9665xxxxxxxx" hint="يظهر للعميل في شاشة الشحن بالجنيه." />
+            <div className="grid g2">
+              <Field label="المهنة الافتراضية" name="defaultOccupation" defaultValue={s.defaultOccupation} hint="تُعبّأ تلقائياً في كل طلب جديد، ويقدر العميل يغيّرها." />
+              <Field label="الحالة الاجتماعية الافتراضية" name="defaultMaritalStatus" defaultValue={s.defaultMaritalStatus} options={MARITAL} placeholder="بدون" />
+            </div>
             <div><Submit>احفظ</Submit></div>
           </form>
         </section>

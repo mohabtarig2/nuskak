@@ -1,7 +1,7 @@
 """Passport MRZ reader.
 
 POST /read  {"image_base64": "...", "mime_type": "image/jpeg"}
-  -> {"found": bool, "valid": bool, "fields": {...}, "checks": {...}}
+  -> {"found": bool, "valid": bool, "fields": {...}, "checks": {...}, "viz": {...}}
 
 "valid" means the check digits for the passport number, date of birth and
 expiry date all verify — i.e. the OCR read is provably correct, not a guess.
@@ -11,7 +11,10 @@ import io
 
 from fastapi import FastAPI
 from passporteye import read_mrz
+from PIL import Image
 from pydantic import BaseModel
+
+from viz import read_viz
 
 app = FastAPI()
 
@@ -50,6 +53,12 @@ def read(req: ReadRequest):
         return {"found": False, "valid": False}
 
     d = mrz.to_dict()
+
+    # الاسم الكامل ومكان الميلاد ومكان وتاريخ الإصدار من نص الصفحة نفسها
+    try:
+        viz = read_viz(Image.open(io.BytesIO(data)))
+    except Exception:  # القراءة الإضافية لا تُفشل قراءة MRZ
+        viz = {}
     checks = {
         "number": bool(d.get("valid_number")),
         "date_of_birth": bool(d.get("valid_date_of_birth")),
@@ -75,4 +84,5 @@ def read(req: ReadRequest):
             "mrz_line_1": lines[0].strip() if len(lines) > 0 else None,
             "mrz_line_2": lines[1].strip() if len(lines) > 1 else None,
         },
+        "viz": viz,
     }

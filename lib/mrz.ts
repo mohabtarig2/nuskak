@@ -16,7 +16,7 @@ const ISO3: Record<string, string> = {
 
 export type PassportRead = {
   valid: boolean;
-  fields: Partial<Record<"fullName" | "passportNo" | "nationality" | "birthDate" | "gender" | "passportExpiry" | "issuer", string>>;
+  fields: Partial<Record<"fullName" | "passportNo" | "nationality" | "birthDate" | "gender" | "passportExpiry" | "issuer" | "birthPlace" | "passportIssuedAt", string>>;
   unsure: string[];
 };
 
@@ -29,6 +29,42 @@ function yymmdd(v: string | null | undefined, kind: "birth" | "expiry") {
   if (Number(mm) < 1 || Number(mm) > 12 || Number(dd) < 1 || Number(dd) > 31) return null;
   return `${year}-${mm}-${dd}`;
 }
+
+/** مسافة التحرير بين كلمتين (لتجاوز أخطاء القراءة البسيطة) */
+function lev(a: string, b: string) {
+  const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const t = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = t;
+    }
+  }
+  return d[b.length];
+}
+// الكلمة المقصوصة في MRZ هي آخر الأسماء الأولى، فتقع في وسط الاسم بعد ترتيبه — نقبلها كبداية كلمة
+const sameWord = (m: string, v: string) =>
+  m === v || lev(m, v) <= Math.max(1, Math.floor(m.length / 5)) || (m.length >= 4 && v.startsWith(m));
+
+/**
+ * الاسم من نص الصفحة يُقبل فقط إذا طابق كلمات اسم MRZ بالترتيب (مع سماح لخطأ قراءة بسيط
+ * ولكلمة مقصوصة) — فيكمّل الاسم المقصوص ويصحّح أخطاء MRZ دون أن يخترع اسماً.
+ */
+function fullerName(mrzWords: string[], vizName: string): string | null {
+  const v = vizName.split(" ").filter(Boolean);
+  if (!mrzWords.length || v.length < mrzWords.length || v.length < 2) return null;
+  let j = 0;
+  for (let i = 0; i < mrzWords.length; i++) {
+    while (j < v.length && !sameWord(mrzWords[i], v[j])) j++;
+    if (j === v.length) return null;
+    j++;
+  }
+  return v.join(" ");
+}
+
+const latin = (v?: string | null) => (v ?? "").replace(/[^A-Z' -]/gi, "").replace(/\s+/g, " ").trim().toUpperCase();
 
 export function mrzConfigured() {
   return !!URL_;
@@ -49,29 +85,50 @@ export async function readPassport(data: Buffer, mime: string, natNames: Record<
   if (!res?.ok) return null;
   const r = (await res.json()) as {
     found: boolean; valid: boolean; checks?: Record<string, boolean>;
-    fields?: { issuing_country?: string; surname?: string; given_names?: string; passport_number?: string; nationality?: string; date_of_birth?: string; sex?: string; expiration_date?: string };
+    fields?: { issuing_country?: string; surname?: string; given_names?: string; passport_number?: string; nationality?: string; date_of_birth?: string; sex?: string; expiration_date?: string; mrz_line_1?: string };
+    viz?: { full_name?: string; place_of_birth?: string; place_of_issue?: string; date_of_issue?: string };
   };
   if (!r.found || !r.fields) return { valid: false, fields: {}, unsure: [] };
   const f = r.fields;
   const out: PassportRead["fields"] = {};
-  const name = [f.given_names, f.surname].filter(Boolean).join(" ").replace(/[^A-Z' -]/gi, "").replace(/\s+/g, " ").trim().toUpperCase();
-  if (name) out.fullName = name;
+  const viz = r.viz ?? {};
+  const name = latin([f.given_names, f.surname].filter(Boolean).join(" "));
+  // سطر الاسم في MRZ ممتلئ لآخره = الاسم غالباً مقصوص
+  const l1 = (f.mrz_line_1 ?? "").replace(/\s/g, "");
+  const truncated = l1.length >= 44 && !l1.endsWith("<");
+  const full = fullerName(name.split(" ").filter(Boolean), latin(viz.full_name));
+  // ما قدرنا نكمّل اسماً مقصوصاً، أو نص الصفحة خالف MRZ ← يراجعه المدخل
+  const nameUnsure = !full && (truncated || !!viz.full_name);
+  if (full) out.fullName = full;
+  else if (name) out.fullName = name;
   const no = (f.passport_number ?? "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
   if (no) out.passportNo = no;
   const nat = ISO3[(f.nationality ?? "").toUpperCase()];
   if (nat) out.nationality = nat;
   const issuing = ISO3[(f.issuing_country ?? "").toUpperCase()];
-  if (issuing) out.issuer = natNames[issuing] ?? issuing;
+  const poi = latin(viz.place_of_issue);
+  if (poi) out.issuer = poi;
+  else if (issuing) out.issuer = natNames[issuing] ?? issuing;
+  const pob = latin(viz.place_of_birth);
+  if (pob) out.birthPlace = pob;
   const bd = yymmdd(f.date_of_birth, "birth");
   if (bd) out.birthDate = bd;
   const ex = yymmdd(f.expiration_date, "expiry");
   if (ex) out.passportExpiry = ex;
   if (f.sex === "M" || f.sex === "F") out.gender = f.sex;
+  // تاريخ الإصدار مقبول فقط إذا كان بين الميلاد والانتهاء وليس في المستقبل
+  const di = viz.date_of_issue;
+  if (di && /^\d{4}-\d{2}-\d{2}$/.test(di) && di <= new Date().toISOString().slice(0, 10) && (!bd || di > bd) && (!ex || di < ex)) out.passportIssuedAt = di;
   const c = r.checks ?? {};
   const unsure = [
     ...(c.number === false ? ["passportNo"] : []),
     ...(c.date_of_birth === false ? ["birthDate"] : []),
     ...(c.expiration_date === false ? ["passportExpiry"] : []),
+    ...(nameUnsure ? ["fullName"] : []),
+    // من نص الصفحة: بلا أرقام تحقق، فتُراجع دائماً
+    ...(poi ? ["issuer"] : []),
+    ...(out.birthPlace ? ["birthPlace"] : []),
+    ...(out.passportIssuedAt ? ["passportIssuedAt"] : []),
   ];
   return { valid: !!r.valid, fields: out, unsure };
 }
