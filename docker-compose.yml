@@ -23,6 +23,8 @@ services:
       retries: 20
 
   migrate:
+    # يبني من آخر كود في GitHub مع كل نشر، بدل إعادة استخدام صورة قديمة
+    pull_policy: build
     build:
       <<: *build
       target: migrate
@@ -37,12 +39,14 @@ services:
 
   # قارئ جواز السفر (MRZ) — داخلي فقط، صور الجوازات لا تخرج من السيرفر
   mrz:
+    pull_policy: build
     build:
       context: ${MRZ_CONTEXT:-https://github.com/mohabtarig2/nuskak.git#main:mrz-service}
     restart: unless-stopped
     mem_limit: 768m
 
   app:
+    pull_policy: build
     build:
       <<: *build
       target: runner
