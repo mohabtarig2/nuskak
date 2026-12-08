@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState, type DragEvent } from "react";
+import { ASPECTS, CropModal } from "./cropper";
 
 /* ─────────────────────────────────────────────
  * رفع الملفات: سحب وإفلات + ضغط الصورة في المتصفح + مؤشر تقدّم
@@ -66,7 +67,7 @@ type State =
   | { s: "idle" }
   | { s: "prep"; name: string }
   | { s: "up"; name: string; pct: number; preview?: string }
-  | { s: "done"; name: string; preview?: string; pdf: boolean; from: number; to: number }
+  | { s: "done"; name: string; preview?: string; pdf: boolean; from: number; to: number; cropped: boolean }
   | { s: "error"; msg: string };
 
 export type FileDropProps = {
@@ -90,6 +91,8 @@ export function FileDrop(p: FileDropProps) {
   const [id, setId] = useState("");
   const [over, setOver] = useState(false);
   const [badThumb, setBadThumb] = useState(false);
+  const [cropping, setCropping] = useState(false);
+  const orig = useRef<File | null>(null); // الملف الأصلي: القص دائماً منه، فيقدر يعيد القص بحرية
   const proxy = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const accept = prof.pdf ? "image/jpeg,image/png,image/webp,image/*,application/pdf" : "image/jpeg,image/png,image/webp,image/*";
@@ -104,22 +107,25 @@ export function FileDrop(p: FileDropProps) {
   const lastPreview = useRef<string | undefined>(undefined);
   useEffect(() => () => { if (lastPreview.current) URL.revokeObjectURL(lastPreview.current); }, []);
 
-  async function handle(file?: File | null) {
+  async function handle(file?: File | null, cropped = false) {
     if (!file || p.disabled) return;
+    if (!cropped) orig.current = file.type.startsWith("image/") ? file : null;
+    const shown = orig.current?.name ?? file.name;
+    const fromSize = orig.current?.size ?? file.size;
     const okType = file.type.startsWith("image/") || (prof.pdf && file.type === "application/pdf");
     if (!okType) return setSt({ s: "error", msg: prof.pdf ? "الصيغ المسموحة: صورة (JPG / PNG) أو PDF." : "الصيغ المسموحة: صورة JPG أو PNG." });
     setId("");
-    setSt({ s: "prep", name: file.name });
+    setSt({ s: "prep", name: shown });
     const small = await compress(file, prof.maxDim, prof.quality);
     if (small.size > MAX) return setSt({ s: "error", msg: `الملف ${fmtSize(small.size)} — الحد الأقصى 8 ميجا.` });
     if (lastPreview.current) URL.revokeObjectURL(lastPreview.current);
     const preview = small.type.startsWith("image/") ? URL.createObjectURL(small) : undefined;
     lastPreview.current = preview;
-    setSt({ s: "up", name: file.name, pct: 0, preview });
+    setSt({ s: "up", name: shown, pct: 0, preview });
     try {
       const r = await send(small, p.kind, (pct) => setSt((o) => (o.s === "up" ? { ...o, pct } : o)));
       setId(r.id);
-      setSt({ s: "done", name: file.name, preview, pdf: r.mime === "application/pdf", from: file.size, to: small.size });
+      setSt({ s: "done", name: shown, preview, pdf: r.mime === "application/pdf", from: fromSize, to: small.size, cropped });
       p.onUploaded?.({ id: r.id, mime: r.mime });
     } catch (e) {
       setSt({ s: "error", msg: (e as Error).message });
@@ -136,6 +142,7 @@ export function FileDrop(p: FileDropProps) {
     p.onCleared?.();
     setId("");
     setSt({ s: "idle" });
+    orig.current = null;
     if (input.current) input.current.value = "";
   }
 
@@ -154,11 +161,12 @@ export function FileDrop(p: FileDropProps) {
         <div className="nk-drop is-done" role="status">
           <div className="nk-drop-thumb">{st.pdf ? <span className="pdf">PDF</span> : st.preview ? <img src={st.preview} alt="" /> : null}</div>
           <div className="nk-drop-info">
-            <div className="nk-drop-ok"><CheckIcon /> تم الرفع</div>
+            <div className="nk-drop-ok"><CheckIcon /> {st.cropped ? "تم القص والرفع" : "تم الرفع"}</div>
             <div className="nk-drop-name" dir="auto">{st.name}</div>
             <div className="caption">{st.to < st.from ? <>ضُغطت من {fmtSize(st.from)} إلى <strong>{fmtSize(st.to)}</strong></> : fmtSize(st.to)}</div>
           </div>
           <div className="nk-drop-actions">
+            {orig.current && !st.pdf ? <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm nk-crop-btn" onClick={() => setCropping(true)}><CropIcon /> قص</button> : null}
             <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" onClick={() => input.current?.click()}>استبدل</button>
             <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" onClick={reset} aria-label={`احذف ${p.label}`}>احذف</button>
           </div>
@@ -205,6 +213,11 @@ export function FileDrop(p: FileDropProps) {
         onChange={(e) => handle(e.target.files?.[0])}
         onClick={(e) => { (e.target as HTMLInputElement).value = ""; }} />
       <input ref={proxy} className="nk-drop-proxy" tabIndex={-1} aria-hidden value={id} onChange={() => {}} />
+      {cropping && orig.current ? (
+        <CropModal file={orig.current} title={p.label} aspects={ASPECTS[p.kind === "passport" ? "passport" : p.kind === "photo" ? "photo" : "doc"]}
+          onCancel={() => setCropping(false)}
+          onApply={(f) => { setCropping(false); handle(f, true); }} />
+      ) : null}
     </div>
   );
 }
@@ -285,6 +298,9 @@ function UploadIcon() {
       <path d="M12 15V4m0 0L8 8m4-4 4 4" /><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
     </svg>
   );
+}
+function CropIcon() {
+  return <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" /></svg>;
 }
 function CheckIcon() {
   return <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="m8 12 3 3 5-6" /></svg>;
