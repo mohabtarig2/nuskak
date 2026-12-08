@@ -1,0 +1,81 @@
+"use server";
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { checkPassword, createSession, currentUser, destroySession, hashPassword, homeFor } from "@/lib/auth";
+import { RuleError } from "@/lib/requests";
+import { run } from "@/lib/run";
+import { saveUpload } from "@/lib/files";
+import { str } from "@/lib/format";
+
+export async function logoutAction() {
+  await destroySession();
+  redirect("/login");
+}
+
+export async function loginAction(fd: FormData) {
+  const email = str(fd.get("email")).toLowerCase();
+  const password = str(fd.get("password"));
+  const next = str(fd.get("next"));
+  await run("/login", async () => {
+    const u = await db.user.findUnique({ where: { email }, include: { account: true } });
+    if (!u || !(await checkPassword(password, u.passwordHash))) throw new RuleError("البريد أو كلمة المرور غير صحيحة.");
+    if (!u.active || (u.account && !u.account.active)) throw new RuleError("هذا الحساب معطّل. تواصل مع نُسُكَك.");
+    await createSession(u.id);
+    return { to: next.startsWith("/") && !next.startsWith("//") ? next : homeFor(u) };
+  });
+}
+
+/** تسجيل ذاتي للمعتمر (B2C) */
+export async function registerAction(fd: FormData) {
+  const name = str(fd.get("name"));
+  const email = str(fd.get("email")).toLowerCase();
+  const phone = str(fd.get("phone"));
+  const password = str(fd.get("password"));
+  await run("/register", async () => {
+    if (!name || !email || !phone) throw new RuleError("الاسم والبريد ورقم الهاتف مطلوبة.");
+    if (password.length < 8) throw new RuleError("كلمة المرور 8 أحرف على الأقل.");
+    if (await db.user.findUnique({ where: { email } })) throw new RuleError("هذا البريد مسجّل. سجّل الدخول.");
+    const acc = await db.account.create({
+      data: { kind: "PILGRIM", name, email, phone, users: { create: { email, name, phone, passwordHash: await hashPassword(password), isOwner: true } } },
+      include: { users: true },
+    });
+    await createSession(acc.users[0].id);
+    return { to: "/portal", ok: "أهلاً بك في نُسُكَك." };
+  });
+}
+
+/** المعتمر المسجّل بـ Google يُطلب منه رقم الهاتف مرة واحدة */
+export async function savePhoneAction(fd: FormData) {
+  const u = await currentUser();
+  if (!u) redirect("/login");
+  const phone = str(fd.get("phone"));
+  await run("/portal/phone", async () => {
+    if (phone.length < 8) throw new RuleError("اكتب رقم هاتف صحيح مع رمز الدولة.");
+    await db.user.update({ where: { id: u.id }, data: { phone } });
+    if (u.accountId) await db.account.update({ where: { id: u.accountId }, data: { phone } });
+    return { to: "/portal" };
+  });
+}
+
+/** فورم طلب انضمام الوكيل — الوكيل لا يسجّل بنفسه */
+export async function joinAction(fd: FormData) {
+  const type = str(fd.get("agencyType")) === "COMPANY" ? "COMPANY" : "FREELANCER";
+  const back = `/join?type=${type}`;
+  await run(back, async () => {
+    const get = (k: string) => str(fd.get(k));
+    const need = ["name", "phone", "email", "country", "city", "monthlyVolume", "currency", ...(type === "COMPANY" ? ["contactName", "address", "crNumber"] : [])];
+    for (const k of need) if (!get(k)) throw new RuleError("أكمل الحقول المطلوبة.");
+    const idFileId = type === "FREELANCER" ? await saveUpload(fd.get("idFile"), { label: "صورة الهوية أو الجواز", pdf: true, required: true }) : null;
+    const crFileId = type === "COMPANY" ? await saveUpload(fd.get("crFile"), { label: "صورة السجل التجاري", pdf: true, required: true }) : null;
+    const licenseFileId = type === "COMPANY" ? await saveUpload(fd.get("licenseFile"), { label: "ترخيص السياحة", pdf: true }) : null;
+    await db.joinRequest.create({
+      data: {
+        agencyType: type, name: get("name"), contactName: get("contactName") || null, phone: get("phone"), email: get("email").toLowerCase(),
+        country: get("country"), city: get("city"), address: get("address") || null, crNumber: get("crNumber") || null,
+        monthlyVolume: get("monthlyVolume"), currency: get("currency"), source: get("source") || null, idFileId, crFileId, licenseFileId,
+      },
+    });
+    await db.notification.create({ data: { title: "طلب انضمام جديد", body: `${get("name")} — ${type === "COMPANY" ? "شركة" : "فري لانسر"}`, link: "/admin/join" } });
+    return { to: "/join/done" };
+  });
+}

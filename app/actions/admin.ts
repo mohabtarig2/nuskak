@@ -1,0 +1,482 @@
+"use server";
+import { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { actorName, hashPassword, randomPassword, requireAdmin } from "@/lib/auth";
+import {
+  adminDeliver, adminForward, adminReject, adminReturn, cancelRequest, compensate, processAwaiting, resolveCancelRequest, RETURNABLE_FIELDS, RuleError,
+} from "@/lib/requests";
+import { addEntry } from "@/lib/wallet";
+import { membershipConflict, priceEditConflicts } from "@/lib/pricing";
+import { setSettings, type Settings } from "@/lib/settings";
+import { parseDate, str } from "@/lib/format";
+import { run } from "@/lib/run";
+import { saveUpload } from "@/lib/files";
+import { DEFAULT_STAFF_PERMISSIONS } from "@/lib/permissions";
+
+async function admin() {
+  const u = await requireAdmin();
+  return { u, actor: { name: actorName(u), kind: "admin" as const } };
+}
+
+const num = (v: FormDataEntryValue | null) => {
+  const n = Number(str(v));
+  if (!(n > 0)) throw new RuleError("أدخل مبلغاً صحيحاً.");
+  return n;
+};
+
+// ─── الطلبات ──────────────────────────────────────
+
+export async function requestAction(fd: FormData) {
+  const { actor } = await admin();
+  const id = str(fd.get("id"));
+  const op = str(fd.get("op"));
+  await run(`/admin/requests/${id}`, async () => {
+    switch (op) {
+      case "forward":
+        await adminForward(id, str(fd.get("supplierId")), actor);
+        return "حُوّل الطلب للمورّد.";
+      case "return": {
+        const preset = fd.getAll("preset").map(String).filter(Boolean);
+        const custom = str(fd.get("reason"));
+        const reason = [...preset, custom].filter(Boolean).join("، ");
+        const fields = fd.getAll("fields").map(String);
+        if (!fields.length) throw new RuleError("حدد الحقول أو الصور الناقصة.");
+        await adminReturn(id, reason, fields, actor);
+        return "أُرجع الطلب للوكيل.";
+      }
+      case "reject":
+        await adminReject(id, str(fd.get("reason")), actor);
+        return "رُفض الطلب ورجع المبلغ كاملاً للمحفظة.";
+      case "cancel":
+        await cancelRequest(id, str(fd.get("reason")), actor, str(fd.get("refund")) === "none" ? "none" : "full");
+        return "أُلغي الطلب.";
+      case "cancel_approve":
+        await resolveCancelRequest(id, true, str(fd.get("response")), actor, str(fd.get("refund")) === "none" ? "none" : "full");
+        return "اعتُمد الإلغاء.";
+      case "cancel_decline":
+        await resolveCancelRequest(id, false, str(fd.get("response")), actor);
+        return "رُفض طلب الإلغاء.";
+      case "deliver":
+        await adminDeliver(id, actor);
+        return "سُلّمت التأشيرة للعميل.";
+      case "compensate": {
+        const r = await db.visaRequest.findUniqueOrThrow({ where: { id } });
+        await compensate(r.accountId, str(fd.get("currency")) || r.currency || "SAR", num(fd.get("amount")), str(fd.get("reason")), actor, id);
+        return "أُضيف التعويض للمحفظة.";
+      }
+      default:
+        throw new RuleError("إجراء غير معروف.");
+    }
+  });
+}
+
+/** الإدارة تصلح بيانات الطلب (مثلاً بعد «مُرجعة من المورّد») */
+export async function editRequestAction(fd: FormData) {
+  const { actor } = await admin();
+  const id = str(fd.get("id"));
+  await run(`/admin/requests/${id}`, async () => {
+    const r = await db.visaRequest.findUniqueOrThrow({ where: { id } });
+    if (!["under_review", "supplier_returned", "returned", "draft", "awaiting_balance"].includes(r.status)) throw new RuleError("لا يمكن تعديل البيانات في هذه الحالة.");
+    const data: Record<string, unknown> = {};
+    const changed: string[] = [];
+    for (const k of ["fullName", "passportNo", "birthPlace", "issuer", "occupation", "maritalStatus", "email", "phone", "gender"]) {
+      if (!fd.has(k)) continue;
+      let v = str(fd.get(k));
+      if (k === "fullName" || k === "passportNo") v = v.toUpperCase();
+      if (v !== (r as Record<string, unknown>)[k]) { data[k] = v; changed.push(RETURNABLE_FIELDS[k]); }
+    }
+    for (const k of ["birthDate", "passportIssuedAt", "passportExpiry"]) {
+      if (!fd.has(k)) continue;
+      const v = parseDate(fd.get(k));
+      if (v?.getTime() !== ((r as Record<string, unknown>)[k] as Date | null)?.getTime()) { data[k] = v; changed.push(RETURNABLE_FIELDS[k]); }
+    }
+    const pf = await saveUpload(fd.get("passportFile"), { ownerId: r.accountId, label: "صورة الجواز", pdf: true });
+    if (pf) { data.passportFileId = pf; changed.push(RETURNABLE_FIELDS.passportFileId); }
+    const ph = await saveUpload(fd.get("photoFile"), { ownerId: r.accountId, label: "الصورة الشخصية" });
+    if (ph) { data.photoFileId = ph; changed.push(RETURNABLE_FIELDS.photoFileId); }
+    if (!changed.length) return "لا توجد تغييرات.";
+    const sources = { ...((r.fieldSources as Record<string, string>) ?? {}) };
+    for (const k of Object.keys(data)) sources[k] = "admin";
+    await db.visaRequest.update({ where: { id }, data: { ...data, fieldSources: sources } });
+    await db.statusEvent.create({ data: { requestId: id, action: "edited", reason: `عُدّل: ${changed.join("، ")}`, actorName: actor.name, actorKind: "admin", internal: true } });
+    return "حُفظت التعديلات.";
+  });
+}
+
+// ─── الشحن ────────────────────────────────────────
+
+export async function topupReviewAction(fd: FormData) {
+  const { actor } = await admin();
+  const id = str(fd.get("id"));
+  const approve = str(fd.get("op")) === "approve";
+  await run("/admin/topups", async () => {
+    const t = await db.$transaction(async (tx) => {
+      const t = await tx.topUp.findUniqueOrThrow({ where: { id }, include: { receivingAccount: true } });
+      if (t.status !== "PENDING") throw new RuleError("الإشعار تمت مراجعته من قبل.");
+      if (!approve) {
+        const reason = str(fd.get("reason"));
+        if (!reason) throw new RuleError("سبب الرفض إلزامي.");
+        await tx.topUp.update({ where: { id }, data: { status: "REJECTED", reviewReason: reason, reviewedByName: actor.name, reviewedAt: new Date() } });
+        await tx.notification.create({ data: { accountId: t.accountId, title: "رُفض إشعار الشحن", body: reason, link: "/portal/wallet" } });
+        return null;
+      }
+      // الأدمن يقدر يعدّل المبلغ المعتمد (مثلاً بعد انتهاء تثبيت سعر الجنيه)
+      const credited = fd.get("amount") ? num(fd.get("amount")) : Number(t.amount);
+      await tx.topUp.update({ where: { id }, data: { status: "APPROVED", amount: credited, reviewedByName: actor.name, reviewedAt: new Date(), reviewReason: str(fd.get("note")) || null } });
+      const note = t.payCurrency === "SDG" ? `${Number(t.payAmount)} SDG بسعر ${Number(t.rateUsed)} — ${t.receivingAccount.bankName}` : t.receivingAccount.bankName;
+      await addEntry(tx, { accountId: t.accountId, currency: t.currency, amount: credited, type: "TOPUP", topupId: t.id, actorName: actor.name, note });
+      await tx.notification.create({ data: { accountId: t.accountId, title: "اعتُمد الشحن", body: `أُضيف ${credited} ${t.currency} لمحفظتك.`, link: "/portal/wallet" } });
+      return t;
+    });
+    if (t) await processAwaiting(t.accountId);
+    return approve ? "اعتُمد الشحن وزاد الرصيد." : "رُفض الإشعار.";
+  });
+}
+
+/** السوق قفز فجأة: إلغاء تثبيت السعر لكل الشحنات المعلّقة */
+export async function unlockSdgAction() {
+  await admin();
+  await run("/admin/rates", async () => {
+    await db.setting.upsert({ where: { key: "sdgUnlockedAt" }, create: { key: "sdgUnlockedAt", value: Date.now() }, update: { value: Date.now() } });
+    const pending = await db.topUp.findMany({ where: { status: "PENDING", payCurrency: "SDG" }, select: { id: true, accountId: true } });
+    await db.topUp.updateMany({ where: { id: { in: pending.map((p) => p.id) } }, data: { rateLockedUntil: new Date() } });
+    const accounts = [...new Set(pending.map((p) => p.accountId))];
+    const agencies = await db.account.findMany({ where: { kind: { in: ["AGENCY", "PILGRIM"] }, active: true }, select: { id: true } });
+    for (const a of new Set([...accounts, ...agencies.map((x) => x.id)])) {
+      await db.notification.create({ data: { accountId: a, title: "تغيّر سعر الجنيه", body: "أُلغي تثبيت السعر. تأكد من المبلغ الجديد قبل التحويل.", link: "/portal/topup?pay=SDG" } });
+    }
+    return `أُلغي تثبيت السعر لـ ${pending.length} شحنة معلّقة ووصل التنبيه للعملاء.`;
+  });
+}
+
+export async function setRateAction(fd: FormData) {
+  const { actor } = await admin();
+  await run("/admin/rates", async () => {
+    const market = num(fd.get("marketRate"));
+    const margin = Number(str(fd.get("marginPct")));
+    if (!(margin >= 0 && margin < 50)) throw new RuleError("هامش الأمان بين 0 و 50%.");
+    for (const base of ["SAR", "AED"]) {
+      const m = base === "SAR" ? market : Number(str(fd.get("marketRateAED"))) || null;
+      if (!m) continue;
+      await db.exchangeRate.create({ data: { base, marketRate: m, marginPct: margin, rate: Math.round(m * (1 + margin / 100) * 100) / 100, createdBy: actor.name } });
+    }
+    await setSettings({ sdgMarginPct: margin });
+    return "حُدّث سعر الجنيه. كل أسعار الجنيه تُحسب منه الآن.";
+  });
+}
+
+// ─── الحسابات ─────────────────────────────────────
+
+export async function accountAction(fd: FormData) {
+  const { actor } = await admin();
+  const id = str(fd.get("id"));
+  const op = str(fd.get("op"));
+  const back = str(fd.get("back")) || `/admin/accounts/${id}`;
+  await run(back, async () => {
+    const acc = await db.account.findUniqueOrThrow({ where: { id } });
+    const log = (action: string, reason?: string) => db.accountEvent.create({ data: { accountId: id, action, reason, actorName: actor.name } });
+    switch (op) {
+      case "toggle": {
+        const reason = str(fd.get("reason"));
+        if (acc.active && !reason) throw new RuleError("سبب التعطيل إلزامي.");
+        await db.account.update({ where: { id }, data: { active: !acc.active, disabledReason: acc.active ? reason : null } });
+        if (acc.active) await db.session.deleteMany({ where: { user: { accountId: id } } });
+        await log(acc.active ? "disabled" : "enabled", reason || undefined);
+        return acc.active ? "عُطّل الحساب وكل موظفيه. الطلبات القائمة تكمل عادي." : "فُعّل الحساب.";
+      }
+      case "user_toggle": {
+        const uid = str(fd.get("userId"));
+        const usr = await db.user.findFirstOrThrow({ where: { id: uid, accountId: id } });
+        await db.user.update({ where: { id: uid }, data: { active: !usr.active } });
+        if (usr.active) await db.session.deleteMany({ where: { userId: uid } });
+        await log(usr.active ? "user_disabled" : "user_enabled", usr.email);
+        return usr.active ? "عُطّل المستخدم." : "فُعّل المستخدم.";
+      }
+      case "reset": {
+        const uid = str(fd.get("userId"));
+        const usr = await db.user.findFirstOrThrow({ where: { id: uid, accountId: id } });
+        const pw = randomPassword();
+        await db.user.update({ where: { id: uid }, data: { passwordHash: await hashPassword(pw) } });
+        await db.session.deleteMany({ where: { userId: uid } });
+        await log("password_reset", usr.email);
+        return `كلمة المرور الجديدة لـ ${usr.email}: ${pw} (أرسلها له، لن تظهر مرة أخرى)`;
+      }
+      case "group_add": {
+        const groupId = str(fd.get("groupId"));
+        const conflict = await membershipConflict(id, groupId);
+        if (conflict) throw new RuleError(conflict);
+        await db.groupMember.create({ data: { groupId, accountId: id } });
+        const g = await db.pricingGroup.findUnique({ where: { id: groupId } });
+        await log("group_added", g?.name);
+        return "أُضيف للقروب. طلباته الجديدة تتسعّر بسعر القروب.";
+      }
+      case "group_remove": {
+        const groupId = str(fd.get("groupId"));
+        await db.groupMember.delete({ where: { groupId_accountId: { groupId, accountId: id } } });
+        const g = await db.pricingGroup.findUnique({ where: { id: groupId } });
+        await log("group_removed", g?.name);
+        return "أُخرج من القروب.";
+      }
+      case "special_price": {
+        await db.salePrice.create({
+          data: { scope: "AGENT", accountId: id, nationality: str(fd.get("nationality")), currency: str(fd.get("currency")), amount: num(fd.get("amount")), effectiveFrom: parseDate(fd.get("effectiveFrom")) ?? new Date(), createdBy: actor.name },
+        });
+        return "حُفظ السعر الخاص.";
+      }
+      case "adjust": {
+        const amount = Number(str(fd.get("amount")));
+        const reason = str(fd.get("reason"));
+        if (!amount || !reason) throw new RuleError("المبلغ والسبب مطلوبان.");
+        const type = str(fd.get("type")) === "COMPENSATION" ? "COMPENSATION" : acc.kind === "SUPPLIER" ? "PAYMENT" : "ADJUSTMENT";
+        await db.$transaction((tx) => addEntry(tx, { accountId: id, currency: str(fd.get("currency")), amount, type, actorName: actor.name, note: reason }));
+        await log("ledger_" + type.toLowerCase(), `${amount} ${str(fd.get("currency"))} — ${reason}`);
+        if (acc.kind !== "SUPPLIER") await processAwaiting(id);
+        return "سُجّلت الحركة.";
+      }
+      case "add_user": {
+        const email = str(fd.get("email")).toLowerCase();
+        const name = str(fd.get("name"));
+        if (!email || !name) throw new RuleError("الاسم والبريد مطلوبان.");
+        if (await db.user.findUnique({ where: { email } })) throw new RuleError("البريد مستخدم.");
+        const pw = randomPassword();
+        const owner = !(await db.user.count({ where: { accountId: id, isOwner: true } }));
+        await db.user.create({ data: { email, name, phone: str(fd.get("phone")) || null, accountId: id, isOwner: owner, permissions: owner ? [] : DEFAULT_STAFF_PERMISSIONS, passwordHash: await hashPassword(pw) } });
+        return `أُنشئ المستخدم. بيانات الدخول: ${email} — ${pw} (أرسلها له، لن تظهر مرة أخرى)`;
+      }
+      case "supplier_link": {
+        const link = str(fd.get("supplierLink"));
+        if (!["PORTAL", "NUSKAK_API", "CUSTOM_API"].includes(link)) throw new RuleError("طريقة ربط غير صحيحة.");
+        await db.account.update({ where: { id }, data: { supplierLink: link as "PORTAL" } });
+        await log("supplier_link", link);
+        return "حُفظت طريقة الربط. الطلبات القائمة تكمل بالطريقة اللي بدأت بيها.";
+      }
+      case "info": {
+        await db.account.update({ where: { id }, data: { name: str(fd.get("name")) || acc.name, phone: str(fd.get("phone")) || null, email: str(fd.get("email")) || null, city: str(fd.get("city")) || null, country: str(fd.get("country")) || null } });
+        return "حُفظت البيانات.";
+      }
+      default:
+        throw new RuleError("إجراء غير معروف.");
+    }
+  });
+}
+
+/** إنشاء حساب: وكيل (من طلب انضمام أو مباشرة) أو مورّد */
+export async function createAccountAction(fd: FormData) {
+  const { actor } = await admin();
+  const kind = str(fd.get("kind")) === "SUPPLIER" ? "SUPPLIER" : "AGENCY";
+  const joinId = str(fd.get("joinId"));
+  const back = joinId ? `/admin/join?id=${joinId}` : kind === "SUPPLIER" ? "/admin/suppliers" : "/admin/accounts/new";
+  await run(back, async () => {
+    const name = str(fd.get("name"));
+    const email = str(fd.get("email")).toLowerCase();
+    const userName = str(fd.get("userName")) || str(fd.get("contactName")) || name;
+    if (!name || !email) throw new RuleError("الاسم والبريد مطلوبان.");
+    if (await db.user.findUnique({ where: { email } })) throw new RuleError("البريد مستخدم لحساب آخر.");
+    const groups = fd.getAll("groups").map(String).filter(Boolean);
+    const pw = randomPassword();
+    const acc = await db.account.create({
+      data: {
+        kind, name, email, phone: str(fd.get("phone")) || null, contactName: str(fd.get("contactName")) || null,
+        country: str(fd.get("country")) || null, city: str(fd.get("city")) || null,
+        agencyType: kind === "AGENCY" ? (str(fd.get("agencyType")) === "COMPANY" ? "COMPANY" : "FREELANCER") : null,
+        users: { create: { email, name: userName, phone: str(fd.get("phone")) || null, isOwner: true, passwordHash: await hashPassword(pw) } },
+      },
+    });
+    for (const g of groups) {
+      const conflict = await membershipConflict(acc.id, g);
+      if (conflict) throw new RuleError(conflict);
+      await db.groupMember.create({ data: { groupId: g, accountId: acc.id } });
+    }
+    await db.accountEvent.create({ data: { accountId: acc.id, action: "created", actorName: actor.name } });
+    if (joinId) await db.joinRequest.update({ where: { id: joinId }, data: { status: "ACCEPTED", accountId: acc.id } });
+    const to = kind === "SUPPLIER" ? `/admin/suppliers/${acc.id}` : `/admin/accounts/${acc.id}`;
+    return { to, ok: `أُنشئ الحساب. بيانات الدخول: ${email} — كلمة المرور: ${pw} (أرسلها له، لن تظهر مرة أخرى)` };
+  });
+}
+
+export async function joinStatusAction(fd: FormData) {
+  await admin();
+  const id = str(fd.get("id"));
+  await run(`/admin/join?id=${id}`, async () => {
+    const status = str(fd.get("status"));
+    if (!["NEW", "CONTACTED", "REJECTED"].includes(status)) throw new RuleError("حالة غير صحيحة.");
+    await db.joinRequest.update({ where: { id }, data: { status: status as "NEW", adminNote: str(fd.get("note")) || undefined } });
+    return "حُدّثت الحالة.";
+  });
+}
+
+// ─── القروبات والأسعار ───────────────────────────
+
+export async function groupAction(fd: FormData) {
+  const { actor } = await admin();
+  const op = str(fd.get("op"));
+  const id = str(fd.get("id"));
+  await run(id ? `/admin/groups/${id}` : "/admin/groups", async () => {
+    if (op === "create") {
+      const name = str(fd.get("name"));
+      if (!name) throw new RuleError("اسم القروب مطلوب.");
+      if (await db.pricingGroup.findUnique({ where: { name } })) throw new RuleError("الاسم مستخدم.");
+      const g = await db.pricingGroup.create({ data: { name } });
+      return { to: `/admin/groups/${g.id}`, ok: "أُنشئ القروب. حدد تسعيرته وأضف الوكلاء." };
+    }
+    if (op === "price") {
+      const nationality = str(fd.get("nationality"));
+      const currency = str(fd.get("currency"));
+      const clashes = await priceEditConflicts(id, nationality, currency);
+      if (clashes.length) throw new RuleError(`التعديل ممنوع: وكلاء في قروب آخر يسعّر نفس الجنسية والعملة: ${clashes.join("، ")}`);
+      await db.salePrice.create({ data: { scope: "GROUP", groupId: id, nationality, currency, amount: num(fd.get("amount")), effectiveFrom: parseDate(fd.get("effectiveFrom")) ?? new Date(), createdBy: actor.name } });
+      return "حُفظت تسعيرة القروب، وتطبّق على كل وكلائه.";
+    }
+    if (op === "add") {
+      const accountId = str(fd.get("accountId"));
+      const conflict = await membershipConflict(accountId, id);
+      if (conflict) throw new RuleError(conflict);
+      await db.groupMember.create({ data: { groupId: id, accountId } });
+      return "أُضيف الوكيل.";
+    }
+    if (op === "remove") {
+      await db.groupMember.delete({ where: { groupId_accountId: { groupId: id, accountId: str(fd.get("accountId")) } } });
+      return "أُخرج الوكيل. طلباته الجديدة تتسعّر بسعره الخاص أو الافتراضي.";
+    }
+    if (op === "rename") {
+      await db.pricingGroup.update({ where: { id }, data: { name: str(fd.get("name")) } });
+      return "حُفظ الاسم.";
+    }
+    throw new RuleError("إجراء غير معروف.");
+  });
+}
+
+export async function priceAction(fd: FormData) {
+  const { actor } = await admin();
+  const target = str(fd.get("target"));
+  await run(`/admin/pricing?t=${target}`, async () => {
+    const nationality = str(fd.get("nationality"));
+    const currency = str(fd.get("currency"));
+    const amount = num(fd.get("amount"));
+    const effectiveFrom = parseDate(fd.get("effectiveFrom")) ?? new Date();
+    if (!nationality || !currency) throw new RuleError("الجنسية والعملة مطلوبتان.");
+    if (target === "supplier") {
+      const supplierId = str(fd.get("supplierId"));
+      if (!supplierId) throw new RuleError("اختر المورّد.");
+      await db.purchasePrice.create({ data: { supplierId, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
+      return "حُفظ سعر الشراء.";
+    }
+    const scope = str(fd.get("scope"));
+    if (scope === "GROUP") {
+      const groupId = str(fd.get("groupId"));
+      const clashes = await priceEditConflicts(groupId, nationality, currency);
+      if (clashes.length) throw new RuleError(`التعديل ممنوع: ${clashes.join("، ")}`);
+      await db.salePrice.create({ data: { scope: "GROUP", groupId, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
+    } else if (scope === "AGENT") {
+      const accountId = str(fd.get("accountId"));
+      if (!accountId) throw new RuleError("اختر الوكيل.");
+      await db.salePrice.create({ data: { scope: "AGENT", accountId, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
+    } else if (scope === "DEFAULT" || scope === "PILGRIM") {
+      await db.salePrice.create({ data: { scope, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
+    } else throw new RuleError("اختر نوع السعر.");
+    return "حُفظ سعر البيع.";
+  });
+}
+
+// ─── حسابات الاستلام والإعدادات ──────────────────
+
+export async function receivingAction(fd: FormData) {
+  await admin();
+  const op = str(fd.get("op"));
+  await run("/admin/receiving", async () => {
+    if (op === "toggle") {
+      const a = await db.receivingAccount.findUniqueOrThrow({ where: { id: str(fd.get("id")) } });
+      await db.receivingAccount.update({ where: { id: a.id }, data: { active: !a.active } });
+      return a.active ? "أُوقف الحساب. يختفي من شاشة الشحن وتبقى الشحنات السابقة في الكشوف." : "فُعّل الحساب.";
+    }
+    const type = str(fd.get("type")) || str(fd.get("typeOther"));
+    const data = {
+      type, currency: str(fd.get("currency")), bankName: str(fd.get("bankName")), holderName: str(fd.get("holderName")),
+      accountNumber: str(fd.get("accountNumber")) || null, iban: str(fd.get("iban")) || null, branch: str(fd.get("branch")) || null,
+      phone: str(fd.get("phone")) || null, note: str(fd.get("note")) || null,
+    };
+    if (!data.type || !data.currency || !data.bankName || !data.holderName) throw new RuleError("النوع والعملة والاسم وصاحب الحساب مطلوبة.");
+    if (!data.accountNumber && !data.iban && !data.phone) throw new RuleError("أدخل رقم الحساب أو IBAN أو رقم الهاتف.");
+    const id = str(fd.get("id"));
+    if (id) await db.receivingAccount.update({ where: { id }, data });
+    else await db.receivingAccount.create({ data });
+    return "حُفظ حساب الاستلام.";
+  });
+}
+
+export async function settingsAction(fd: FormData) {
+  await admin();
+  await run("/admin/settings", async () => {
+    const n = (k: string) => Number(str(fd.get(k)));
+    const patch: Partial<Settings> = {
+      returnDeadlineDays: n("returnDeadlineDays") || 7,
+      directCancelBeforeSupplier: fd.get("directCancelBeforeSupplier") === "on",
+      manualDelivery: fd.get("manualDelivery") === "on",
+      sdgLockHours: n("sdgLockHours") || 6,
+      sdgStaleHours: n("sdgStaleHours") || 30,
+      accountsWhatsapp: str(fd.get("accountsWhatsapp")),
+    };
+    await setSettings(patch);
+    return "حُفظت الإعدادات.";
+  });
+}
+
+export async function nationalityAction(fd: FormData) {
+  await admin();
+  await run("/admin/settings", async () => {
+    const code = str(fd.get("code")).toUpperCase();
+    if (str(fd.get("op")) === "toggle") {
+      const n = await db.nationality.findUniqueOrThrow({ where: { code } });
+      if (!n.enabled) {
+        // لا تظهر للعملاء قبل ما يكون لها سعر شراء وسعر بيع
+        const [buy, sell] = await Promise.all([db.purchasePrice.count({ where: { nationality: code } }), db.salePrice.count({ where: { nationality: code } })]);
+        if (!buy || !sell) throw new RuleError("أضف سعر شراء وسعر بيع لهذه الجنسية قبل تفعيلها.");
+      }
+      await db.nationality.update({ where: { code }, data: { enabled: !n.enabled } });
+      return n.enabled ? "أُوقفت الجنسية." : "فُعّلت الجنسية.";
+    }
+    const nameAr = str(fd.get("nameAr"));
+    if (!/^[A-Z]{2,3}$/.test(code) || !nameAr) throw new RuleError("الرمز (حرفان أو ثلاثة) والاسم مطلوبان.");
+    await db.nationality.upsert({ where: { code }, create: { code, nameAr }, update: { nameAr } });
+    return "حُفظت الجنسية (غير مفعّلة).";
+  });
+}
+
+export async function adminUserAction(fd: FormData) {
+  const { u } = await admin();
+  await run("/admin/settings", async () => {
+    if (str(fd.get("op")) === "toggle") {
+      const id = str(fd.get("id"));
+      if (id === u.id) throw new RuleError("لا تعطّل حسابك.");
+      const a = await db.user.findFirstOrThrow({ where: { id, role: "ADMIN" } });
+      await db.user.update({ where: { id }, data: { active: !a.active } });
+      if (a.active) await db.session.deleteMany({ where: { userId: id } });
+      return a.active ? "عُطّل المشرف." : "فُعّل المشرف.";
+    }
+    const email = str(fd.get("email")).toLowerCase();
+    const name = str(fd.get("name"));
+    if (!email || !name) throw new RuleError("الاسم والبريد مطلوبان.");
+    if (await db.user.findUnique({ where: { email } })) throw new RuleError("البريد مستخدم.");
+    const pw = randomPassword();
+    await db.user.create({ data: { email, name, role: "ADMIN", passwordHash: await hashPassword(pw) } });
+    return `أُضيف المشرف: ${email} — ${pw}`;
+  });
+}
+
+export async function markAdminNotificationsAction() {
+  await admin();
+  await db.notification.updateMany({ where: { accountId: null, read: false }, data: { read: true } });
+  await run("/admin", async () => "");
+}
+
+export async function adminPasswordAction(fd: FormData) {
+  const { u } = await admin();
+  await run("/admin/settings", async () => {
+    const pw = str(fd.get("password"));
+    if (pw.length < 10) throw new RuleError("كلمة مرور المشرف 10 أحرف على الأقل.");
+    await db.user.update({ where: { id: u.id }, data: { passwordHash: await hashPassword(pw) } });
+    return "تغيّرت كلمة المرور.";
+  });
+}
+
+export type _ = Prisma.Decimal;

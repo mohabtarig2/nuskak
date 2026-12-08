@@ -1,0 +1,239 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { dateOnly, dateTime, isoDate, money, reqNo } from "@/lib/format";
+import { FINAL, PRE_SUPPLIER, RETURNABLE_FIELDS, RETURN_REASONS } from "@/lib/requests";
+import { resolvePurchasePrice } from "@/lib/pricing";
+import { PageHead } from "@/components/shell";
+import { Button, Field, FileThumb, Flash, Notice, StatusBadge, statusLabel } from "@/components/ui";
+import { PrintButton, Submit } from "@/components/client";
+import { editRequestAction, requestAction } from "@/app/actions/admin";
+
+const ACTIONS: Record<string, string> = {
+  submitted: "أُرسل الطلب", charged: "خُصم المبلغ", forwarded: "حُوّل للمورّد", returned: "أُرجع للعميل", resubmitted: "أعاد العميل الإرسال",
+  in_umrah: "أُدخل في نظام العمرة", issued: "صدرت التأشيرة", delivered: "سُلّمت للعميل", rejected: "رُفض", cancelled: "أُلغي",
+  cancel_requested: "طلب العميل الإلغاء", cancel_declined: "رُفض طلب الإلغاء", supplier_returned: "أرجعه المورّد", edited: "عدّلت الإدارة البيانات",
+};
+
+function Hidden({ id, op }: { id: string; op: string }) {
+  return <><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} /></>;
+}
+
+export default async function AdminRequest({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const r = await db.visaRequest.findUnique({
+    where: { id },
+    include: { events: { orderBy: { createdAt: "asc" } }, account: true, supplier: true },
+  });
+  if (!r) notFound();
+  const [nat, files, suppliers, ledger] = await Promise.all([
+    db.nationality.findUnique({ where: { code: r.nationality } }),
+    db.storedFile.findMany({ where: { id: { in: [r.passportFileId, r.photoFileId, r.visaFileId].filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
+    db.account.findMany({ where: { kind: "SUPPLIER", active: true }, orderBy: { name: "asc" } }),
+    db.ledgerEntry.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" }, include: { account: { select: { name: true } } } }),
+  ]);
+  const mime = (fid?: string | null) => files.find((f) => f.id === fid)?.mime;
+  const supplierPrices = await Promise.all(suppliers.map(async (s) => ({ ...s, price: await resolvePurchasePrice(s.id, r.nationality, "SAR") })));
+
+  const atReview = r.status === "under_review" || r.status === "supplier_returned";
+  const canReject = PRE_SUPPLIER.includes(r.status) && r.status !== "draft";
+  const canCancel = !FINAL.includes(r.status) && !r.inUmrahSystem && r.status !== "draft";
+  const editable = ["under_review", "supplier_returned", "returned", "awaiting_balance"].includes(r.status);
+  const profit = r.salePrice && r.purchasePrice ? Number(r.salePrice) - Number(r.purchasePrice) : null;
+
+  return (
+    <>
+      <PageHead title={`طلب ${reqNo(r.number)}`} sub={<span dir="ltr">{r.fullName} · {r.passportNo}</span>}>
+        <PrintButton />
+        <Button href="/admin/review" variant="ghost">قائمة المراجعة</Button>
+      </PageHead>
+      <Flash sp={sp} />
+
+      <section className="card stack">
+        <div className="card-head">
+          <StatusBadge audience="admin" status={r.status} supplierName={r.supplier?.name} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded} />
+          <span className="caption">العميل يرى: <strong>{statusLabel(r.status, "customer")}</strong></span>
+        </div>
+        <dl className="dl">
+          <dt>العميل</dt><dd><Link href={`/admin/accounts/${r.accountId}`}>{r.account.name}</Link> · {r.account.kind === "PILGRIM" ? "معتمر" : "وكيل"} · رفعه {r.createdByName}</dd>
+          <dt>سعر البيع</dt><dd className="num">{r.salePrice ? `${money(r.salePrice, r.currency)} (${r.salePriceSource ?? "—"})` : "—"}{r.charged ? " · مخصوم" : ""}{r.refunded ? " · مُسترجَع" : ""}</dd>
+          <dt>المورّد</dt><dd>{r.supplier ? <Link href={`/admin/suppliers/${r.supplier.id}`}>{r.supplier.name}</Link> : "—"}{r.purchasePrice ? <span className="num"> · شراء {money(r.purchasePrice, r.purchaseCurrency)}</span> : null}</dd>
+          {profit !== null && r.currency === r.purchaseCurrency ? <><dt>الربح</dt><dd className="num" style={{ fontWeight: 700 }}>{money(profit, r.currency)}</dd></> : null}
+          <dt>أُرسل</dt><dd>{dateTime(r.submittedAt)}</dd>
+          {r.inUmrahSystem ? <><dt>نظام العمرة</dt><dd>{dateTime(r.inUmrahAt)} · {r.inUmrahByName}</dd></> : null}
+          {r.reason ? <><dt>آخر سبب</dt><dd>{r.reason}</dd></> : null}
+          {r.returnDeadline && r.status === "returned" ? <><dt>مهلة التعديل</dt><dd>{dateTime(r.returnDeadline)}</dd></> : null}
+        </dl>
+        {r.status === "supplier_returned" ? <Notice tone="warning" title="المورّد أرجع الطلب">{r.reason}. صلّح البيانات بنفسك وأعد التحويل، أو أرجعه للعميل (يُلغى سعر الشراء). العميل يراه «قيد الإجراء».</Notice> : null}
+        {r.cancelRequested ? <Notice tone="warning" title="العميل طلب الإلغاء">السبب: {r.cancelReason} · {dateTime(r.cancelRequestedAt)}{r.supplierId ? " — الطلب عند المورّد: تأكد منه قبل الاعتماد." : ""}</Notice> : null}
+        {r.status === "rejected" && r.supplierId && !r.inUmrahSystem ? <Notice tone="info" title="رفض مورّد قبل نظام العمرة">لا يوجد استرجاع تلقائي. قرّر هل يستحق العميل تعويضاً (أسفل الصفحة).</Notice> : null}
+      </section>
+
+      {/* ── القرارات ── */}
+      {atReview || r.cancelRequested || r.status === "issued" || canCancel ? (
+        <section className="card stack">
+          <h2>القرار</h2>
+
+          {r.cancelRequested ? (
+            <div className="grid g2">
+              <form action={requestAction} className="stack">
+                <Hidden id={r.id} op="cancel_approve" />
+                <Field label="الرد على العميل" name="response" textarea required />
+                {r.supplierId ? <Field label="الاسترجاع" name="refund" options={[{ value: "full", label: "استرجاع كامل للعميل" }, { value: "none", label: "بدون استرجاع (حسب رد المورّد)" }]} defaultValue="full" /> : <p className="caption">قبل التحويل للمورّد: استرجاع كامل.</p>}
+                <div><Submit variant="danger" confirm="تعتمد الإلغاء؟">اعتمد الإلغاء</Submit></div>
+              </form>
+              <form action={requestAction} className="stack">
+                <Hidden id={r.id} op="cancel_decline" />
+                <Field label="سبب رفض الإلغاء" name="response" textarea required />
+                <div><Submit variant="secondary">ارفض طلب الإلغاء</Submit></div>
+              </form>
+            </div>
+          ) : null}
+
+          {atReview && !r.cancelRequested ? (
+            <form action={requestAction} className="stack">
+              <Hidden id={r.id} op="forward" />
+              <Field label={r.status === "supplier_returned" ? "أعد التحويل إلى" : "حوّل إلى المورّد"} name="supplierId" defaultValue={r.supplierId}
+                options={supplierPrices.map((s) => ({ value: s.id, label: `${s.name} — ${s.price !== null ? `${s.price} SAR` : "لا يوجد سعر شراء"}${s.supplierLink !== "PORTAL" ? " (API لاحقاً)" : ""}` }))} required />
+              <div><Submit>حوّل للمورّد</Submit></div>
+            </form>
+          ) : null}
+
+          {r.status === "issued" ? (
+            <form action={requestAction} className="row">
+              <Hidden id={r.id} op="deliver" />
+              <span>التأشيرة صادرة. راجع الملف ثم سلّمها للعميل.</span>
+              <Submit>سلّم للعميل</Submit>
+            </form>
+          ) : null}
+
+          {atReview ? (
+            <details className="box">
+              <summary>أرجع للعميل للتعديل</summary>
+              <form action={requestAction} className="stack">
+                <Hidden id={r.id} op="return" />
+                <fieldset className="stack"><legend className="caption">السبب</legend>
+                  {RETURN_REASONS.map((x) => <label key={x} className="nk-check"><input type="checkbox" name="preset" value={x} /> {x}</label>)}
+                </fieldset>
+                <Field label="سبب آخر أو تفاصيل" name="reason" textarea />
+                <fieldset className="stack"><legend className="caption">الحقول والصور الناقصة (العميل يعدّلها فقط)</legend>
+                  <div className="grid g3">{Object.entries(RETURNABLE_FIELDS).map(([k, v]) => <label key={k} className="nk-check"><input type="checkbox" name="fields" value={k} /> {v}</label>)}</div>
+                </fieldset>
+                <div><Submit variant="secondary">أرجع الطلب</Submit></div>
+              </form>
+            </details>
+          ) : null}
+
+          {canReject ? (
+            <details className="box">
+              <summary>ارفض الطلب (استرجاع كامل)</summary>
+              <form action={requestAction} className="stack">
+                <Hidden id={r.id} op="reject" />
+                <Field label="سبب الرفض" name="reason" textarea required hint="يظهر للعميل." />
+                <div><Submit variant="danger" confirm="ترفض الطلب ويرجع المبلغ كاملاً؟">ارفض</Submit></div>
+              </form>
+            </details>
+          ) : null}
+
+          {canCancel && !r.cancelRequested ? (
+            <details className="box">
+              <summary>ألغِ الطلب</summary>
+              <form action={requestAction} className="stack">
+                <Hidden id={r.id} op="cancel" />
+                <Field label="سبب الإلغاء" name="reason" textarea required />
+                {PRE_SUPPLIER.includes(r.status) ? <p className="caption">قبل التحويل للمورّد: استرجاع كامل.</p> : <Field label="الاسترجاع" name="refund" options={[{ value: "full", label: "استرجاع كامل" }, { value: "none", label: "بدون استرجاع" }]} defaultValue="full" />}
+                <div><Submit variant="danger" confirm="تلغي الطلب؟">ألغِ</Submit></div>
+              </form>
+            </details>
+          ) : null}
+        </section>
+      ) : null}
+
+      <div className="cols">
+        <section className="card wide stack">
+          <h2>بيانات المتقدم</h2>
+          <div className="thumbs">
+            <FileThumb id={r.passportFileId} label="الجواز" mime={mime(r.passportFileId)} />
+            <FileThumb id={r.photoFileId} label="الصورة الشخصية" mime={mime(r.photoFileId)} />
+            {r.visaFileId ? <FileThumb id={r.visaFileId} label={`التأشيرة ${r.visaNumber ?? ""}`} mime={mime(r.visaFileId)} /> : null}
+          </div>
+          {editable ? (
+            <form action={editRequestAction} className="stack">
+              <input type="hidden" name="id" value={r.id} />
+              <div className="grid g2">
+                <Field label="الاسم الكامل (كما في الجواز)" name="fullName" defaultValue={r.fullName} ltr flag={r.returnedFields.includes("fullName")} />
+                <Field label="رقم الجواز" name="passportNo" defaultValue={r.passportNo} ltr />
+                <Field label="تاريخ الميلاد" name="birthDate" type="date" defaultValue={isoDate(r.birthDate)} />
+                <Field label="الجنس" name="gender" defaultValue={r.gender} options={[{ value: "M", label: "ذكر" }, { value: "F", label: "أنثى" }]} />
+                <Field label="مكان الميلاد" name="birthPlace" defaultValue={r.birthPlace} />
+                <Field label="جهة الإصدار" name="issuer" defaultValue={r.issuer} />
+                <Field label="تاريخ إصدار الجواز" name="passportIssuedAt" type="date" defaultValue={isoDate(r.passportIssuedAt)} />
+                <Field label="تاريخ انتهاء الجواز" name="passportExpiry" type="date" defaultValue={isoDate(r.passportExpiry)} />
+                <Field label="المهنة" name="occupation" defaultValue={r.occupation} />
+                <Field label="الحالة الاجتماعية" name="maritalStatus" defaultValue={r.maritalStatus} />
+                <Field label="البريد" name="email" defaultValue={r.email} ltr />
+                <Field label="الهاتف" name="phone" defaultValue={r.phone} ltr />
+                <Field label="استبدل صورة الجواز" name="passportFile" type="file" accept="image/*,application/pdf" />
+                <Field label="استبدل الصورة الشخصية" name="photoFile" type="file" accept="image/*" />
+              </div>
+              <p className="caption">الجنسية: {nat?.nameAr ?? r.nationality} (لا تتغير بعد الإرسال لأنها تحدد السعر).</p>
+              <div><Submit variant="secondary">احفظ التعديلات</Submit></div>
+            </form>
+          ) : (
+            <dl className="dl">
+              <dt>الاسم الكامل</dt><dd dir="ltr" style={{ textAlign: "right" }}>{r.fullName}</dd>
+              <dt>رقم الجواز</dt><dd className="num" style={{ textAlign: "right" }}>{r.passportNo}</dd>
+              <dt>الجنسية</dt><dd>{nat?.nameAr ?? r.nationality}</dd>
+              <dt>تاريخ الميلاد</dt><dd>{dateOnly(r.birthDate)}</dd>
+              <dt>الجنس</dt><dd>{r.gender === "M" ? "ذكر" : r.gender === "F" ? "أنثى" : "—"}</dd>
+              <dt>مكان الميلاد</dt><dd>{r.birthPlace}</dd>
+              <dt>إصدار / انتهاء الجواز</dt><dd>{dateOnly(r.passportIssuedAt)} — {dateOnly(r.passportExpiry)}</dd>
+              <dt>جهة الإصدار</dt><dd>{r.issuer}</dd>
+              <dt>المهنة</dt><dd>{r.occupation}</dd>
+              <dt>الحالة الاجتماعية</dt><dd>{r.maritalStatus}</dd>
+              <dt>البريد / الهاتف</dt><dd dir="ltr" style={{ textAlign: "right" }}>{r.email} · {r.phone}</dd>
+              {r.visaNumber ? <><dt>التأشيرة</dt><dd className="num">{r.visaNumber} · {dateOnly(r.visaIssuedAt)} → {dateOnly(r.visaExpiresAt)}</dd></> : null}
+            </dl>
+          )}
+          <p className="caption">الإقرار: {r.eligAck ? `لم يُرحَّل: ${r.eligDeported === false ? "نعم" : "لا"} · لا تأشيرة سارية: ${r.eligActiveVisa === false ? "نعم" : "لا"} — ${r.eligByName}${r.eligAgencyName ? ` (${r.eligAgencyName})` : ""} · ${dateTime(r.eligAt)}` : "—"}</p>
+        </section>
+
+        <section className="card narrow stack">
+          <h2>السجل الكامل</h2>
+          <ul className="timeline">{r.events.map((e) => (
+            <li key={e.id}><div>
+              <div style={{ fontWeight: 600 }}>{ACTIONS[e.action] ?? (e.to ? statusLabel(e.to, "admin") : e.action)}{e.internal ? <span className="chip" style={{ marginInlineStart: 6 }}>داخلي</span> : null}</div>
+              {e.reason ? <div className="caption">{e.reason}</div> : null}
+              <div className="t">{e.actorName} · {dateTime(e.createdAt)}</div>
+            </div></li>))}
+          </ul>
+          {ledger.length ? (
+            <>
+              <h3>الحركات المالية</h3>
+              <ul className="timeline">{ledger.map((l) => (
+                <li key={l.id}><div>
+                  <div className="num" style={{ fontWeight: 600, color: Number(l.amount) < 0 ? "var(--danger)" : "var(--success)" }}>{Number(l.amount) > 0 ? "+" : ""}{money(l.amount, l.currency)}</div>
+                  <div className="caption">{l.account.name} · {l.type} · {l.note}</div>
+                  <div className="t">{dateTime(l.createdAt)}</div>
+                </div></li>))}
+              </ul>
+            </>
+          ) : null}
+        </section>
+      </div>
+
+      <details className="box">
+        <summary>تعويض يدوي للعميل</summary>
+        <form action={requestAction} className="stack">
+          <Hidden id={r.id} op="compensate" />
+          <div className="grid g3">
+            <Field label="المبلغ" name="amount" type="number" step="0.01" min="0" required />
+            <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue={r.currency ?? "SAR"} />
+          </div>
+          <Field label="السبب" name="reason" textarea required hint="قرار تجاري — يظهر في كشف حساب العميل." />
+          <div><Submit variant="secondary" confirm="تضيف التعويض لمحفظة العميل؟">أضف التعويض</Submit></div>
+        </form>
+      </details>
+    </>
+  );
+}

@@ -122,7 +122,7 @@ footer .brand{color:var(--c);font-size:20px}
       <a href="#docs">المستندات</a>
       <a href="#faq">أسئلة شائعة</a>
     </div>
-    <a class="btn b-gold" href="#contact">قدّم الآن</a>
+    <div style="display:flex;gap:8px;align-items:center"><a class="btn b-line" href="/login" style="min-height:40px;padding:0 16px">دخول</a><a class="btn b-gold" href="/register">قدّم الآن</a></div>
   </div>
 </nav>
 
@@ -133,7 +133,7 @@ footer .brand{color:var(--c);font-size:20px}
       <h1>تأشيرة عمرتك تبدأ من هنا</h1>
       <p>خطوات سهلة، ومتابعة شخصية من لحظة اختيار باقتك حتى موعد سفرك. أرسل مستنداتك ونتولّى الباقي.</p>
       <div class="cta">
-        <a class="btn b-gold" href="#contact">ابدأ طلبك</a>
+        <a class="btn b-gold" href="/register">ابدأ طلبك</a>
         <a class="btn b-line" href="#steps">كيف نعمل؟</a>
       </div>
     </div>
@@ -222,19 +222,14 @@ footer .brand{color:var(--c);font-size:20px}
     <div>
       <div class="ruqaa">لبّيك اللهمّ عمرة</div>
       <h2 style="margin-top:12px">جاهز تبدأ رحلتك؟</h2>
-      <p>اترك بياناتك ونرتّب طلبك معك. أو تواصل معنا مباشرة على واتساب.</p>
+      <p>سجّل حسابك وقدّم طلبك أونلاين، وتابعه لحظة بلحظة. وكالات العمرة: انضموا لنُسُكَك وقدّموا طلبات عملائكم بأسعار الجملة.</p>
       <p style="color:var(--c)">واتساب: <b>يُضاف الرقم لاحقاً</b></p>
     </div>
-    <form id="f" novalidate>
-      <label for="n">الاسم<input id="n" name="n" autocomplete="name" required></label>
-      <label for="ph">رقم الجوال / واتساب<input id="ph" name="ph" type="tel" dir="ltr" autocomplete="tel" required></label>
-      <div class="row">
-        <label for="cnt">عدد المعتمرين<select id="cnt"><option>١</option><option>٢</option><option>٣</option><option>٤</option><option>٥ أو أكثر</option></select></label>
-        <label for="d">موعد السفر المتوقع<input id="d" type="month"></label>
-      </div>
-      <button class="btn b-dark" type="submit">أرسل الطلب</button>
-      <div id="ok" role="status"></div>
-    </form>
+    <div style="display:flex;flex-direction:column;gap:12px;align-self:center">
+      <a class="btn b-dark" href="/register">سجّل كمعتمر وقدّم طلبك</a>
+      <a class="btn b-line" href="/join">انضم كوكيل أو شركة سياحة</a>
+      <a class="btn b-line" href="/login">عندك حساب؟ ادخل</a>
+    </div>
   </div>
 </section>
 
@@ -246,17 +241,5 @@ footer .brand{color:var(--c);font-size:20px}
   </div>
 </footer>
 
-<script>
-{
-  const f=document.getElementById('f'),ok=document.getElementById('ok');
-  f.addEventListener('submit',e=>{
-    e.preventDefault();
-    const n=f.n.value.trim(),ph=f.ph.value.trim();
-    if(!n||!ph){ok.textContent='فضلاً اكتب الاسم ورقم الجوال.';ok.classList.add('show');(n?f.ph:f.n).focus();return}
-    ok.textContent='شكراً '+n+'، هذه نسخة مبدئية: الإرسال الفعلي يُربط لاحقاً بواتساب أو البريد.';
-    ok.classList.add('show');
-  });
-}
-</script>
 </body>
 </html>

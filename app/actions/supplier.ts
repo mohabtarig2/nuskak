@@ -1,0 +1,51 @@
+"use server";
+import { db } from "@/lib/db";
+import { actorName, checkPassword, hashPassword, requireSupplier } from "@/lib/auth";
+import { RuleError, supplierIssue, supplierMarkUmrah, supplierReject, supplierReturn } from "@/lib/requests";
+import { parseDate, str } from "@/lib/format";
+import { saveUpload } from "@/lib/files";
+import { run } from "@/lib/run";
+
+export async function supplierAction(fd: FormData) {
+  const u = await requireSupplier();
+  const actor = { name: actorName(u), kind: "supplier" as const };
+  const id = str(fd.get("id"));
+  const op = str(fd.get("op"));
+  await run(`/supplier/requests/${id}`, async () => {
+    switch (op) {
+      case "umrah":
+        await supplierMarkUmrah(id, u.account.id, actor);
+        return "سُجّل أن الطلب دخل نظام العمرة. لا يمكن إلغاؤه بعد الآن.";
+      case "issue": {
+        const r = await db.visaRequest.findFirst({ where: { id, supplierId: u.account.id } });
+        if (!r) throw new RuleError("الطلب غير موجود.");
+        const number = str(fd.get("visaNumber"));
+        const expiresAt = parseDate(fd.get("visaExpiresAt"));
+        if (!number || !expiresAt) throw new RuleError("رقم التأشيرة وتاريخ انتهائها إلزاميان.");
+        // الملف ملك العميل (حتى يقدر ينزّله) والمورّد يصل له عبر الطلب
+        const fileId = await saveUpload(fd.get("visaFile"), { ownerId: r.accountId, label: "ملف التأشيرة", pdf: true, required: true });
+        await supplierIssue(id, u.account.id, { fileId: fileId!, number, issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt }, actor);
+        return "رُفعت التأشيرة.";
+      }
+      case "reject":
+        await supplierReject(id, u.account.id, str(fd.get("reason")), actor);
+        return "سُجّل الرفض.";
+      case "return":
+        await supplierReturn(id, u.account.id, str(fd.get("reason")), actor);
+        return "أُرجع الطلب لنُسُكَك للتصحيح.";
+      default:
+        throw new RuleError("إجراء غير معروف.");
+    }
+  });
+}
+
+export async function supplierPasswordAction(fd: FormData) {
+  const u = await requireSupplier();
+  await run("/supplier/account", async () => {
+    const pw = str(fd.get("password"));
+    if (u.passwordHash && !(await checkPassword(str(fd.get("current")), u.passwordHash))) throw new RuleError("كلمة المرور الحالية غير صحيحة.");
+    if (pw.length < 8) throw new RuleError("كلمة المرور 8 أحرف على الأقل.");
+    await db.user.update({ where: { id: u.id }, data: { passwordHash: await hashPassword(pw) } });
+    return "تغيّرت كلمة المرور.";
+  });
+}

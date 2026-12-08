@@ -1,0 +1,26 @@
+import { db } from "./db";
+
+// إعدادات يتحكم فيها الأدمن
+export const DEFAULT_SETTINGS = {
+  returnDeadlineDays: 7, // مدة إصلاح الطلب المُرجع قبل الإلغاء التلقائي
+  directCancelBeforeSupplier: false, // إلغاء مباشر بدون اعتماد قبل التحويل للمورّد
+  manualDelivery: false, // «صادرة — بانتظار التسليم» قبل «مقبولة»
+  sdgMarginPct: 3, // هامش الأمان على سعر الجنيه
+  sdgLockHours: 6, // مدة تثبيت سعر الجنيه للوكيل
+  sdgStaleHours: 30, // يتقفل الدفع بالجنيه لو السعر ما اتحدّث خلالها
+  accountsWhatsapp: "", // واتساب قسم الحسابات
+};
+export type Settings = typeof DEFAULT_SETTINGS;
+
+export async function getSettings(): Promise<Settings> {
+  const rows = await db.setting.findMany();
+  const s: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+  for (const r of rows) if (r.key in s) s[r.key] = r.value;
+  return s as Settings;
+}
+
+export async function setSettings(patch: Partial<Settings>) {
+  for (const [key, value] of Object.entries(patch)) {
+    await db.setting.upsert({ where: { key }, create: { key, value: value as never }, update: { value: value as never } });
+  }
+}

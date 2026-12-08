@@ -1,11 +1,60 @@
+# نُسُكَك — قاعدة البيانات + الترحيل + التطبيق خلف Traefik
+# المتغيرات المطلوبة: POSTGRES_PASSWORD, SESSION_SECRET, ADMIN_PASSWORD
+# اختيارية: ADMIN_EMAIL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, APP_DOMAIN, BUILD_CONTEXT
+x-build: &build
+  context: ${BUILD_CONTEXT:-https://github.com/mohabtarig2/nuskak.git#main}
+
+x-db-url: &dburl postgresql://nuskak:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/nuskak?schema=public
+
 services:
-  nuskak:
-    build:
-      context: https://github.com/mohabtarig2/nuskak.git#main
+  db:
+    image: postgres:16-alpine
     restart: unless-stopped
+    environment:
+      POSTGRES_USER: nuskak
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: nuskak
+    volumes:
+      - nuskak_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nuskak -d nuskak"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    build:
+      <<: *build
+      target: migrate
+    environment:
+      DATABASE_URL: *dburl
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@nuskak.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      <<: *build
+      target: runner
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *dburl
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+      APP_PUBLIC_URL: https://${APP_DOMAIN:-nuskak.com}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.nuskak.entrypoints=websecure"
-      - "traefik.http.routers.nuskak.rule=Host(`nuskak.com`) || Host(`www.nuskak.com`)"
+      - "traefik.http.routers.nuskak.rule=Host(`${APP_DOMAIN:-nuskak.com}`) || Host(`www.${APP_DOMAIN:-nuskak.com}`)"
       - "traefik.http.routers.nuskak.tls.certresolver=letsencrypt"
-      - "traefik.http.services.nuskak.loadbalancer.server.port=80"
+      - "traefik.http.services.nuskak.loadbalancer.server.port=3000"
+
+volumes:
+  nuskak_pgdata:

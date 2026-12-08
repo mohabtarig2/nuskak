@@ -1,0 +1,394 @@
+import "server-only";
+import { Prisma, type RequestStatus, type VisaRequest } from "@prisma/client";
+import { db } from "./db";
+import { addEntry, balanceOf, lockAccount } from "./wallet";
+import { resolvePurchasePrice, resolveSalePrice } from "./pricing";
+import { getSettings } from "./settings";
+import { reqNo } from "./format";
+
+type Tx = Prisma.TransactionClient;
+export class RuleError extends Error {}
+
+type Actor = { name: string; kind: "admin" | "customer" | "supplier" | "system" };
+
+export const OPEN_STATUSES: RequestStatus[] = ["draft", "awaiting_balance", "under_review", "returned", "in_progress", "supplier_returned", "issued"];
+export const PRE_SUPPLIER: RequestStatus[] = ["draft", "awaiting_balance", "under_review", "returned"];
+export const FINAL: RequestStatus[] = ["approved", "rejected", "cancelled"];
+
+/** الحقول القابلة للإرجاع للتعديل */
+export const RETURNABLE_FIELDS: Record<string, string> = {
+  passportFileId: "صورة صفحة الجواز",
+  photoFileId: "الصورة الشخصية",
+  fullName: "الاسم الكامل",
+  passportNo: "رقم الجواز",
+  birthDate: "تاريخ الميلاد",
+  gender: "الجنس",
+  birthPlace: "مكان الميلاد",
+  passportIssuedAt: "تاريخ إصدار الجواز",
+  passportExpiry: "تاريخ انتهاء الجواز",
+  issuer: "جهة الإصدار",
+  occupation: "المهنة",
+  maritalStatus: "الحالة الاجتماعية",
+  email: "البريد الإلكتروني",
+  phone: "رقم الهاتف",
+};
+
+export const RETURN_REASONS = [
+  "صورة الجواز غير واضحة",
+  "الصورة الشخصية غير مطابقة",
+  "صلاحية الجواز أقل من المطلوب",
+  "بيانات لا تطابق الجواز",
+  "مستند ناقص",
+];
+
+async function event(tx: Tx, r: VisaRequest, to: RequestStatus | null, action: string, actor: Actor, reason?: string | null, internal = false) {
+  await tx.statusEvent.create({
+    data: { requestId: r.id, from: r.status, to, action, reason: reason ?? null, actorName: actor.name, actorKind: actor.kind, internal },
+  });
+}
+
+async function notify(tx: Tx, accountId: string | null, title: string, body?: string, link?: string) {
+  await tx.notification.create({ data: { accountId, title, body, link } });
+}
+
+async function load(tx: Tx, id: string) {
+  const r = await tx.visaRequest.findUnique({ where: { id } });
+  if (!r) throw new RuleError("الطلب غير موجود.");
+  return r;
+}
+
+function need(cond: unknown, msg: string): asserts cond {
+  if (!cond) throw new RuleError(msg);
+}
+
+/** استرجاع كامل لمبلغ الطلب إلى المحفظة بنفس عملة الخصم */
+async function refundFull(tx: Tx, r: VisaRequest, actor: Actor, note: string) {
+  if (!r.charged || r.refunded || !r.salePrice || !r.currency) return false;
+  await addEntry(tx, { accountId: r.accountId, currency: r.currency, amount: r.salePrice, type: "REFUND", requestId: r.id, actorName: actor.name, note });
+  await tx.visaRequest.update({ where: { id: r.id }, data: { refunded: true } });
+  return true;
+}
+
+/** إلغاء ارتباط سعر الشراء عند المورّد (إذا ما دخل نظام العمرة) */
+async function reversePurchase(tx: Tx, r: VisaRequest, actor: Actor, note: string) {
+  if (!r.supplierId || !r.purchasePrice || !r.purchaseCurrency) return;
+  await addEntry(tx, { accountId: r.supplierId, currency: r.purchaseCurrency, amount: r.purchasePrice, type: "PURCHASE", requestId: r.id, actorName: actor.name, note });
+}
+
+// ─── فحوص الإرسال ─────────────────────────────────
+
+/** فحص التكرار + فحص العمرة السارية تلقائياً */
+export async function passportChecks(tx: Tx | typeof db, passportNo: string, exceptId?: string) {
+  const dup = await tx.visaRequest.findFirst({
+    where: { passportNo, status: { in: OPEN_STATUSES.filter((s) => s !== "draft") }, id: exceptId ? { not: exceptId } : undefined },
+  });
+  if (dup) return `رقم الجواز ${passportNo} موجود في طلب مفتوح آخر (${reqNo(dup.number)}).`;
+  const active = await tx.visaRequest.findFirst({ where: { passportNo, status: "approved", visaExpiresAt: { gt: new Date() } } });
+  if (active) return "لا يمكن التقديم: لدى المتقدم تأشيرة عمرة لم تنتهِ صلاحيتها.";
+  return null;
+}
+
+const REQUIRED: (keyof VisaRequest)[] = [
+  "passportFileId", "photoFileId", "fullName", "passportNo", "nationality", "birthDate", "gender", "birthPlace",
+  "passportIssuedAt", "passportExpiry", "issuer", "occupation", "maritalStatus", "email", "phone",
+];
+
+export function missingFields(r: VisaRequest) {
+  return REQUIRED.filter((k) => r[k] === null || r[k] === undefined || r[k] === "").map((k) => RETURNABLE_FIELDS[k as string] ?? (k === "nationality" ? "الجنسية" : String(k)));
+}
+
+/** يخصم المبلغ إن كفى الرصيد. يرجع true لو اتخصم */
+async function tryCharge(tx: Tx, r: VisaRequest, actor: Actor) {
+  await lockAccount(tx, r.accountId);
+  const bal = await balanceOf(tx, r.accountId, r.currency!);
+  if (bal < Number(r.salePrice)) return false;
+  await addEntry(tx, { accountId: r.accountId, currency: r.currency!, amount: new Prisma.Decimal(r.salePrice!).neg(), type: "CHARGE", requestId: r.id, actorName: actor.name, note: reqNo(r.number) });
+  await tx.visaRequest.update({ where: { id: r.id }, data: { charged: true } });
+  return true;
+}
+
+/**
+ * إرسال طلب: الشروط قبل الدفع، تثبيت السعر، ثم الخصم.
+ * لا يُخصم أي مبلغ قبل الإجابة على أسئلة الأهلية والإقرار.
+ */
+export async function submitRequest(id: string, currency: string, actor: Actor) {
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    need(r.status === "draft", "الطلب أُرسل من قبل.");
+    const miss = missingFields(r);
+    need(!miss.length, `أكمل الحقول: ${miss.join("، ")}.`);
+    need(r.eligDeported === false && r.eligActiveVisa === false, "المتقدم غير مؤهل حسب شروط التقديم. الطلب لن يُرسل.");
+    need(r.eligAck, "الإقرار إلزامي قبل الإرسال.");
+    const nat = await tx.nationality.findUnique({ where: { code: r.nationality } });
+    need(nat?.enabled, "هذه الجنسية غير مفعّلة حالياً.");
+    const check = await passportChecks(tx, r.passportNo, r.id);
+    need(!check, check!);
+    const account = await tx.account.findUniqueOrThrow({ where: { id: r.accountId } });
+    const price = await resolveSalePrice(account, r.nationality, currency);
+    if (!price) {
+      await notify(tx, null, "طلب بدون سعر", `لا يوجد سعر بيع لـ ${account.name} — جنسية ${r.nationality} بعملة ${currency}.`, `/admin/accounts/${account.id}`);
+      throw new RuleError(`لا يوجد سعر لهذه الجنسية بعملة ${currency}. تواصل مع نُسُكَك.`);
+    }
+    const fixed = await tx.visaRequest.update({
+      where: { id },
+      data: { currency, salePrice: new Prisma.Decimal(price.amount), salePriceSource: price.source, submittedAt: new Date() },
+    });
+    const ok = await tryCharge(tx, fixed, actor);
+    const to: RequestStatus = ok ? "under_review" : "awaiting_balance";
+    await event(tx, r, to, "submitted", actor);
+    await tx.visaRequest.update({ where: { id }, data: { status: to } });
+    if (ok) await notify(tx, null, `طلب جديد ${reqNo(r.number)}`, `${r.fullName} — ${account.name}`, `/admin/requests/${r.id}`);
+    return to;
+  });
+}
+
+/** بعد اعتماد الشحن: الطلبات «بانتظار الرصيد» تكمل تلقائياً بالأقدم أولاً */
+export async function processAwaiting(accountId: string) {
+  const list = await db.visaRequest.findMany({ where: { accountId, status: "awaiting_balance" }, orderBy: { submittedAt: "asc" } });
+  for (const item of list) {
+    const done = await db.$transaction(async (tx) => {
+      const r = await load(tx, item.id);
+      if (r.status !== "awaiting_balance") return true;
+      const ok = await tryCharge(tx, r, { name: "النظام", kind: "system" });
+      if (!ok) return false;
+      await event(tx, r, "under_review", "charged", { name: "النظام", kind: "system" }, "اكتمل الرصيد");
+      await tx.visaRequest.update({ where: { id: r.id }, data: { status: "under_review" } });
+      await notify(tx, null, `طلب جديد ${reqNo(r.number)}`, r.fullName, `/admin/requests/${r.id}`);
+      return true;
+    });
+    if (!done) break;
+  }
+}
+
+// ─── الإدارة ──────────────────────────────────────
+
+export async function adminForward(id: string, supplierId: string, actor: Actor) {
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    need(r.status === "under_review" || r.status === "supplier_returned", "لا يمكن تحويل الطلب في حالته الحالية.");
+    need(!r.cancelRequested, "على الطلب طلب إلغاء معلّق. قرّر فيه أولاً.");
+    const supplier = await tx.account.findFirst({ where: { id: supplierId, kind: "SUPPLIER", active: true } });
+    need(supplier, "اختر مورّداً مفعّلاً.");
+    const changed = r.supplierId !== supplierId;
+    let data: Prisma.VisaRequestUpdateInput = { status: "in_progress", forwardedAt: new Date(), supplier: { connect: { id: supplierId } } };
+    if (changed) {
+      const price = await resolvePurchasePrice(supplierId, r.nationality, "SAR");
+      need(price !== null, `لا يوجد سعر شراء لهذا المورّد لجنسية ${r.nationality}. أضفه من شاشة الأسعار.`);
+      if (r.supplierId) await reversePurchase(tx, r, actor, `نُقل إلى مورّد آخر — ${reqNo(r.number)}`);
+      await addEntry(tx, { accountId: supplierId, currency: "SAR", amount: -price, type: "PURCHASE", requestId: r.id, actorName: actor.name, note: reqNo(r.number) });
+      data = { ...data, purchasePrice: new Prisma.Decimal(price), purchaseCurrency: "SAR" };
+    }
+    await tx.visaRequest.update({ where: { id }, data });
+    await event(tx, r, "in_progress", "forwarded", actor, `حُوّل إلى ${supplier.name}`, true);
+    if (r.status === "under_review") await notify(tx, r.accountId, `طلبك ${reqNo(r.number)} قيد الإجراء`, r.fullName, `/portal/requests/${r.id}`);
+    await notify(tx, supplierId, `طلب جديد ${reqNo(r.number)}`, r.fullName, `/supplier/requests/${r.id}`);
+  });
+}
+
+export async function adminReturn(id: string, reason: string, fields: string[], actor: Actor) {
+  need(reason.trim(), "سبب الإرجاع إلزامي.");
+  const s = await getSettings();
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    need(r.status === "under_review" || r.status === "supplier_returned", "لا يمكن إرجاع الطلب في حالته الحالية.");
+    need(!r.inUmrahSystem, "الطلب دخل نظام العمرة ولا يمكن إرجاعه للتعديل.");
+    if (r.status === "supplier_returned") await reversePurchase(tx, r, actor, `أُرجع للوكيل — ${reqNo(r.number)}`);
+    await tx.visaRequest.update({
+      where: { id },
+      data: {
+        status: "returned", reason, returnedFields: fields.filter((f) => f in RETURNABLE_FIELDS),
+        returnDeadline: new Date(Date.now() + s.returnDeadlineDays * 864e5),
+        ...(r.status === "supplier_returned" ? { supplierId: null, purchasePrice: null, purchaseCurrency: null, forwardedAt: null } : {}),
+      },
+    });
+    await event(tx, r, "returned", "returned", actor, reason);
+    await notify(tx, r.accountId, `طلبك ${reqNo(r.number)} مُرجع للتعديل`, reason, `/portal/requests/${r.id}`);
+  });
+}
+
+/** رفض الإدارة في المراجعة (قبل المورّد) ← استرجاع كامل وتلقائي */
+export async function adminReject(id: string, reason: string, actor: Actor) {
+  need(reason.trim(), "سبب الرفض إلزامي.");
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    need(PRE_SUPPLIER.includes(r.status) && r.status !== "draft", "الرفض من الإدارة متاح قبل التحويل للمورّد فقط. استخدم الإلغاء.");
+    await tx.visaRequest.update({ where: { id }, data: { status: "rejected", reason, cancelRequested: false } });
+    await event(tx, r, "rejected", "rejected", actor, reason);
+    await refundFull(tx, r, actor, `استرجاع — رفض في المراجعة ${reqNo(r.number)}`);
+    await notify(tx, r.accountId, `طلبك ${reqNo(r.number)} مرفوض`, reason, `/portal/requests/${r.id}`);
+  });
+}
+
+/**
+ * إلغاء (من الإدارة، أو اعتماد طلب إلغاء العميل).
+ * قبل التحويل للمورّد: استرجاع كامل. بعده وقبل نظام العمرة: حسب رد المورّد (refund يحدده الأدمن).
+ * بعد نظام العمرة: لا يُلغى.
+ */
+export async function cancelRequest(id: string, reason: string, actor: Actor, refund: "full" | "none" = "full", response?: string) {
+  need(reason.trim(), "سبب الإلغاء إلزامي.");
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    need(!FINAL.includes(r.status), "الطلب في حالة نهائية ولا يُلغى.");
+    need(!r.inUmrahSystem, "الطلب دخل نظام العمرة ولا يمكن إلغاؤه.");
+    const beforeSupplier = PRE_SUPPLIER.includes(r.status);
+    await tx.visaRequest.update({ where: { id }, data: { status: "cancelled", reason, cancelRequested: false, cancelResponse: response ?? null } });
+    await event(tx, r, "cancelled", "cancelled", actor, reason);
+    if (!beforeSupplier) await reversePurchase(tx, r, actor, `إلغاء قبل نظام العمرة — ${reqNo(r.number)}`);
+    if (beforeSupplier || refund === "full") await refundFull(tx, r, actor, `استرجاع — إلغاء ${reqNo(r.number)}`);
+    await notify(tx, r.accountId, `طلبك ${reqNo(r.number)} ملغي`, reason, `/portal/requests/${r.id}`);
+    if (r.supplierId && !beforeSupplier) await notify(tx, r.supplierId, `أُلغي الطلب ${reqNo(r.number)}`, reason);
+  });
+}
+
+export async function resolveCancelRequest(id: string, approve: boolean, response: string, actor: Actor, refund: "full" | "none" = "full") {
+  need(response.trim(), "الرد المكتوب إلزامي.");
+  const r = await db.visaRequest.findUniqueOrThrow({ where: { id } });
+  need(r.cancelRequested, "لا يوجد طلب إلغاء معلّق.");
+  if (approve) return cancelRequest(id, r.cancelReason ?? response, actor, refund, response);
+  await db.$transaction(async (tx) => {
+    await tx.visaRequest.update({ where: { id }, data: { cancelRequested: false, cancelResponse: response } });
+    await event(tx, r, null, "cancel_declined", actor, response);
+    await notify(tx, r.accountId, `رُفض طلب إلغاء ${reqNo(r.number)}`, response, `/portal/requests/${r.id}`);
+  });
+}
+
+export async function adminDeliver(id: string, actor: Actor) {
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    need(r.status === "issued", "الطلب ليس بانتظار التسليم.");
+    await tx.visaRequest.update({ where: { id }, data: { status: "approved" } });
+    await event(tx, r, "approved", "delivered", actor);
+    await notify(tx, r.accountId, `تأشيرة ${reqNo(r.number)} مقبولة`, r.fullName, `/portal/requests/${r.id}`);
+  });
+}
+
+/** تعويض يدوي بيد الأدمن فقط — قرار تجاري بسبب مكتوب */
+export async function compensate(accountId: string, currency: string, amount: number, reason: string, actor: Actor, requestId?: string) {
+  need(reason.trim(), "السبب إلزامي.");
+  need(amount > 0, "أدخل مبلغاً صحيحاً.");
+  await db.$transaction(async (tx) => {
+    await addEntry(tx, { accountId, currency, amount, type: "COMPENSATION", actorName: actor.name, note: reason, requestId });
+    await notify(tx, accountId, "أُضيف تعويض لمحفظتك", `${amount} ${currency} — ${reason}`, "/portal/wallet");
+  });
+}
+
+/** إلغاء تلقائي للطلبات المُرجعة بعد انتهاء المدة — استرجاع كامل */
+export async function sweepExpiredReturns() {
+  const expired = await db.visaRequest.findMany({ where: { status: "returned", returnDeadline: { lt: new Date() } }, select: { id: true } });
+  for (const e of expired) {
+    try {
+      await cancelRequest(e.id, "انتهت مدة تعديل الطلب المُرجع", { name: "النظام", kind: "system" }, "full");
+    } catch {
+      /* تجاهل: تغيّرت الحالة */
+    }
+  }
+}
+
+// ─── العميل ───────────────────────────────────────
+
+export async function customerResubmit(id: string, actor: Actor) {
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    need(r.status === "returned", "الطلب ليس مُرجعاً للتعديل.");
+    const miss = missingFields(r);
+    need(!miss.length, `أكمل الحقول: ${miss.join("، ")}.`);
+    const check = await passportChecks(tx, r.passportNo, r.id);
+    need(!check, check!);
+    await tx.visaRequest.update({ where: { id }, data: { status: "under_review", returnedFields: [], returnDeadline: null } });
+    await event(tx, r, "under_review", "resubmitted", actor);
+    await notify(tx, null, `أُعيد إرسال ${reqNo(r.number)}`, r.fullName, `/admin/requests/${r.id}`);
+  });
+}
+
+export async function customerRequestCancel(id: string, reason: string, actor: Actor) {
+  need(reason.trim(), "اكتب سبب الإلغاء.");
+  const s = await getSettings();
+  const r = await db.visaRequest.findUniqueOrThrow({ where: { id } });
+  need(!FINAL.includes(r.status) && !r.inUmrahSystem, "لا يمكن إلغاء هذا الطلب.");
+  need(!r.cancelRequested, "طلب الإلغاء مُرسل من قبل.");
+  if (r.status === "draft") {
+    await db.visaRequest.delete({ where: { id } });
+    return "deleted";
+  }
+  if (s.directCancelBeforeSupplier && PRE_SUPPLIER.includes(r.status)) {
+    await cancelRequest(id, reason, actor, "full");
+    return "cancelled";
+  }
+  await db.$transaction(async (tx) => {
+    await tx.visaRequest.update({ where: { id }, data: { cancelRequested: true, cancelReason: reason, cancelRequestedAt: new Date(), cancelResponse: null } });
+    await event(tx, r, null, "cancel_requested", actor, reason);
+    await notify(tx, null, `طلب إلغاء ${reqNo(r.number)}`, reason, `/admin/requests/${r.id}`);
+  });
+  return "requested";
+}
+
+// ─── المورّد ──────────────────────────────────────
+
+async function supplierLoad(tx: Tx, id: string, supplierId: string) {
+  const r = await load(tx, id);
+  need(r.supplierId === supplierId, "الطلب غير موجود.");
+  return r;
+}
+
+/** نقطة اللاعودة */
+export async function supplierMarkUmrah(id: string, supplierId: string, actor: Actor) {
+  return db.$transaction(async (tx) => {
+    const r = await supplierLoad(tx, id, supplierId);
+    need(r.status === "in_progress", "الطلب ليس قيد الإجراء.");
+    need(!r.inUmrahSystem, "الطلب مسجّل في نظام العمرة من قبل.");
+    await tx.visaRequest.update({ where: { id }, data: { inUmrahSystem: true, inUmrahAt: new Date(), inUmrahByName: actor.name, cancelRequested: false } });
+    await event(tx, r, null, "in_umrah", actor, "أُدخل في نظام العمرة");
+    await notify(tx, r.accountId, `طلبك ${reqNo(r.number)} قُدِّم رسمياً`, r.fullName, `/portal/requests/${r.id}`);
+    if (r.cancelRequested) await notify(tx, null, `طلب إلغاء ${reqNo(r.number)} سقط`, "الطلب دخل نظام العمرة.", `/admin/requests/${r.id}`);
+  });
+}
+
+export async function supplierIssue(id: string, supplierId: string, visa: { fileId: string; number: string; issuedAt: Date | null; expiresAt: Date | null }, actor: Actor) {
+  need(visa.number.trim(), "رقم التأشيرة إلزامي.");
+  need(visa.expiresAt, "تاريخ انتهاء التأشيرة إلزامي.");
+  const s = await getSettings();
+  return db.$transaction(async (tx) => {
+    const r = await supplierLoad(tx, id, supplierId);
+    need(r.status === "in_progress", "الطلب ليس قيد الإجراء.");
+    const to: RequestStatus = s.manualDelivery ? "issued" : "approved";
+    await tx.visaRequest.update({
+      where: { id },
+      data: { status: to, visaFileId: visa.fileId, visaNumber: visa.number, visaIssuedAt: visa.issuedAt, visaExpiresAt: visa.expiresAt, inUmrahSystem: true, inUmrahAt: r.inUmrahAt ?? new Date(), inUmrahByName: r.inUmrahByName ?? actor.name, cancelRequested: false },
+    });
+    await event(tx, r, to, "issued", actor);
+    if (to === "approved") await notify(tx, r.accountId, `تأشيرة ${reqNo(r.number)} مقبولة`, r.fullName, `/portal/requests/${r.id}`);
+    else await notify(tx, null, `تأشيرة صادرة بانتظار التسليم ${reqNo(r.number)}`, r.fullName, `/admin/requests/${r.id}`);
+  });
+}
+
+/**
+ * رفض من المورّد. بعد الدخول في نظام العمرة: لا يُسترجع المبلغ.
+ * قبل الدخول: لا استرجاع تلقائي — الإدارة تقرر (تعويض يدوي).
+ */
+export async function supplierReject(id: string, supplierId: string, reason: string, actor: Actor) {
+  need(reason.trim(), "سبب الرفض إلزامي.");
+  return db.$transaction(async (tx) => {
+    const r = await supplierLoad(tx, id, supplierId);
+    need(r.status === "in_progress", "الطلب ليس قيد الإجراء.");
+    await tx.visaRequest.update({ where: { id }, data: { status: "rejected", reason, cancelRequested: false } });
+    await event(tx, r, "rejected", "rejected", actor, reason);
+    await notify(tx, r.accountId, `طلبك ${reqNo(r.number)} مرفوض`, reason, `/portal/requests/${r.id}`);
+    if (!r.inUmrahSystem) await notify(tx, null, `رفض مورّد قبل نظام العمرة ${reqNo(r.number)}`, "راجع هل يستحق العميل تعويضاً.", `/admin/requests/${r.id}`);
+  });
+}
+
+export async function supplierReturn(id: string, supplierId: string, reason: string, actor: Actor) {
+  need(reason.trim(), "اكتب المطلوب تصحيحه.");
+  return db.$transaction(async (tx) => {
+    const r = await supplierLoad(tx, id, supplierId);
+    need(r.status === "in_progress", "الطلب ليس قيد الإجراء.");
+    await tx.visaRequest.update({ where: { id }, data: { status: "supplier_returned", reason } });
+    await event(tx, r, "supplier_returned", "supplier_returned", actor, reason, true);
+    await notify(tx, null, `المورّد أرجع ${reqNo(r.number)}`, reason, `/admin/requests/${r.id}`);
+  });
+}
+
+/** الأحداث التي يراها العميل: بدون أي إشارة للمورّد */
+export function customerEvents<T extends { internal: boolean; actorKind: string; actorName: string }>(events: T[]) {
+  return events.filter((e) => !e.internal).map((e) => (e.actorKind === "supplier" || e.actorKind === "admin" ? { ...e, actorName: "نُسُكَك" } : e));
+}

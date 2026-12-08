@@ -1,0 +1,116 @@
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireSupplier } from "@/lib/auth";
+import { dateOnly, dateTime, isoDate, money, reqNo } from "@/lib/format";
+import { PageHead } from "@/components/shell";
+import { Button, Field, FileThumb, Flash, Notice, StatusBadge } from "@/components/ui";
+import { PrintButton, Submit } from "@/components/client";
+import { supplierAction } from "@/app/actions/supplier";
+
+function Op({ id, op }: { id: string; op: string }) {
+  return <><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} /></>;
+}
+
+export default async function SupplierRequest({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const u = await requireSupplier();
+  const r = await db.visaRequest.findFirst({ where: { id, supplierId: u.account.id } });
+  if (!r) notFound();
+  const [nat, files] = await Promise.all([
+    db.nationality.findUnique({ where: { code: r.nationality } }),
+    db.storedFile.findMany({ where: { id: { in: [r.passportFileId, r.photoFileId, r.visaFileId].filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
+  ]);
+  const mime = (fid?: string | null) => files.find((f) => f.id === fid)?.mime;
+  const active = r.status === "in_progress";
+
+  return (
+    <>
+      <PageHead title={`طلب ${reqNo(r.number)}`} sub={<span dir="ltr">{r.fullName} · {r.passportNo}</span>}>
+        <PrintButton />
+        <Button href="/supplier" variant="ghost">الطلبات الواردة</Button>
+      </PageHead>
+      <Flash sp={sp} />
+
+      <section className="card stack">
+        <div className="card-head">
+          <StatusBadge audience="supplier" status={r.status} inUmrahSystem={r.inUmrahSystem} />
+          {r.purchasePrice ? <span className="num">سعر الشراء: {money(r.purchasePrice, r.purchaseCurrency)}</span> : null}
+        </div>
+        {r.status === "supplier_returned" ? <Notice tone="warning" title="أرجعته لنُسُكَك">{r.reason}. بانتظار التصحيح.</Notice> : null}
+        {r.cancelRequested && active ? <Notice tone="warning" title="العميل طلب الإلغاء">لا تُدخله في نظام العمرة قبل قرار نُسُكَك.</Notice> : null}
+        {r.inUmrahSystem ? <p className="caption">أُدخل في نظام العمرة: {dateTime(r.inUmrahAt)} · {r.inUmrahByName}</p> : null}
+        {r.visaNumber ? <dl className="dl"><dt>رقم التأشيرة</dt><dd className="num">{r.visaNumber}</dd><dt>الإصدار / الانتهاء</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></dl> : null}
+      </section>
+
+      {active ? (
+        <section className="card stack">
+          <h2>الإجراء</h2>
+          {!r.inUmrahSystem ? (
+            <form action={supplierAction} className="row">
+              <Op id={r.id} op="umrah" />
+              <span>أدخلت الطلب في نظام العمرة؟ من هذه اللحظة لا يُلغى ولا يُسترجع مبلغه.</span>
+              <Submit confirm="تأكيد: الطلب دخل نظام العمرة؟ لا يمكن التراجع." disabled={r.cancelRequested}>أُدخل في نظام العمرة</Submit>
+            </form>
+          ) : null}
+
+          <form action={supplierAction} className="stack">
+            <Op id={r.id} op="issue" />
+            <h3>ارفع التأشيرة</h3>
+            <div className="grid g2">
+              <Field label="ملف التأشيرة (PDF أو صورة)" name="visaFile" type="file" accept="application/pdf,image/*" required />
+              <Field label="رقم التأشيرة" name="visaNumber" required ltr />
+              <Field label="تاريخ الإصدار" name="visaIssuedAt" type="date" defaultValue={isoDate(new Date())} />
+              <Field label="صالحة حتى" name="visaExpiresAt" type="date" required />
+            </div>
+            <p className="caption">رفع التأشيرة يسجّل الطلب في نظام العمرة تلقائياً لو لم يُسجَّل.</p>
+            <div><Submit>ارفع التأشيرة</Submit></div>
+          </form>
+
+          {!r.inUmrahSystem ? (
+            <details className="box">
+              <summary>أرجعه لنُسُكَك للتصحيح</summary>
+              <form action={supplierAction} className="stack">
+                <Op id={r.id} op="return" />
+                <Field label="المطلوب تصحيحه" name="reason" textarea required />
+                <div><Submit variant="secondary">أرجعه</Submit></div>
+              </form>
+            </details>
+          ) : null}
+
+          <details className="box">
+            <summary>ارفض الطلب</summary>
+            <form action={supplierAction} className="stack">
+              <Op id={r.id} op="reject" />
+              <Field label="سبب الرفض" name="reason" textarea required />
+              <div><Submit variant="danger" confirm="ترفض الطلب؟">ارفض</Submit></div>
+            </form>
+          </details>
+        </section>
+      ) : null}
+
+      <section className="card stack">
+        <h2>بيانات المتقدم</h2>
+        <div className="thumbs">
+          <FileThumb id={r.passportFileId} label="الجواز" mime={mime(r.passportFileId)} />
+          <FileThumb id={r.photoFileId} label="الصورة الشخصية" mime={mime(r.photoFileId)} />
+          {r.visaFileId ? <FileThumb id={r.visaFileId} label="التأشيرة" mime={mime(r.visaFileId)} /> : null}
+        </div>
+        <dl className="dl">
+          <dt>الاسم الكامل</dt><dd dir="ltr" style={{ textAlign: "right" }}>{r.fullName}</dd>
+          <dt>رقم الجواز</dt><dd className="num" style={{ textAlign: "right" }}>{r.passportNo}</dd>
+          <dt>الجنسية</dt><dd>{nat?.nameAr ?? r.nationality}</dd>
+          <dt>تاريخ الميلاد</dt><dd>{dateOnly(r.birthDate)}</dd>
+          <dt>الجنس</dt><dd>{r.gender === "M" ? "ذكر" : r.gender === "F" ? "أنثى" : "—"}</dd>
+          <dt>مكان الميلاد</dt><dd>{r.birthPlace}</dd>
+          <dt>إصدار الجواز</dt><dd>{dateOnly(r.passportIssuedAt)}</dd>
+          <dt>انتهاء الجواز</dt><dd>{dateOnly(r.passportExpiry)}</dd>
+          <dt>جهة الإصدار</dt><dd>{r.issuer}</dd>
+          <dt>المهنة</dt><dd>{r.occupation}</dd>
+          <dt>الحالة الاجتماعية</dt><dd>{r.maritalStatus}</dd>
+          <dt>البريد</dt><dd className="ltr" style={{ textAlign: "right" }}>{r.email}</dd>
+          <dt>الهاتف</dt><dd className="num" style={{ textAlign: "right" }}>{r.phone}</dd>
+        </dl>
+      </section>
+    </>
+  );
+}

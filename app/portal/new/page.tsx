@@ -1,0 +1,31 @@
+import { can, requireCustomer } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { resolveSalePrice } from "@/lib/pricing";
+import { PageHead } from "@/components/shell";
+import { Flash, Notice } from "@/components/ui";
+import { RequestForm } from "@/components/request-form";
+import { createRequestAction } from "@/app/actions/portal";
+
+export const metadata = { title: "طلب تأشيرة جديد" };
+
+export default async function NewRequest({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const sp = await searchParams;
+  const u = await requireCustomer("submit");
+  const nationalities = await db.nationality.findMany({ orderBy: { nameAr: "asc" } });
+  const first = nationalities.find((n) => n.enabled);
+  const prices = first
+    ? await Promise.all(["SAR", "AED"].map(async (c) => ({ currency: c, amount: (await resolveSalePrice(u.account, first.code, c))?.amount ?? null })))
+    : null;
+  const priced = prices?.filter((p) => p.amount !== null) ?? [];
+  return (
+    <>
+      <PageHead title="طلب تأشيرة جديد" sub="كل متقدم له طلب منفصل. الحقول المعلّمة بـ * إلزامية للإرسال." />
+      <Flash sp={sp} />
+      {!first ? <Notice tone="warning">لا توجد جنسيات مفعّلة حالياً. تواصل مع نُسُكَك.</Notice> : null}
+      {first && !priced.length ? <Notice tone="warning" title="لا يوجد سعر لحسابك بعد">تقدر تحفظ الطلب كمسودة، والإرسال يتفعّل بعد ما تحدد نُسُكَك سعرك.</Notice> : null}
+      <RequestForm action={createRequestAction} mode="new" nationalities={nationalities}
+        prices={can(u, "wallet") ? (priced.length ? priced : prices) : (priced.length ? priced.map((p) => ({ currency: p.currency, amount: null })) : null)}
+        agencyName={u.account.kind === "AGENCY" ? u.account.name : null} />
+    </>
+  );
+}

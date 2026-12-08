@@ -1,0 +1,83 @@
+import { db } from "@/lib/db";
+import { getSettings } from "@/lib/settings";
+import { requireAdmin } from "@/lib/auth";
+import { PageHead } from "@/components/shell";
+import { Field, Flash } from "@/components/ui";
+import { Submit } from "@/components/client";
+import { adminPasswordAction, adminUserAction, nationalityAction, settingsAction } from "@/app/actions/admin";
+
+export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const sp = await searchParams;
+  const me = await requireAdmin();
+  const [s, nats, admins] = await Promise.all([
+    getSettings(),
+    db.nationality.findMany({ orderBy: [{ enabled: "desc" }, { nameAr: "asc" }] }),
+    db.user.findMany({ where: { role: "ADMIN" }, orderBy: { createdAt: "asc" } }),
+  ]);
+  return (
+    <>
+      <PageHead title="الإعدادات" />
+      <Flash sp={sp} />
+      <div className="grid g2">
+        <section className="card stack">
+          <h2>قواعد المنصة</h2>
+          <form action={settingsAction} className="stack">
+            <Field label="مهلة تعديل الطلب المُرجع (أيام)" name="returnDeadlineDays" type="number" min="1" defaultValue={s.returnDeadlineDays} hint="بعدها يُلغى الطلب تلقائياً ويرجع المبلغ كاملاً." />
+            <label className="nk-check"><input type="checkbox" name="directCancelBeforeSupplier" defaultChecked={s.directCancelBeforeSupplier} /> العميل يلغي مباشرة قبل التحويل للمورّد (بدون اعتماد الإدارة)</label>
+            <label className="nk-check"><input type="checkbox" name="manualDelivery" defaultChecked={s.manualDelivery} /> التسليم يدوي: التأشيرة الصادرة تنتظر مراجعة الإدارة قبل وصولها للعميل</label>
+            <Field label="مدة تثبيت سعر الجنيه (ساعات)" name="sdgLockHours" type="number" min="1" defaultValue={s.sdgLockHours} />
+            <Field label="يتوقف الشحن بالجنيه بعد (ساعة بدون تحديث)" name="sdgStaleHours" type="number" min="1" defaultValue={s.sdgStaleHours} />
+            <Field label="واتساب قسم الحسابات" name="accountsWhatsapp" defaultValue={s.accountsWhatsapp} ltr placeholder="9665xxxxxxxx" hint="يظهر للعميل في شاشة الشحن بالجنيه." />
+            <div><Submit>احفظ</Submit></div>
+          </form>
+        </section>
+
+        <section className="card stack">
+          <h2>الجنسيات</h2>
+          <p className="caption">الجنسية لا تظهر للعملاء إلا بعد تفعيلها، ولا تُفعَّل قبل وجود سعر شراء وسعر بيع لها.</p>
+          <div className="stack-6">{nats.map((n) => (
+            <form key={n.code} action={nationalityAction} className="row between">
+              <input type="hidden" name="op" value="toggle" /><input type="hidden" name="code" value={n.code} />
+              <span>{n.nameAr} <span className="caption num">{n.code}</span></span>
+              <Submit variant={n.enabled ? "ghost" : "secondary"} size="sm">{n.enabled ? "مفعّلة — أوقف" : "فعّل"}</Submit>
+            </form>
+          ))}</div>
+          <form action={nationalityAction} className="row" style={{ alignItems: "end" }}>
+            <input type="hidden" name="op" value="add" />
+            <Field label="الرمز" name="code" ltr placeholder="EG" required />
+            <Field label="الاسم" name="nameAr" placeholder="مصر" required />
+            <Submit variant="secondary" size="sm">أضف</Submit>
+          </form>
+        </section>
+
+        <section className="card stack">
+          <h2>فريق الإدارة</h2>
+          {admins.map((a) => (
+            <form key={a.id} action={adminUserAction} className="row between">
+              <input type="hidden" name="op" value="toggle" /><input type="hidden" name="id" value={a.id} />
+              <span>{a.name} <span className="caption ltr">{a.email}</span>{!a.active ? " — معطّل" : ""}</span>
+              {a.id !== me.id ? <Submit variant="ghost" size="sm">{a.active ? "عطّل" : "فعّل"}</Submit> : <span className="caption">أنت</span>}
+            </form>
+          ))}
+          <details className="box">
+            <summary>أضف مشرفاً</summary>
+            <form action={adminUserAction} className="stack">
+              <input type="hidden" name="op" value="add" />
+              <Field label="الاسم" name="name" required />
+              <Field label="البريد" name="email" type="email" required ltr />
+              <div><Submit variant="secondary" size="sm">أضف</Submit></div>
+            </form>
+          </details>
+        </section>
+
+        <section className="card stack">
+          <h2>كلمة مرورك</h2>
+          <form action={adminPasswordAction} className="stack">
+            <Field label="كلمة المرور الجديدة" name="password" type="password" required autoComplete="new-password" hint="10 أحرف على الأقل." />
+            <div><Submit variant="secondary">غيّر</Submit></div>
+          </form>
+        </section>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,117 @@
+import Link from "next/link";
+import { requireCustomer } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { getSettings } from "@/lib/settings";
+import { currentRate, makeLock } from "@/lib/rates";
+import { dateTime, money } from "@/lib/format";
+import { PageHead } from "@/components/shell";
+import { BankAccountCard, Field, Flash, Notice } from "@/components/ui";
+import { BankCardActions, ConfirmGate, Submit } from "@/components/client";
+import { topupAction } from "@/app/actions/portal";
+
+export const metadata = { title: "شحن الرصيد" };
+
+export default async function TopUp({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const sp = await searchParams;
+  const u = await requireCustomer("topup");
+  const s = await getSettings();
+  const currency = sp.currency === "AED" ? "AED" : "SAR";
+  const pay = sp.pay === "SDG" ? "SDG" : currency;
+  const amount = Number(sp.amount ?? "") || null;
+  const accounts = await db.receivingAccount.findMany({ where: { active: true, currency: pay }, orderBy: { createdAt: "asc" } });
+  const rate = pay === "SDG" ? await currentRate(currency, s) : null;
+  const lockedAt = Date.now();
+  const lock = rate?.row ? makeLock(u.account.id, rate.row.id, lockedAt) : "";
+  const until = new Date(lockedAt + s.sdgLockHours * 36e5);
+  const sdg = rate?.rate && amount ? Math.round(amount * rate.rate) : null;
+  const wa = s.accountsWhatsapp ? `https://wa.me/${s.accountsWhatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`السلام عليكم، أبغى أتأكد من مبلغ الشحن بالجنيه: ${amount ?? ""} ${currency}${sdg ? ` = ${sdg} SDG` : ""}`)}` : null;
+  const step1 = `/portal/topup?currency=${currency}&pay=${pay}`;
+
+  return (
+    <>
+      <PageHead title="شحن الرصيد" sub="اختر العملة ← حوّل على الحساب ← ارفع الإشعار ← تعتمد الإدارة ويزيد رصيدك." />
+      <Flash sp={sp} />
+
+      <section className="card">
+        <h2>1. عملة المحفظة وطريقة الدفع</h2>
+        <div className="row">
+          {(["SAR", "AED"] as const).map((c) => <Link key={c} className={`nk-btn ${currency === c ? "nk-btn-primary" : "nk-btn-secondary"}`} href={`/portal/topup?currency=${c}&pay=${pay === "SDG" ? "SDG" : c}`}>محفظة {c}</Link>)}
+        </div>
+        <div className="row">
+          <Link className={`nk-btn nk-btn-sm ${pay !== "SDG" ? "nk-btn-primary" : "nk-btn-secondary"}`} href={`/portal/topup?currency=${currency}&pay=${currency}`}>حوّل بـ {currency}</Link>
+          <Link className={`nk-btn nk-btn-sm ${pay === "SDG" ? "nk-btn-primary" : "nk-btn-secondary"}`} href={`/portal/topup?currency=${currency}&pay=SDG`}>اشحن بالجنيه السوداني</Link>
+        </div>
+        {pay === "SDG" ? <p className="caption">الجنيه عملة دفع فقط: المبلغ يُضاف لمحفظتك بالـ {currency} عشان رصيدك ما يخسر قيمته.</p> : null}
+      </section>
+
+      {pay === "SDG" && !rate?.usable ? (
+        <Notice tone="warning" title="الدفع بالجنيه مقفول مؤقتاً">سعر صرف اليوم لم يُحدَّث بعد. جرّب لاحقاً أو حوّل بـ {currency}.</Notice>
+      ) : !accounts.length ? (
+        <Notice tone="warning">لا يوجد حساب استلام متاح لهذه العملة حالياً. تواصل مع نُسُكَك.</Notice>
+      ) : pay === "SDG" && !amount ? (
+        <form className="card" action="/portal/topup">
+          <h2>2. المبلغ المطلوب بالـ {currency}</h2>
+          <input type="hidden" name="currency" value={currency} /><input type="hidden" name="pay" value="SDG" />
+          <div className="grid g2"><Field label={`المبلغ بالـ ${currency}`} name="amount" type="number" ltr required step="1" min="1" hint={`سعر اليوم: 1 ${currency} = ${rate?.rate} SDG`} /></div>
+          <div><button className="nk-btn nk-btn-primary">احسب المبلغ بالجنيه</button></div>
+        </form>
+      ) : (
+        <form action={topupAction} className="stack-6">
+          <input type="hidden" name="currency" value={currency} />
+          <input type="hidden" name="payCurrency" value={pay} />
+          {pay === "SDG" ? <input type="hidden" name="lock" value={lock} /> : null}
+
+          {pay === "SDG" && sdg ? (
+            <section className="card">
+              <h2>2. المبلغ بالجنيه</h2>
+              <div className="stat dark" style={{ maxWidth: 420 }}>
+                <span className="k">حوّل بالضبط</span>
+                <span className="v" dir="ltr" style={{ textAlign: "right" }}>{money(sdg)} <span className="num" style={{ fontSize: 15, color: "#D9A852" }}>SDG</span></span>
+                <span className="s">مقابل <span className="num">{money(amount, currency)}</span> · سعر {rate!.rate} · صالح حتى {dateTime(until)}</span>
+              </div>
+              <input type="hidden" name="amount" value={amount ?? ""} />
+              <Notice tone="warning" title="قبل ما تحوّل، ارجع لقسم الحسابات في نُسُكَك وتأكد من المبلغ بالجنيه.">
+                سعر الجنيه ممكن يتغير في أي لحظة، والمبلغ المعروض صالح فقط حتى <strong>{dateTime(until)}</strong>. أي تحويل بعد انتهاء المدة أو بدون تأكيد يُحسب بسعر لحظة الاعتماد، وممكن يطلع رصيدك بالريال أقل من المتوقع.
+                {wa ? <div style={{ marginTop: 8 }}><a className="nk-btn nk-btn-secondary nk-btn-sm" href={wa} target="_blank" rel="noreferrer">تواصل مع الحسابات</a></div> : null}
+              </Notice>
+              <Link href={step1}>غيّر المبلغ</Link>
+            </section>
+          ) : (
+            <section className="card">
+              <h2>2. المبلغ</h2>
+              <div className="grid g2"><Field label={`المبلغ بالـ ${currency}`} name="amount" type="number" ltr required step="0.01" min="1" /></div>
+            </section>
+          )}
+
+          <section className="card">
+            <h2>3. حوّل على أحد الحسابات</h2>
+            <div className="row" style={{ alignItems: "flex-start" }}>
+              {accounts.map((a, i) => (
+                <div key={a.id} className="stack" style={{ gap: 10 }}>
+                  <label className="nk-check"><input type="radio" name="receivingAccountId" value={a.id} defaultChecked={i === 0} required /> حوّلت على هذا الحساب</label>
+                  <BankAccountCard id={`card-${a.id}`} type={a.type} bankName={a.bankName} accountName={a.holderName} accountNumber={a.accountNumber} iban={a.iban} phone={a.phone} branch={a.branch} currency={a.currency} note={a.note} />
+                  <BankCardActions targetId={`card-${a.id}`} copyText={a.iban ?? a.accountNumber ?? a.phone} fileName={`nuskak-${a.currency}-${a.bankName}`} />
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="card">
+            <h2>4. ارفع الإشعار</h2>
+            {pay === "SDG" ? (
+              <ConfirmGate label="تأكدت من المبلغ بالجنيه مع قسم الحسابات">
+                <Field label="صورة إشعار التحويل" name="receipt" type="file" accept="image/jpeg,image/png,application/pdf" required />
+                <div><Submit size="lg">ارفع الإشعار</Submit></div>
+              </ConfirmGate>
+            ) : (
+              <>
+                <Field label="صورة إشعار التحويل" name="receipt" type="file" accept="image/jpeg,image/png,application/pdf" required />
+                <div><Submit size="lg">ارفع الإشعار</Submit></div>
+              </>
+            )}
+          </section>
+        </form>
+      )}
+    </>
+  );
+}

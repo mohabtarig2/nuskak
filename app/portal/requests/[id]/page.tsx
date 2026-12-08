@@ -1,0 +1,133 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { can, requireCustomer } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { dateOnly, dateTime, money, reqNo } from "@/lib/format";
+import { customerEvents, FINAL, RETURNABLE_FIELDS } from "@/lib/requests";
+import { resolveSalePrice } from "@/lib/pricing";
+import { PageHead } from "@/components/shell";
+import { Button, Field, FileThumb, Flash, Notice, StatusBadge } from "@/components/ui";
+import { PrintButton, Submit } from "@/components/client";
+import { RequestForm } from "@/components/request-form";
+import { requestCancelAction, updateRequestAction } from "@/app/actions/portal";
+import { statusLabel } from "@/components/ui";
+
+const ACTIONS: Record<string, string> = {
+  submitted: "أُرسل الطلب", charged: "اكتمل الرصيد وخُصم المبلغ", forwarded: "قيد الإجراء", returned: "أُرجع للتعديل", resubmitted: "أُعيد الإرسال",
+  in_umrah: "قُدِّم رسمياً", issued: "صدرت التأشيرة", delivered: "سُلّمت التأشيرة", rejected: "رُفض الطلب", cancelled: "أُلغي الطلب",
+  cancel_requested: "طُلب الإلغاء", cancel_declined: "رُفض طلب الإلغاء",
+};
+
+export default async function RequestDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const u = await requireCustomer("track");
+  const r = await db.visaRequest.findFirst({
+    where: { id, accountId: u.account.id, ...(can(u, "all_requests") ? {} : { createdById: u.id }) },
+    include: { events: { orderBy: { createdAt: "asc" } } },
+  });
+  if (!r) notFound();
+  const nat = await db.nationality.findMany();
+  const natName = nat.find((n) => n.code === r.nationality)?.nameAr ?? r.nationality;
+  const editable = (r.status === "draft" || r.status === "returned") && can(u, "submit");
+  const canCancel = !FINAL.includes(r.status) && !r.inUmrahSystem && !r.cancelRequested;
+  const visa = r.status === "approved" && r.visaFileId;
+  const visaMime = visa ? (await db.storedFile.findUnique({ where: { id: r.visaFileId! }, select: { mime: true } }))?.mime : undefined;
+  const events = customerEvents(r.events);
+
+  let prices: { currency: string; amount: number | null }[] | null = null;
+  if (r.status === "draft") {
+    prices = (await Promise.all(["SAR", "AED"].map(async (c) => ({ currency: c, amount: (await resolveSalePrice(u.account, r.nationality, c))?.amount ?? null })))).filter((p) => p.amount !== null);
+    if (!can(u, "wallet")) prices = prices.map((p) => ({ ...p, amount: null }));
+  }
+
+  return (
+    <>
+      <PageHead title={`طلب ${reqNo(r.number)}`} sub={<span dir="ltr">{r.fullName} · {r.passportNo}</span>}>
+        <Button href="/portal/requests" variant="ghost">كل الطلبات</Button>
+      </PageHead>
+      <Flash sp={sp} />
+
+      <section className="card">
+        <div className="card-head">
+          <StatusBadge status={r.status} reason={["returned", "rejected", "cancelled"].includes(r.status) ? r.reason : null} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded} />
+          {can(u, "wallet") && r.salePrice ? <span className="num">{money(r.salePrice, r.currency)}</span> : null}
+        </div>
+        {r.status === "returned" ? (
+          <Notice tone="warning" title="الطلب مُرجع للتعديل">
+            {r.reason}. صلّح الحقول المعلّمة فقط ثم اضغط «أعد الإرسال».{r.returnDeadline ? <> آخر موعد: <strong>{dateTime(r.returnDeadline)}</strong>، بعده يُلغى الطلب تلقائياً ويرجع المبلغ كاملاً.</> : null}
+            <div style={{ marginTop: 6 }}>{r.returnedFields.map((f) => <span key={f} className="chip" style={{ marginInlineEnd: 6 }}>{RETURNABLE_FIELDS[f]}</span>)}</div>
+          </Notice>
+        ) : null}
+        {r.status === "awaiting_balance" ? <Notice tone="warning" title="بانتظار شحن الرصيد">رصيدك بـ {r.currency} لا يكفي لسعر الطلب ({money(r.salePrice, r.currency)}). <Link href={`/portal/topup?currency=${r.currency}`}>اشحن الرصيد</Link> والطلب يكمل تلقائياً بعد الاعتماد.</Notice> : null}
+        {r.inUmrahSystem && r.status !== "approved" && r.status !== "rejected" ? <Notice tone="info" title="طلبك قُدِّم رسمياً">دخل الطلب نظام العمرة. من الآن لا يمكن إلغاؤه، وإذا رُفض لا يُسترجع المبلغ.</Notice> : null}
+        {r.cancelRequested ? <Notice tone="warning" title="طلب الإلغاء بانتظار قرار نُسُكَك">السبب: {r.cancelReason}</Notice> : null}
+        {r.cancelResponse && !r.cancelRequested ? <Notice tone="info" title="رد نُسُكَك على طلب الإلغاء">{r.cancelResponse}</Notice> : null}
+        {r.status === "approved" ? (
+          visa && can(u, "visas") ? (
+            <Notice tone="success" title="التأشيرة صادرة">
+              <div className="stack" style={{ marginTop: 8 }}>
+                <dl className="dl"><dt>رقم التأشيرة</dt><dd className="num">{r.visaNumber}</dd><dt>تاريخ الإصدار</dt><dd>{dateOnly(r.visaIssuedAt)}</dd><dt>صالحة حتى</dt><dd>{dateOnly(r.visaExpiresAt)}</dd></dl>
+                <div className="row">
+                  <a className="nk-btn nk-btn-primary nk-btn-sm" href={`/api/files/${r.visaFileId}`} target="_blank" rel="noreferrer">اعرض التأشيرة واطبعها</a>
+                  <a className="nk-btn nk-btn-secondary nk-btn-sm" href={`/api/files/${r.visaFileId}?download=1`}>نزّلها {visaMime === "application/pdf" ? "PDF" : ""}</a>
+                </div>
+              </div>
+            </Notice>
+          ) : <Notice tone="success" title="التأشيرة مقبولة">ملف التأشيرة يظهر لمن عنده صلاحية «رؤية التأشيرات وتنزيلها».</Notice>
+        ) : null}
+      </section>
+
+      {editable ? (
+        <RequestForm action={updateRequestAction} r={r} mode={r.status === "returned" ? "returned" : "draft"} nationalities={nat} prices={prices}
+          agencyName={u.account.kind === "AGENCY" ? u.account.name : null} />
+      ) : (
+        <div className="cols">
+          <section className="card wide">
+            <div className="card-head"><h2>بيانات المتقدم</h2><PrintButton /></div>
+            <dl className="dl">
+              <dt>الاسم الكامل</dt><dd dir="ltr" style={{ textAlign: "right" }}>{r.fullName}</dd>
+              <dt>رقم الجواز</dt><dd className="num" style={{ textAlign: "right" }}>{r.passportNo}</dd>
+              <dt>الجنسية</dt><dd>{natName}</dd>
+              <dt>تاريخ الميلاد</dt><dd>{dateOnly(r.birthDate)}</dd>
+              <dt>الجنس</dt><dd>{r.gender === "M" ? "ذكر" : r.gender === "F" ? "أنثى" : "—"}</dd>
+              <dt>مكان الميلاد</dt><dd>{r.birthPlace}</dd>
+              <dt>إصدار الجواز</dt><dd>{dateOnly(r.passportIssuedAt)}</dd>
+              <dt>انتهاء الجواز</dt><dd>{dateOnly(r.passportExpiry)}</dd>
+              <dt>جهة الإصدار</dt><dd>{r.issuer}</dd>
+              <dt>المهنة</dt><dd>{r.occupation}</dd>
+              <dt>الحالة الاجتماعية</dt><dd>{r.maritalStatus}</dd>
+              <dt>البريد</dt><dd className="ltr" style={{ textAlign: "right" }}>{r.email}</dd>
+              <dt>الهاتف</dt><dd className="num" style={{ textAlign: "right" }}>{r.phone}</dd>
+              <dt>الإقرار</dt><dd>{r.eligAck ? `${r.eligByName}${r.eligAgencyName ? ` — ${r.eligAgencyName}` : ""} · ${dateTime(r.eligAt)}` : "—"}</dd>
+            </dl>
+            <div className="thumbs"><FileThumb id={r.passportFileId} label="الجواز" /><FileThumb id={r.photoFileId} label="الصورة الشخصية" /></div>
+          </section>
+          <section className="card narrow">
+            <h2>سجل الطلب</h2>
+            <ul className="timeline">{events.map((e) => (
+              <li key={e.id}><div>
+                <div style={{ fontWeight: 600 }}>{ACTIONS[e.action] ?? (e.to ? statusLabel(e.to, "customer") : e.action)}</div>
+                {e.reason ? <div className="caption">{e.reason}</div> : null}
+                <div className="t">{e.actorName} · {dateTime(e.createdAt)}</div>
+              </div></li>))}
+            </ul>
+          </section>
+        </div>
+      )}
+
+      {canCancel && can(u, "track") ? (
+        <details className="box">
+          <summary>{r.status === "draft" ? "احذف المسودة" : "اطلب إلغاء الطلب"}</summary>
+          <div>
+            <form action={requestCancelAction} className="stack">
+              <input type="hidden" name="id" value={r.id} />
+              {r.status !== "draft" ? <Field label="سبب الإلغاء" name="reason" textarea required /> : <input type="hidden" name="reason" value="حذف مسودة" />}
+              <p className="caption">{r.status === "draft" ? "المسودة تُحذف نهائياً." : "قبل التحويل للمورّد يرجع المبلغ كاملاً لمحفظتك بعد اعتماد الإدارة. بعد الدخول في نظام العمرة لا يمكن الإلغاء."}</p>
+              <div><Submit variant="danger" confirm={r.status === "draft" ? "تحذف المسودة؟" : "ترسل طلب الإلغاء؟"}>{r.status === "draft" ? "احذف المسودة" : "أرسل طلب الإلغاء"}</Submit></div>
+            </form>
+          </div>
+        </details>
+      ) : null}
+    </>
+  );
+}
