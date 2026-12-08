@@ -291,10 +291,10 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
 @media (max-width: 600px) { .nk-drop { flex-wrap: wrap; } .nk-drop-actions { flex-direction: row; } }
 
 /* حقول مقروءة من الجواز: مميّزة حتى يراجعها المستخدم */
-.nk-field.is-ocr .nk-input { border-color: var(--gold); background: var(--gold-soft); }
+.nk-field.is-ocr .nk-input { border-color: var(--gold); background-color: var(--gold-soft); }
 .nk-field.is-ocr .nk-label::after { content: "من الجواز"; margin-inline-start: 8px; font-size: 11px; font-weight: 700; color: var(--gold-text);
   background: var(--gold-soft); border-radius: var(--radius-pill); padding: 1px 8px; }
-.nk-field.is-unsure .nk-input { border-color: var(--warning); background: var(--warning-soft); border-width: 2px; }
+.nk-field.is-unsure .nk-input { border-color: var(--warning); background-color: var(--warning-soft); border-width: 2px; }
 .nk-field.is-unsure .nk-label::after { content: "تحقق منه"; color: var(--warning); background: var(--warning-soft); }
 .nk-notice-title .spin { margin-inline-end: 6px; }
 .nk-step-card { border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-4); background: var(--surface); }
@@ -314,7 +314,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
 .nk-combo-empty { color: var(--ink-muted); cursor: default !important; }
 
 /* ─── عارض صورة الجواز ─── */
-.nk-compare { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; margin-top: var(--space-4); }
+.nk-compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: var(--space-6); align-items: start; margin-top: var(--space-4); }
 .nk-passport-side { position: sticky; top: 16px; min-width: 0; }
 @media (max-width: 1100px) { .nk-compare { grid-template-columns: 1fr; } .nk-passport-side { position: static; } }
 .nk-viewer { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-raised); }
@@ -375,3 +375,32 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 0; width: 100%; }
 .nk-crop-foot button.is-on { background: #F3EBDD; color: #14231C; }
 .nk-crop-size { font: 13px var(--font-mono); color: #D9C9A8; padding-inline: 8px; }
 @media (max-width: 600px) { .nk-crop-wrap img { max-height: calc(100vh - 260px); } }
+
+/* ── محاذاة الحقول: كل حقلين متقابلين على نفس الخط، مهما اختلف طول العنوان أو حجم الخط ── */
+/* عمودين ما دام العرض يسمح (حسب عرض الحاوية نفسها لا الشاشة)، وإلا عمود واحد */
+.g2 { grid-template-columns: repeat(auto-fill, minmax(max(12rem, calc(50% - var(--space-6) / 2)), 1fr)); }
+.span-all { grid-column: 1 / -1; }
+.nk-label { display: flex; align-items: center; flex-wrap: wrap; row-gap: 2px; }
+@supports (grid-template-rows: subgrid) {
+  /* كل حقل = صفوف مشتركة مع جاره: العنوان، الخانة، التلميح، الخطأ، ثم فاصل */
+  .grid:is(.g2, .g3, .g4):not(:has(> :not(.nk-field))) { row-gap: 0; margin-bottom: calc(-1 * 20px); }
+  .grid:is(.g2, .g3, .g4):not(:has(> :not(.nk-field))) > .nk-field {
+    display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; align-content: start;
+  }
+  /* الصف الخامس فاصل ثابت بين صفوف الحقول */
+  .grid:is(.g2, .g3, .g4):not(:has(> :not(.nk-field))) > .nk-field::after { content: ""; grid-row: 5; height: 20px; }
+  .grid:is(.g2, .g3, .g4):not(:has(> :not(.nk-field))) > .nk-field > .nk-label { align-self: end; }
+  .grid:is(.g2, .g3, .g4):not(:has(> :not(.nk-field))) > .nk-field > :nth-child(2) { margin-top: var(--space-2); }
+  .grid:is(.g2, .g3, .g4):not(:has(> :not(.nk-field))) > .nk-field > .nk-hint,
+  .grid:is(.g2, .g3, .g4):not(:has(> :not(.nk-field))) > .nk-field > .nk-error { margin-top: 6px; align-self: start; }
+}
+
+/* قوائم الاختيار العادية بنفس شكل قائمة البحث */
+select.nk-input { appearance: none; -webkit-appearance: none; padding-inline-end: 40px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b6457' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-size: 16px; background-position: left 14px center; }
+[dir="ltr"] select.nk-input { background-position: right 14px center; }
+
+/* عنوان «شروط التقديم» داخل البطاقة بدل ما يطلع على حدّها */
+.nk-elig > legend.nk-elig-title { float: inline-start; width: 100%; padding: 0; margin: 0; }
+.nk-label .nk-req { margin-inline-start: 4px; }

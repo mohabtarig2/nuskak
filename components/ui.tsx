@@ -22,6 +22,8 @@ export function Button({ variant = "secondary", size = "md", block, href, childr
 
 type Opt = string | { value: string; label: string; hint?: string };
 type FieldProps = {
+  /** يأخذ عرض الصف كاملاً داخل الشبكة */
+  wide?: boolean;
   label: string;
   name: string;
   id?: string;
@@ -83,7 +85,7 @@ export function Field(p: FieldProps) {
     );
   }
   return (
-    <div className={cx("nk-field", p.error && "nk-field-error")}>
+    <div className={cx("nk-field", p.error && "nk-field-error", p.wide && "span-all")}>
       <label htmlFor={id} className="nk-label">
         <span className={p.flag ? "field-flag" : undefined}>{p.label}</span>
         {p.required || p.star ? <span className="nk-req" aria-hidden> *</span> : null}
