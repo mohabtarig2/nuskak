@@ -349,7 +349,7 @@ export function PassportDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
   );
 }
 
-const VISA_LABELS: Record<string, string> = { visaNumber: "رقم التأشيرة", visaIssuedAt: "تاريخ الإصدار", visaExpiresAt: "تاريخ الانتهاء" };
+const VISA_LABELS: Record<string, string> = { visaNumber: "رقم التأشيرة", visaApplicationNo: "رقم طلب التأشيرة", visaIssuedAt: "تاريخ الإصدار", visaExpiresAt: "تاريخ الانتهاء" };
 
 /**
  * رفع ملف التأشيرة + قراءة رقمها وتاريخيها آلياً لتعبئة الحقول (تبقى قابلة للتعديل).

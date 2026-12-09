@@ -62,7 +62,7 @@ export async function requestAction(fd: FormData) {
         const fileId = await takeFile(fd, "visaFile", { owner: null, moveTo: r.accountId, label: "ملف التأشيرة", pdf: true, required: true });
         let ocr: VisaOcr | null = null;
         try { ocr = JSON.parse(str(fd.get("visaOcr")) || "null"); } catch { ocr = null; }
-        await adminIssue(id, { fileId: fileId!, number: str(fd.get("visaNumber")), issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt: parseDate(fd.get("visaExpiresAt")), ocr }, str(fd.get("supplierChoice")) || "later", actor);
+        await adminIssue(id, { fileId: fileId!, number: str(fd.get("visaNumber")), applicationNo: str(fd.get("visaApplicationNo")), issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt: parseDate(fd.get("visaExpiresAt")), ocr }, str(fd.get("supplierChoice")) || "later", actor);
         return "صدرت التأشيرة ووصلت العميل.";
       }
       case "assign":
@@ -129,7 +129,7 @@ export async function editVisaAction(fd: FormData) {
     const fileId = await takeFile(fd, "visaFile", { owner: null, moveTo: r.accountId, label: "ملف التأشيرة", pdf: true });
     let ocr: VisaOcr | null = null;
     try { ocr = JSON.parse(str(fd.get("visaOcr")) || "null"); } catch { ocr = null; }
-    await editVisa(id, { number: str(fd.get("visaNumber")), issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt: parseDate(fd.get("visaExpiresAt")), fileId, ocr }, actor);
+    await editVisa(id, { number: str(fd.get("visaNumber")), applicationNo: str(fd.get("visaApplicationNo")), issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt: parseDate(fd.get("visaExpiresAt")), fileId, ocr }, actor);
     return "حُفظ تعديل التأشيرة.";
   });
 }

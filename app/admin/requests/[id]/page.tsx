@@ -139,8 +139,9 @@ export default async function AdminRequest({ params, searchParams }: { params: P
               <form action={requestAction} className="stack">
                 <Hidden id={r.id} op="issue" />
                 <VisaDrop name="visaFile" label="ملف التأشيرة" required hint="PDF أو صورة — نقرأ منها الرقم والتاريخين تلقائياً." />
-                <div className="grid g3">
+                <div className="grid g2">
                   <Field label="رقم التأشيرة" name="visaNumber" required ltr autoComplete="off" />
+                  <Field label="رقم طلب التأشيرة (Application No.)" name="visaApplicationNo" required ltr autoComplete="off" />
                   <Field label="تاريخ الإصدار" name="visaIssuedAt" type="date" />
                   <Field label="صالحة حتى" name="visaExpiresAt" type="date" required />
                 </div>
@@ -238,7 +239,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
               <dt>المهنة</dt><dd>{r.occupation}</dd>
               <dt>الحالة الاجتماعية</dt><dd>{r.maritalStatus}</dd>
               <dt>البريد / الهاتف</dt><dd dir="ltr" style={{ textAlign: "right" }}>{r.email} · {r.phone}</dd>
-              {r.visaNumber ? <><dt>رقم التأشيرة</dt><dd className="num">{r.visaNumber}</dd><dt>إصدار / انتهاء التأشيرة</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></> : null}
+              {r.visaNumber ? <><dt>رقم التأشيرة</dt><dd className="num">{r.visaNumber}</dd><dt>رقم طلب التأشيرة</dt><dd className="num">{r.visaApplicationNo ?? "—"}</dd><dt>إصدار / انتهاء التأشيرة</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></> : null}
             </dl>
           )}
           </div>

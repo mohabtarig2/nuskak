@@ -32,6 +32,9 @@ LONG_NUMBER = re.compile(r"(?<![\d/.\-])(\d{8,12})(?![\d/.\-])")
 NUMBER_LABELS = [r"visa\s*(?:no|number|num|#)", r"no\.?\s*visa\b", r"رقم\s*التأشير[ةه]", r"e[\s\-]?visa\s*(?:no|number)"]
 ISSUE_LABELS = [r"date\s*of\s*issue", r"issue\s*of\s*date", r"issu(?:e|ing)\s*date", r"valid\s*from", r"صالحة\s*اعتبار\S*\s*من", r"تاريخ\s*ال[إا]صدار"]
 EXPIRY_LABELS = [r"valid\s*(?:until|till|to|thru|through)", r"(?:until|till)\s*valid", r"date\s*of\s*expiry", r"expir(?:y|ation)\s*date", r"صالحة\s*(?:لغاية|حتى|إلى|الى)", r"تاريخ\s*الانتهاء"]
+# رقم طلب التأشيرة (Application No.): حرف ثم أرقام، مثل E829976816
+APPLICATION_LABELS = [r"application\s*(?:no|number|#)", r"no\.?\s*application", r"رقم\s*الطلب"]
+APPLICATION_NO = re.compile(r"\b([A-Z]\d{7,11})\b")
 # صفوف فيها رقم طويل لكنه ليس رقم التأشيرة
 NOT_NUMBER_ROW = re.compile(r"application|رقم\s*الطلب|passport|جواز", re.I)
 
@@ -76,6 +79,20 @@ def _row_number(rows):
         m = LONG_NUMBER.search(row)
         if m:
             return m.group(1)
+    return None
+
+
+def _application(rows, text: str):
+    for row in _rows_with(rows, APPLICATION_LABELS):
+        if re.search(r"passport|جواز", row, re.I):
+            continue
+        m = APPLICATION_NO.search(row.upper())
+        if m:
+            return m.group(1)
+    for lab in APPLICATION_LABELS:
+        m = re.search(lab + r"[\s.:：#\-]*([A-Z]\d{7,11})\b", text, re.I)
+        if m:
+            return m.group(1).upper()
     return None
 
 
@@ -144,6 +161,9 @@ def parse_visa(text: str, rows: list[str]) -> dict:
     n = _row_number(rows) or _number(text)
     if n:
         out["visa_number"] = n
+    a = _application(rows, text)
+    if a:
+        out["application_no"] = a
     issued = _row_date(rows, ISSUE_LABELS) or _dates_after(text, ISSUE_LABELS)
     expires = _row_date(rows, EXPIRY_LABELS) or _dates_after(text, EXPIRY_LABELS)
     if not (issued and expires):

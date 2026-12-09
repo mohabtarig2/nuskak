@@ -30,18 +30,19 @@ export async function supplierAction(fd: FormData) {
         const r = await db.visaRequest.findFirst({ where: { id, supplierId: u.account.id } });
         if (!r) throw new RuleError("الطلب غير موجود.");
         const number = str(fd.get("visaNumber"));
+        const applicationNo = str(fd.get("visaApplicationNo"));
         const expiresAt = parseDate(fd.get("visaExpiresAt"));
         if (!number || !expiresAt) throw new RuleError("رقم التأشيرة وتاريخ انتهائها إلزاميان.");
         // الملف ملك العميل (حتى يقدر ينزّله) والمورّد يصل له عبر الطلب
         const fileId = await takeFile(fd, "visaFile", { owner: u.account.id, moveTo: r.accountId, label: "ملف التأشيرة", pdf: true, required: true });
-        await supplierIssue(id, u.account.id, { fileId: fileId!, number, issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt, ocr: visaOcr(fd) }, actor);
+        await supplierIssue(id, u.account.id, { fileId: fileId!, number, applicationNo, issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt, ocr: visaOcr(fd) }, actor);
         return "رُفعت التأشيرة.";
       }
       case "editVisa": {
         const r = await db.visaRequest.findFirst({ where: { id, supplierId: u.account.id } });
         if (!r) throw new RuleError("الطلب غير موجود.");
         const fileId = await takeFile(fd, "visaFile", { owner: u.account.id, moveTo: r.accountId, label: "ملف التأشيرة", pdf: true });
-        await editVisa(id, { number: str(fd.get("visaNumber")), issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt: parseDate(fd.get("visaExpiresAt")), fileId, ocr: visaOcr(fd) }, actor, u.account.id);
+        await editVisa(id, { number: str(fd.get("visaNumber")), applicationNo: str(fd.get("visaApplicationNo")), issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt: parseDate(fd.get("visaExpiresAt")), fileId, ocr: visaOcr(fd) }, actor, u.account.id);
         return "حُفظ تعديل التأشيرة.";
       }
       case "reject":

@@ -136,7 +136,7 @@ export async function readPassport(data: Buffer, mime: string, natNames: Record<
 }
 
 /** رقم التأشيرة وتاريخاها من ملف التأشيرة (PDF أو صورة). null = الخدمة غير متاحة */
-export async function readVisa(data: Buffer, mime: string): Promise<{ visaNumber?: string; visaIssuedAt?: string; visaExpiresAt?: string } | null> {
+export async function readVisa(data: Buffer, mime: string): Promise<{ visaNumber?: string; visaApplicationNo?: string; visaIssuedAt?: string; visaExpiresAt?: string } | null> {
   if (!URL_) return null;
   try {
     const res = await fetch(`${URL_}/visa`, {
@@ -144,10 +144,11 @@ export async function readVisa(data: Buffer, mime: string): Promise<{ visaNumber
       body: JSON.stringify({ image_base64: data.toString("base64"), mime_type: mime }), signal: AbortSignal.timeout(60000),
     });
     if (!res.ok) return null;
-    const r = (await res.json()) as { fields?: { visa_number?: string; issued_at?: string; expires_at?: string } };
+    const r = (await res.json()) as { fields?: { visa_number?: string; application_no?: string; issued_at?: string; expires_at?: string } };
     const f = r.fields ?? {};
-    const out: { visaNumber?: string; visaIssuedAt?: string; visaExpiresAt?: string } = {};
+    const out: { visaNumber?: string; visaApplicationNo?: string; visaIssuedAt?: string; visaExpiresAt?: string } = {};
     if (f.visa_number) out.visaNumber = f.visa_number;
+    if (f.application_no) out.visaApplicationNo = f.application_no;
     if (f.issued_at) out.visaIssuedAt = f.issued_at;
     if (f.expires_at) out.visaExpiresAt = f.expires_at;
     return out;

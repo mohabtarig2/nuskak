@@ -53,7 +53,7 @@ export default async function Invoice({ params, searchParams }: { params: Promis
             <td>تأشيرة عمرة إلكترونية — {nat?.nameAr ?? r.nationality}</td>
             <td dir="ltr" style={{ textAlign: "right" }}>{r.fullName}</td>
             <td className="num">{r.passportNo}</td>
-            <td className="num">{r.visaNumber ?? "—"}</td>
+            <td className="num">{r.visaNumber ?? "—"}{r.visaApplicationNo ? <div className="caption">{r.visaApplicationNo}</div> : null}</td>
             <td className="n num">{money(base, cur)}</td>
           </tr>
         </tbody>

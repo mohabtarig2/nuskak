@@ -363,9 +363,18 @@ export async function supplierMarkUmrah(id: string, supplierId: string, actor: A
 
 // ─── بيانات التأشيرة وسجل تعديلها ──────────────────
 
-export type VisaOcr = { visaNumber?: string; visaIssuedAt?: string; visaExpiresAt?: string };
-const VISA_FIELDS = ["visaNumber", "visaIssuedAt", "visaExpiresAt"] as const;
+export type VisaOcr = { visaNumber?: string; visaApplicationNo?: string; visaIssuedAt?: string; visaExpiresAt?: string };
+const VISA_FIELDS = ["visaNumber", "visaApplicationNo", "visaIssuedAt", "visaExpiresAt"] as const;
 const isoOf = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
+export type VisaInput = { number: string; applicationNo: string; issuedAt: Date | null; expiresAt: Date | null; ocr?: VisaOcr | null };
+/** قيم التأشيرة كنصوص للمقارنة والسجل */
+const visaSnap = (v: VisaInput) => ({ visaNumber: v.number.trim(), visaApplicationNo: v.applicationNo.trim().toUpperCase(), visaIssuedAt: isoOf(v.issuedAt), visaExpiresAt: isoOf(v.expiresAt) });
+
+function checkVisa(v: VisaInput) {
+  need(v.number.trim(), "رقم التأشيرة إلزامي.");
+  need(v.applicationNo.trim(), "رقم طلب التأشيرة (Application No.) إلزامي.");
+  checkVisaDates(v.issuedAt, v.expiresAt);
+}
 
 /** يسجّل كل حقل تغيّر: قُرئ من الملف كما هو (ocr) أم كُتب/عُدّل يدوياً (manual) */
 async function logVisaEdits(tx: Tx, requestId: string, before: Record<string, string | null>, after: Record<string, string | null>, actor: Actor, ocr?: VisaOcr | null) {
@@ -390,19 +399,18 @@ function checkVisaDates(issuedAt: Date | null, expiresAt: Date | null) {
 }
 
 /** تعديل بيانات تأشيرة صادرة (المورّد صاحب الطلب أو الإدارة). كل تغيير يُسجَّل في السجل. */
-export async function editVisa(id: string, visa: { number: string; issuedAt: Date | null; expiresAt: Date | null; fileId?: string | null; ocr?: VisaOcr | null }, actor: Actor, supplierId?: string) {
-  need(visa.number.trim(), "رقم التأشيرة إلزامي.");
-  checkVisaDates(visa.issuedAt, visa.expiresAt);
+export async function editVisa(id: string, visa: VisaInput & { fileId?: string | null }, actor: Actor, supplierId?: string) {
+  checkVisa(visa);
   return db.$transaction(async (tx) => {
     const r = supplierId ? await supplierLoad(tx, id, supplierId) : await load(tx, id);
     need(r.visaFileId && (r.status === "issued" || r.status === "approved"), "لا توجد تأشيرة صادرة لهذا الطلب.");
-    const before = { visaNumber: r.visaNumber, visaIssuedAt: isoOf(r.visaIssuedAt), visaExpiresAt: isoOf(r.visaExpiresAt) };
-    const after = { visaNumber: visa.number.trim(), visaIssuedAt: isoOf(visa.issuedAt), visaExpiresAt: isoOf(visa.expiresAt) };
+    const before = { visaNumber: r.visaNumber, visaApplicationNo: r.visaApplicationNo, visaIssuedAt: isoOf(r.visaIssuedAt), visaExpiresAt: isoOf(r.visaExpiresAt) };
+    const after = visaSnap(visa);
     const changed = VISA_FIELDS.some((f) => before[f] !== after[f]) || !!visa.fileId;
     need(changed, "ما في أي تغيير.");
     await tx.visaRequest.update({
       where: { id },
-      data: { visaNumber: after.visaNumber, visaIssuedAt: visa.issuedAt, visaExpiresAt: visa.expiresAt, ...(visa.fileId ? { visaFileId: visa.fileId } : {}) },
+      data: { visaNumber: after.visaNumber, visaApplicationNo: after.visaApplicationNo, visaIssuedAt: visa.issuedAt, visaExpiresAt: visa.expiresAt, ...(visa.fileId ? { visaFileId: visa.fileId } : {}) },
     });
     await logVisaEdits(tx, id, before, after, actor, visa.ocr);
     if (visa.fileId) {
@@ -413,9 +421,8 @@ export async function editVisa(id: string, visa: { number: string; issuedAt: Dat
   });
 }
 
-export async function supplierIssue(id: string, supplierId: string, visa: { fileId: string; number: string; issuedAt: Date | null; expiresAt: Date | null; ocr?: VisaOcr | null }, actor: Actor) {
-  need(visa.number.trim(), "رقم التأشيرة إلزامي.");
-  checkVisaDates(visa.issuedAt, visa.expiresAt);
+export async function supplierIssue(id: string, supplierId: string, visa: VisaInput & { fileId: string }, actor: Actor) {
+  checkVisa(visa);
   const s = await getSettings();
   return db.$transaction(async (tx) => {
     const r = await supplierLoad(tx, id, supplierId);
@@ -423,9 +430,9 @@ export async function supplierIssue(id: string, supplierId: string, visa: { file
     const to: RequestStatus = s.manualDelivery ? "issued" : "approved";
     await tx.visaRequest.update({
       where: { id },
-      data: { status: to, visaFileId: visa.fileId, visaNumber: visa.number, visaIssuedAt: visa.issuedAt, visaExpiresAt: visa.expiresAt, inUmrahSystem: true, inUmrahAt: r.inUmrahAt ?? new Date(), inUmrahByName: r.inUmrahByName ?? actor.name, cancelRequested: false },
+      data: { status: to, visaFileId: visa.fileId, visaNumber: visa.number.trim(), visaApplicationNo: visaSnap(visa).visaApplicationNo, visaIssuedAt: visa.issuedAt, visaExpiresAt: visa.expiresAt, inUmrahSystem: true, inUmrahAt: r.inUmrahAt ?? new Date(), inUmrahByName: r.inUmrahByName ?? actor.name, cancelRequested: false },
     });
-    await logVisaEdits(tx, id, {}, { visaNumber: visa.number.trim(), visaIssuedAt: isoOf(visa.issuedAt), visaExpiresAt: isoOf(visa.expiresAt) }, actor, visa.ocr);
+    await logVisaEdits(tx, id, {}, visaSnap(visa), actor, visa.ocr);
     await event(tx, r, to, "issued", actor);
     if (to === "approved") await notify(tx, r.accountId, `تأشيرة ${reqNo(r.number)} مقبولة`, r.fullName, `/portal/requests/${r.id}`);
     else await notify(tx, null, `تأشيرة صادرة بانتظار التسليم ${reqNo(r.number)}`, r.fullName, `/admin/requests/${r.id}`);
@@ -484,10 +491,8 @@ async function setSupplier(tx: Tx, r: VisaRequest, choice: SupplierChoice, actor
 }
 
 /** الإدارة ترفع التأشيرة بنفسها (لو الشركة ما رفعتها) — تصل العميل مقبولة مباشرة */
-export async function adminIssue(id: string, visa: { fileId: string; number: string; issuedAt: Date | null; expiresAt: Date | null; ocr?: VisaOcr | null }, choice: SupplierChoice, actor: Actor) {
-  need(visa.number.trim(), "رقم التأشيرة إلزامي.");
-  need(visa.expiresAt, "تاريخ انتهاء التأشيرة إلزامي.");
-  checkVisaDates(visa.issuedAt, visa.expiresAt);
+export async function adminIssue(id: string, visa: VisaInput & { fileId: string }, choice: SupplierChoice, actor: Actor) {
+  checkVisa(visa);
   return db.$transaction(async (tx) => {
     const r = await load(tx, id);
     need(["under_review", "supplier_returned", "in_progress"].includes(r.status), "لا يمكن إصدار التأشيرة في حالة الطلب الحالية.");
@@ -495,9 +500,9 @@ export async function adminIssue(id: string, visa: { fileId: string; number: str
     const name = await setSupplier(tx, r, choice, actor);
     await tx.visaRequest.update({
       where: { id },
-      data: { status: "approved", issuedByAdmin: true, visaFileId: visa.fileId, visaNumber: visa.number.trim(), visaIssuedAt: visa.issuedAt, visaExpiresAt: visa.expiresAt, inUmrahSystem: true, inUmrahAt: r.inUmrahAt ?? new Date(), inUmrahByName: r.inUmrahByName ?? actor.name },
+      data: { status: "approved", issuedByAdmin: true, visaFileId: visa.fileId, visaNumber: visa.number.trim(), visaApplicationNo: visaSnap(visa).visaApplicationNo, visaIssuedAt: visa.issuedAt, visaExpiresAt: visa.expiresAt, inUmrahSystem: true, inUmrahAt: r.inUmrahAt ?? new Date(), inUmrahByName: r.inUmrahByName ?? actor.name },
     });
-    await logVisaEdits(tx, id, {}, { visaNumber: visa.number.trim(), visaIssuedAt: isoOf(visa.issuedAt), visaExpiresAt: isoOf(visa.expiresAt) }, actor, visa.ocr);
+    await logVisaEdits(tx, id, {}, visaSnap(visa), actor, visa.ocr);
     await event(tx, r, "approved", "issued", actor);
     await event(tx, r, null, "admin_issued", actor, name ? `أصدرتها الإدارة بالنيابة عن ${name}` : choice === "later" ? "أصدرتها الإدارة — الشركة تُحدَّد لاحقاً" : "أصدرتها الإدارة — بدون شركة", true);
     await notify(tx, r.accountId, `تأشيرة ${reqNo(r.number)} مقبولة`, r.fullName, `/portal/requests/${r.id}`);

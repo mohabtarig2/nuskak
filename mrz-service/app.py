@@ -146,5 +146,5 @@ def visa(req: ReadRequest):
         out = read_visa(data, req.mime_type or "")
     except Exception as exc:
         return {"found": False, "error": f"read_failed: {exc}"}
-    fields = {k: out[k] for k in ("visa_number", "issued_at", "expires_at") if k in out}
+    fields = {k: out[k] for k in ("visa_number", "application_no", "issued_at", "expires_at") if k in out}
     return {"found": bool(fields), "fields": fields}

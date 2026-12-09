@@ -44,7 +44,7 @@ export default async function SupplierRequest({ params, searchParams }: { params
         {r.status === "supplier_returned" ? <Notice tone="warning" title="أرجعته لنُسُكَك">{r.reason}. بانتظار التصحيح.</Notice> : null}
         {r.cancelRequested && active ? <Notice tone="warning" title="العميل طلب الإلغاء">لا تُدخله في نظام العمرة قبل قرار نُسُكَك.</Notice> : null}
         {r.inUmrahSystem ? <p className="caption">أُدخل في نظام العمرة: {dateTime(r.inUmrahAt)} · {r.inUmrahByName}</p> : null}
-        {r.visaNumber ? <dl className="dl"><dt>رقم التأشيرة</dt><dd className="num">{r.visaNumber}</dd><dt>الإصدار / الانتهاء</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></dl> : null}
+        {r.visaNumber ? <dl className="dl"><dt>رقم التأشيرة</dt><dd className="num">{r.visaNumber}</dd><dt>رقم طلب التأشيرة</dt><dd className="num">{r.visaApplicationNo ?? "—"}</dd><dt>الإصدار / الانتهاء</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></dl> : null}
         {r.visaFileId && (r.status === "issued" || r.status === "approved") ? <VisaEditForm r={r} action={supplierAction} hidden={{ id: r.id, op: "editVisa" }} /> : null}
         <VisaHistory edits={visaEdits} />
       </section>
@@ -67,8 +67,9 @@ export default async function SupplierRequest({ params, searchParams }: { params
               <p className="caption">ارفع ملف التأشيرة: نقرأ منه الرقم وتاريخي الإصدار والانتهاء ونعبّئها. راجعها وعدّل لو لزم، ثم اضغط «أرسل التأشيرة».</p>
             </div>
             <VisaDrop name="visaFile" label="ملف التأشيرة" required hint="PDF أو صورة واضحة للتأشيرة — حتى 8 ميجا. نقرأ منها الرقم والتواريخ تلقائياً." />
-            <div className="grid g3">
+            <div className="grid g2">
               <Field label="رقم التأشيرة" name="visaNumber" required ltr autoComplete="off" />
+              <Field label="رقم طلب التأشيرة (Application No.)" name="visaApplicationNo" required ltr autoComplete="off" />
               <Field label="تاريخ الإصدار" name="visaIssuedAt" type="date" />
               <Field label="صالحة حتى" name="visaExpiresAt" type="date" required />
             </div>

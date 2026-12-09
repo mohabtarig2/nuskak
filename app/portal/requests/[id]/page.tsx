@@ -68,7 +68,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
           visa && can(u, "visas") ? (
             <Notice tone="success" title="التأشيرة صادرة">
               <div className="stack" style={{ marginTop: 8 }}>
-                <dl className="dl"><dt>رقم التأشيرة</dt><dd className="num">{r.visaNumber}</dd><dt>تاريخ الإصدار</dt><dd>{dateOnly(r.visaIssuedAt)}</dd><dt>صالحة حتى</dt><dd>{dateOnly(r.visaExpiresAt)}</dd></dl>
+                <dl className="dl"><dt>رقم التأشيرة</dt><dd className="num">{r.visaNumber}</dd>{r.visaApplicationNo ? <><dt>رقم طلب التأشيرة</dt><dd className="num">{r.visaApplicationNo}</dd></> : null}<dt>تاريخ الإصدار</dt><dd>{dateOnly(r.visaIssuedAt)}</dd><dt>صالحة حتى</dt><dd>{dateOnly(r.visaExpiresAt)}</dd></dl>
                 <div className="row">
                   <a className="nk-btn nk-btn-primary nk-btn-sm" href={`/api/files/${r.visaFileId}`} target="_blank" rel="noreferrer">اعرض التأشيرة واطبعها</a>
                   <a className="nk-btn nk-btn-secondary nk-btn-sm" href={`/api/files/${r.visaFileId}?download=1`}>نزّلها {visaMime === "application/pdf" ? "PDF" : ""}</a>

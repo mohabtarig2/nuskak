@@ -295,6 +295,7 @@ model VisaRequest {
   // التأشيرة
   visaFileId       String?
   visaNumber       String?
+  visaApplicationNo String?      // رقم طلب التأشيرة في منصة التأشيرات (Application No.)
   visaIssuedAt     DateTime?
   visaExpiresAt    DateTime?
   issuedByAdmin    Boolean       @default(false) // الإدارة رفعت التأشيرة بنفسها

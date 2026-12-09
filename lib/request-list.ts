@@ -52,6 +52,7 @@ function textSearch(q: string): Prisma.VisaRequestWhereInput[] {
     { passportNo: { contains: q.toUpperCase() } },
     { fullName: { contains: q, mode: "insensitive" } },
     { visaNumber: { contains: q } },
+    { visaApplicationNo: { contains: q.toUpperCase() } },
     ...(Number.isInteger(num) && num > 0 ? [{ number: num }] : []),
   ];
 }
@@ -133,6 +134,7 @@ export function columns(aud: Aud, opts: { price?: boolean; by?: boolean } = {}):
   ];
   const visa: Column[] = [
     { header: "رقم التأشيرة", width: 14, value: (r) => r.visaNumber },
+    { header: "رقم طلب التأشيرة", width: 14, value: (r) => r.visaApplicationNo },
     { header: "انتهاء التأشيرة", width: 14, value: (r) => (r.visaExpiresAt ? isoDate(r.visaExpiresAt) : null) },
   ];
   if (aud === "admin") {
