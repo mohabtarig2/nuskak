@@ -6,6 +6,7 @@ import { RuleError } from "@/lib/requests";
 import { run } from "@/lib/run";
 import { takeFile } from "@/lib/files";
 import { str } from "@/lib/format";
+import { consumeReset, findValidReset, requestPasswordReset } from "@/lib/password-reset";
 
 export async function logoutAction() {
   await destroySession();
@@ -79,5 +80,37 @@ export async function joinAction(fd: FormData) {
     });
     await db.notification.create({ data: { title: "طلب انضمام جديد", body: `${get("name")} — ${type === "COMPANY" ? "شركة" : "فري لانسر"}`, link: "/admin/join" } });
     return { to: "/join/done" };
+  });
+}
+
+// ─── استعادة كلمة المرور ─────────────────────────────
+
+const FORGOT_OK = "لو البريد مسجّل عندنا، حيوصلك رابط لتعيين كلمة مرور جديدة خلال دقائق. راجع صندوق الوارد والرسائل غير المرغوبة.";
+
+export async function forgotAction(fd: FormData) {
+  const email = str(fd.get("email"));
+  await run("/forgot", async () => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new RuleError("اكتب بريداً إلكترونياً صحيحاً.");
+    await requestPasswordReset(email);
+    return { to: "/forgot", ok: FORGOT_OK };
+  });
+}
+
+export async function resetAction(fd: FormData) {
+  const token = str(fd.get("token"));
+  const password = str(fd.get("password"));
+  const confirm = str(fd.get("confirm"));
+  const back = `/reset?token=${encodeURIComponent(token)}`;
+  await run(back, async () => {
+    const r = await findValidReset(token);
+    if (!r) throw new RuleError("الرابط منتهي أو مستخدم من قبل. اطلب رابطاً جديداً.");
+    if (password.length < 8) throw new RuleError("كلمة المرور 8 أحرف على الأقل.");
+    if (password !== confirm) throw new RuleError("كلمتا المرور غير متطابقتين.");
+    try {
+      await consumeReset(r.id, r.userId, await hashPassword(password));
+    } catch {
+      throw new RuleError("الرابط منتهي أو مستخدم من قبل. اطلب رابطاً جديداً.");
+    }
+    return { to: "/login", ok: "تم تعيين كلمة المرور الجديدة. ادخل بها الآن." };
   });
 }

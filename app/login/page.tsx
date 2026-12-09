@@ -25,6 +25,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
         <input type="hidden" name="next" value={sp.next ?? ""} />
         <Field label="البريد الإلكتروني" name="email" type="email" ltr required autoComplete="email" />
         <Field label="كلمة المرور" name="password" type="password" ltr required autoComplete="current-password" />
+        <p className="muted" style={{ marginTop: -8 }}><Link href="/forgot">نسيت كلمة المرور؟</Link></p>
         <Submit block size="lg">ادخل</Submit>
       </form>
       {google ? <a className="nk-btn nk-btn-secondary nk-btn-block nk-btn-lg" href="/api/auth/google">ادخل بحساب Google</a> : null}

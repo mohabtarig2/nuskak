@@ -104,7 +104,7 @@ export async function waSend(cfg: WhatsappCfg, to: string, text: string, file?: 
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-function emailHtml(subject: string, text: string, link?: string | null) {
+function emailHtml(subject: string, text: string, link?: string | null, button?: string | null) {
   const lines = esc(text).replace(/\n/g, "<br>");
   return `<!doctype html><html dir="rtl" lang="ar"><body style="margin:0;background:#f4f6f5;font-family:Tahoma,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 12px">
@@ -112,13 +112,13 @@ function emailHtml(subject: string, text: string, link?: string | null) {
 <tr><td style="background:#14231C;padding:18px 24px;color:#F3EBDD;font-size:20px;font-weight:bold">نُسُكَك <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#D9A852;margin-inline-start:4px"></span></td></tr>
 <tr><td style="padding:24px;color:#1d2b27;font-size:15px;line-height:1.9">
 <div style="font-size:17px;font-weight:bold;margin-bottom:10px">${esc(subject)}</div>${lines}
-${link ? `<div style="margin-top:22px"><a href="${esc(link)}" style="background:#14231C;color:#F3EBDD;text-decoration:none;padding:10px 20px;border-radius:10px;display:inline-block">افتح في نُسُكَك</a></div>` : ""}
+${link ? `<div style="margin-top:22px"><a href="${esc(link)}" style="background:#14231C;color:#F3EBDD;text-decoration:none;padding:10px 20px;border-radius:10px;display:inline-block">${esc(button || "افتح في نُسُكَك")}</a></div>` : ""}
 </td></tr>
 <tr><td style="padding:14px 24px;color:#7a8a85;font-size:12px;border-top:1px solid #eef2f0">منصة نُسُكَك · للتواصل: support@nuskak.com</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
-export async function mailSend(cfg: EmailCfg, to: string, subject: string, text: string, file?: Attachment | null, link?: string | null, from?: string | null) {
+export async function mailSend(cfg: EmailCfg, to: string, subject: string, text: string, file?: Attachment | null, link?: string | null, from?: string | null, button?: string | null) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new ChannelError(`بريد غير صالح: ${to}`);
   if (!cfg.host || !cfg.user || !cfg.pass) throw new ChannelError("أكمل إعداد البريد: الخادم والمستخدم وكلمة المرور.");
   const t = nodemailer.createTransport({
@@ -130,7 +130,7 @@ export async function mailSend(cfg: EmailCfg, to: string, subject: string, text:
     await t.sendMail({
       from: { name: cfg.fromName || "نُسُكَك", address: from || cfg.fromEmail || cfg.user },
       replyTo: cfg.replyTo || undefined,
-      to, subject, text: link ? `${text}\n\n${link}` : text, html: emailHtml(subject, text, link),
+      to, subject, text: link ? `${text}\n\n${link}` : text, html: emailHtml(subject, text, link, button),
       attachments: file ? [{ filename: file.name, content: file.data, contentType: file.mime }] : undefined,
     });
   } catch (e) {
