@@ -20,7 +20,23 @@ export function Submit({ children, variant = "primary", size = "md", confirm, bl
   return (
     <button type="submit" name={name} value={value} disabled={pending || disabled} formNoValidate={noValidate} aria-busy={pending || undefined}
       className={`nk-btn nk-btn-${variant} nk-btn-${size}${block ? " nk-btn-block" : ""}`}
-      onClick={(e) => { if (confirm && !window.confirm(confirm)) e.preventDefault(); }}>
+      onClick={(e) => {
+        if (confirm && !window.confirm(confirm)) { e.preventDefault(); return; }
+        // قيمة الزر المضغوط (intent=submit / draft) لا تصل للسيرفر أحياناً مع server actions،
+        // فيتحفظ الطلب مسودة بدل الإرسال. نكتبها في حقل مخفي داخل الفورم لتصل دائماً.
+        const form = e.currentTarget.form;
+        if (form && name) {
+          let hidden = form.querySelector<HTMLInputElement>(`input[type=hidden][data-submitter="${name}"]`);
+          if (!hidden) {
+            hidden = document.createElement("input");
+            hidden.type = "hidden";
+            hidden.name = name;
+            hidden.dataset.submitter = name;
+            form.appendChild(hidden);
+          }
+          hidden.value = value ?? "";
+        }
+      }}>
       {pending ? <><span className="spin" aria-hidden /> جارٍ الحفظ…</> : children}
     </button>
   );
