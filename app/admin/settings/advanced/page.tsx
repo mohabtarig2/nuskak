@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Bell, ChevronLeft, History, Mail, MessageCircle, Webhook, type LucideIcon } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { EVENTS, getIntegrations, publicView } from "@/lib/integrations";
+import { EVENTS, getIntegrations, MAILBOXES, publicView } from "@/lib/integrations";
 import { dateTime } from "@/lib/format";
 import { PageHead } from "@/components/shell";
 import { Field, Flash } from "@/components/ui";
@@ -115,12 +115,15 @@ async function Section({ tab, c }: { tab: string; c: C }) {
           </div>
           <Toggle name="secure" on={c.email.secure} label="اتصال آمن SSL" />
           <div className="grid g2">
-            <Field label="المستخدم (البريد)" name="user" ltr defaultValue={c.email.user} placeholder="notifications@nuskak.com" required />
+            <Field label="المستخدم (الصندوق)" name="user" ltr defaultValue={c.email.user} placeholder="support@nuskak.com" required hint="الصندوق الأساسي اللي عليه الأسماء الإضافية." />
             <Field label="كلمة المرور" name="pass" type="password" ltr autoComplete="off" placeholder={c.email.hasPass ? "محفوظة — اتركها فاضية للإبقاء" : ""} required={!c.email.hasPass} />
           </div>
+          <Field label="اسم المرسل" name="fromName" defaultValue={c.email.fromName} />
           <div className="grid g2">
-            <Field label="اسم المرسل" name="fromName" defaultValue={c.email.fromName} />
-            <Field label="بريد المرسل" name="fromEmail" ltr defaultValue={c.email.fromEmail} hint="فاضي = نفس المستخدم" />
+            <Field label="يُرسل من" name="fromEmail" defaultValue={c.email.fromEmail} placeholder="نفس المستخدم"
+              options={MAILBOXES.map((m) => ({ value: m.email, label: `${m.email} — ${m.label}` }))} hint="للرسائل التلقائية. الأسماء الإضافية على صندوق support." />
+            <Field label="الردود تصل إلى" name="replyTo" defaultValue={c.email.replyTo} placeholder="نفس المرسل"
+              options={MAILBOXES.filter((m) => !m.email.startsWith("notifications")).map((m) => ({ value: m.email, label: `${m.email} — ${m.label}` }))} hint="لو العميل ضغط «رد» على الرسالة." />
           </div>
           <div><Submit>احفظ</Submit></div>
         </form>

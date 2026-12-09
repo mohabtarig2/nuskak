@@ -1,24 +1,33 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { Mark } from "./ui";
 import { SideNav, type NavEntry } from "./side-nav";
 import { logoutAction } from "@/app/actions/auth";
+import { db } from "@/lib/db";
+import { UserBar, type MenuLink } from "./user-bar";
 
 export type { NavEntry, NavGroup, NavItem } from "./side-nav";
 
 const homeOf = (nav: NavEntry[]) => { const f = nav[0]; return f && "href" in f ? f.href : "/"; };
 
-export function Shell({ nav, who, sub, children }: { nav: NavEntry[]; who: string; sub?: string; children: ReactNode }) {
+/** accountId: null = إشعارات الإدارة */
+export async function Shell({ nav, who, sub, children, accountId, menu = [] }: { nav: NavEntry[]; who: string; sub?: string; children: ReactNode; accountId: string | null; menu?: MenuLink[] }) {
+  const [rows, unread] = await Promise.all([
+    db.notification.findMany({ where: { accountId }, orderBy: { createdAt: "desc" }, take: 15 }),
+    db.notification.count({ where: { accountId, read: false } }),
+  ]);
+  const items = rows.map((n) => ({ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt.toISOString() }));
+  const bar = { who, sub, items, unread, menu, allHref: homeOf(nav) };
   return (
     <div className="shell">
       <aside className="side">
         <div className="mobile-out">
           <Link href={homeOf(nav)} className="brand"><Mark size={26} /> نُسُكَك</Link>
-          <form action={logoutAction}><button className="nk-btn nk-btn-sm nk-btn-ghost" style={{ color: "#D9C9A8" }}><LogOut size={16} aria-hidden /> خروج</button></form>
+          <UserBar {...bar} compact />
         </div>
         <Link href={homeOf(nav)} className="brand"><Mark size={28} /> نُسُكَك</Link>
-        <div className="who"><span className="who-avatar" aria-hidden><UserRound size={18} strokeWidth={2.2} /></span><div><strong>{who}</strong>{sub ? <div className="who-sub">{sub}</div> : null}</div></div>
+        <div className="who"><UserBar {...bar} /></div>
         <SideNav nav={nav} />
         <div className="foot">
           <form action={logoutAction}><button><LogOut size={17} aria-hidden /> تسجيل الخروج</button></form>

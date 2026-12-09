@@ -11,5 +11,5 @@ export default async function SupplierLayout({ children }: { children: React.Rea
     { label: "الحسابات", icon: "wallet", items: [{ href: "/supplier/statement", label: "كشف الحساب", icon: "statement" }] },
     { href: "/supplier/account", label: "حسابي", icon: "account" },
   ];
-  return <Shell nav={nav} who={u.name} sub={`${u.account.name} · مورّد`}>{children}</Shell>;
+  return <Shell nav={nav} who={u.name} sub={`${u.account.name} · مورّد`} accountId={u.account.id} menu={[{ href: "/supplier/account", label: "حسابي", icon: "account" }]}>{children}</Shell>;
 }

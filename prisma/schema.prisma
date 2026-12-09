@@ -525,6 +525,8 @@ model OutboxMessage {
   actorName  String?
   requestId  String?
   accountId  String?
+  broadcastId String?
+  fromEmail  String?      // المرسل (اسم إضافي) — فاضي = الافتراضي
   status     OutboxStatus @default(pending)
   attempts   Int          @default(0)
   error      String?
@@ -534,6 +536,25 @@ model OutboxMessage {
 
   @@index([status, nextAt])
   @@index([requestId])
+  @@index([broadcastId])
+  @@index([createdAt])
+}
+
+/** إشعار مخصص ترسله الإدارة للوكلاء أو المعتمرين */
+model Broadcast {
+  id         String   @id @default(cuid())
+  title      String
+  body       String
+  link       String?
+  audience   String   // agencies | pilgrims | all | account
+  accountId  String?
+  channels   String[] // inapp | email | whatsapp
+  fromEmail  String?
+  recipients Int      @default(0)
+  skipped    Int      @default(0) // بدون رقم أو بريد صالح
+  actorName  String
+  createdAt  DateTime @default(now())
+
   @@index([createdAt])
 }
 

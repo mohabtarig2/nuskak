@@ -543,6 +543,7 @@ export async function advancedAction(fd: FormData) {
         await saveIntegration("int.email", {
           enabled: on("enabled"), host: str(fd.get("host")), port, secure: on("secure"), user: str(fd.get("user")),
           pass: str(fd.get("pass")) || c.email.pass, fromEmail: str(fd.get("fromEmail")), fromName: str(fd.get("fromName")) || "نُسُكَك",
+          replyTo: str(fd.get("replyTo")), senders: c.email.senders,
         });
         return "حُفظ إعداد البريد.";
       }
@@ -573,5 +574,27 @@ export async function advancedAction(fd: FormData) {
       default:
         throw new RuleError("عملية غير معروفة.");
     }
+  });
+}
+
+// ─── الإشعارات المخصصة ─────────────────────────
+
+export async function broadcastAction(fd: FormData) {
+  const { u } = await admin();
+  const { sendBroadcast, AUDIENCES } = await import("@/lib/broadcast");
+  await run("/admin/notifications", async () => {
+    const audience = str(fd.get("audience"));
+    if (!AUDIENCES.some((a) => a.key === audience)) throw new RuleError("اختر المستلمين.");
+    const r = await sendBroadcast({
+      title: str(fd.get("title")).slice(0, 120),
+      body: str(fd.get("body")).slice(0, 2000),
+      link: str(fd.get("link")),
+      audience: audience as never,
+      accountId: str(fd.get("accountId")) || null,
+      channels: fd.getAll("channels").map(String),
+      fromEmail: str(fd.get("fromEmail")) || null,
+      actorName: actorName(u),
+    });
+    return `أُرسل الإشعار لـ ${r.accounts} حساب${r.messages ? ` — ${r.messages} رسالة في طريقها` : ""}${r.skipped ? ` (${r.skipped} بدون رقم أو بريد صالح)` : ""}.`;
   });
 }

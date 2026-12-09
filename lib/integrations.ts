@@ -8,7 +8,17 @@ import { db } from "./db";
  */
 
 export type WhatsappCfg = { enabled: boolean; url: string; apiKey: string; instance: string };
-export type EmailCfg = { enabled: boolean; host: string; port: number; secure: boolean; user: string; pass: string; fromEmail: string; fromName: string };
+export type EmailCfg = { enabled: boolean; host: string; port: number; secure: boolean; user: string; pass: string; fromEmail: string; fromName: string; replyTo: string; senders: string[] };
+
+/** عناوين nuskak.com: صندوق support والباقي أسماء إضافية عليه (يرسل منها ويستلم في نفس الوارد) */
+export const MAILBOXES = [
+  { email: "notifications@nuskak.com", label: "الإشعارات التلقائية" },
+  { email: "info@nuskak.com", label: "عام" },
+  { email: "support@nuskak.com", label: "الدعم" },
+  { email: "accounts@nuskak.com", label: "الحسابات" },
+  { email: "visas@nuskak.com", label: "التأشيرات" },
+  { email: "partners@nuskak.com", label: "الوكلاء والشراكات" },
+];
 export type WebhookCfg = { enabled: boolean; url: string; secret: string };
 export type NotifyCfg = { events: Record<string, boolean>; attachVisa: boolean };
 
@@ -35,7 +45,10 @@ export const FINAL_EVENTS = new Set<string>(EVENTS.filter((e) => e.final).map((e
 
 const DEFAULTS = {
   "int.whatsapp": { enabled: false, url: "", apiKey: "", instance: "nuskak" } as WhatsappCfg,
-  "int.email": { enabled: false, host: "smtp.hostinger.com", port: 465, secure: true, user: "", pass: "", fromEmail: "", fromName: "نُسُكَك" } as EmailCfg,
+  "int.email": {
+    enabled: false, host: "smtp.hostinger.com", port: 465, secure: true, user: "support@nuskak.com", pass: "",
+    fromEmail: "notifications@nuskak.com", fromName: "نُسُكَك", replyTo: "support@nuskak.com", senders: MAILBOXES.map((m) => m.email),
+  } as EmailCfg,
   "int.webhook": { enabled: false, url: "", secret: "" } as WebhookCfg,
   "int.notify": { events: Object.fromEntries(EVENTS.map((e) => [e.key, e.def])), attachVisa: true } as NotifyCfg,
 };

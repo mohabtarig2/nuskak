@@ -116,13 +116,15 @@ const MAX_TRIES = 4;
 
 async function deliver(m: OutboxMessage, cfg: Integrations) {
   const file = m.attachVisa ? await visaFile(m.requestId) : null;
-  const link = m.requestId ? `${BASE()}/portal/requests/${m.requestId}` : null;
+  const link = m.requestId
+    ? `${BASE()}/portal/requests/${m.requestId}`
+    : m.broadcastId ? (await db.broadcast.findUnique({ where: { id: m.broadcastId }, select: { link: true } }))?.link ?? null : null;
   if (m.channel === "whatsapp") {
     if (!cfg.whatsapp.enabled) throw new ChannelError("واتساب موقوف من الإعدادات.");
     await waSend(cfg.whatsapp, m.recipient, m.body, file);
   } else if (m.channel === "email") {
     if (!cfg.email.enabled) throw new ChannelError("البريد موقوف من الإعدادات.");
-    await mailSend(cfg.email, m.recipient, m.subject ?? "نُسُكَك", m.body, file, link);
+    await mailSend(cfg.email, m.recipient, m.subject ?? "نُسُكَك", m.body, file, link, m.fromEmail);
   } else if (m.channel === "webhook") {
     if (!cfg.webhook.enabled) throw new ChannelError("n8n موقوف من الإعدادات.");
     await hookSend({ ...cfg.webhook, url: m.recipient }, m.body);
@@ -147,15 +149,29 @@ export async function sendOne(m: OutboxMessage, cfg?: Integrations): Promise<str
   }
 }
 
+const WA_GAP_MS = 2500; // مهلة بين رسائل واتساب المتتالية (الإرسال الجماعي السريع يعرّض الرقم للحظر)
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 let running = false;
 export async function dispatchOutbox(limit = 25) {
   if (running) return;
   running = true;
   try {
-    const due = await db.outboxMessage.findMany({ where: { status: "pending", nextAt: { lte: new Date() } }, orderBy: { createdAt: "asc" }, take: limit });
-    if (!due.length) return;
-    const cfg = await getIntegrations();
-    for (const m of due) await sendOne(m, cfg);
+    // دفعات متتالية حتى يفرغ الصندوق
+    for (let round = 0; round < 40; round++) {
+      const due = await db.outboxMessage.findMany({ where: { status: "pending", nextAt: { lte: new Date() } }, orderBy: { createdAt: "asc" }, take: limit });
+      if (!due.length) return;
+      const cfg = await getIntegrations();
+      let lastWa = 0;
+      for (const m of due) {
+        if (m.channel === "whatsapp") {
+          const wait = lastWa + WA_GAP_MS - Date.now();
+          if (wait > 0) await sleep(wait);
+          lastWa = Date.now();
+        }
+        await sendOne(m, cfg);
+      }
+    }
   } finally {
     running = false;
   }

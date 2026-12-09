@@ -4,15 +4,14 @@ import { db } from "@/lib/db";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const u = await requireAdmin();
-  const [review, topups, joins, cancels, unread] = await Promise.all([
+  const [review, topups, joins, cancels] = await Promise.all([
     db.visaRequest.count({ where: { status: { in: ["under_review", "supplier_returned"] } } }),
     db.topUp.count({ where: { status: "PENDING" } }),
     db.joinRequest.count({ where: { status: "NEW" } }),
     db.visaRequest.count({ where: { cancelRequested: true } }),
-    db.notification.count({ where: { accountId: null, read: false } }),
   ]);
   const nav: NavEntry[] = [
-    { href: "/admin", label: "الرئيسية", icon: "home", exact: true, count: unread },
+    { href: "/admin", label: "الرئيسية", icon: "home", exact: true },
     { label: "الطلبات", icon: "requests", items: [
       { href: "/admin/review", label: "قائمة المراجعة", icon: "review", count: review + cancels },
       { href: "/admin/requests", label: "كل الطلبات", icon: "request" },
@@ -32,10 +31,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       { href: "/admin/pricing", label: "الأسعار", icon: "prices" },
       { href: "/admin/rates", label: "سعر الجنيه", icon: "rates" },
     ] },
+    { href: "/admin/notifications", label: "الإشعارات", icon: "bell" },
     { label: "الإعدادات", icon: "settings", items: [
       { href: "/admin/settings", label: "الإعدادات العامة", icon: "settings", exact: true },
       { href: "/admin/settings/advanced", label: "الإعدادات المتقدمة", icon: "advanced" },
     ] },
   ];
-  return <Shell nav={nav} who={u.name} sub="فريق الإدارة">{children}</Shell>;
+  return <Shell nav={nav} who={u.name} sub="فريق الإدارة" accountId={null} menu={[{ href: "/admin/notifications", label: "إرسال إشعار", icon: "bell" }, { href: "/admin/settings", label: "الإعدادات", icon: "settings" }]}>{children}</Shell>;
 }
