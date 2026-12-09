@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Bell, ChevronLeft, History, Mail, MessageCircle, Webhook, type LucideIcon } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { EVENTS, getIntegrations, MAILBOXES, publicView } from "@/lib/integrations";
+import { ADMIN_EVENTS, EVENTS, getIntegrations, MAILBOXES, publicView } from "@/lib/integrations";
 import { dateTime } from "@/lib/format";
 import { PageHead } from "@/components/shell";
 import { Field, Flash } from "@/components/ui";
@@ -160,6 +160,31 @@ async function Section({ tab, c }: { tab: string; c: C }) {
             ))}
           </div>
           <Toggle name="attachVisa" on={c.notify.attachVisa} label="أرفق ملف التأشيرة مع رسالة «صدرت التأشيرة»" />
+          <div><Submit>احفظ</Submit></div>
+        </form>
+
+        <hr className="sep" />
+        <h3>تنبيهات الإدارة</h3>
+        <p className="caption">تنبيهات تصلك أنت كمدير. تظهر دائماً في جرس الإشعارات داخل المنصة، وتقدر تستلمها كمان بالبريد والواتساب.</p>
+        <form action={advancedAction} className="stack">
+          <Hidden op="admin_alerts" />
+          <div className="grid g2">
+            <Field label="بريد المدير" name="email" type="email" ltr defaultValue={c.admin.email} placeholder="you@example.com" hint="ممكن يكون بريدك الشخصي أو أي صندوق في nuskak.com." />
+            <Field label="واتساب المدير" name="whatsapp" type="tel" ltr defaultValue={c.admin.whatsapp} placeholder="+249912345678" hint="مع رمز الدولة. يُرسل من رقم المنصة المربوط." />
+          </div>
+          <div className="row">
+            <Toggle name="ch_email" on={c.admin.channels.includes("email")} label="بالبريد" />
+            <Toggle name="ch_whatsapp" on={c.admin.channels.includes("whatsapp")} label="بالواتساب" />
+          </div>
+          <div className="nk-ev-list">
+            {ADMIN_EVENTS.map((e) => (
+              <label key={e.key} className="nk-ev">
+                <input type="checkbox" name={`aev_${e.key}`} defaultChecked={c.admin.events[e.key]} />
+                <span><b>{e.label}</b>{e.hint ? <span className="caption">{e.hint}</span> : null}</span>
+              </label>
+            ))}
+          </div>
+          {!c.admin.email && !c.admin.whatsapp ? <p className="caption">ما في بريد أو واتساب للمدير بعد، فالتنبيهات بتظهر داخل المنصة بس.</p> : null}
           <div><Submit>احفظ</Submit></div>
         </form>
       </>

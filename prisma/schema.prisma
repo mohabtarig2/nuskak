@@ -227,6 +227,7 @@ model PurchasePrice {
   amount        Decimal  @db.Decimal(12, 2)
   effectiveFrom DateTime
   createdBy     String
+  source        String   @default("admin") // admin = إدارة نُسُكَك · supplier = سعّرها المورّد
   createdAt     DateTime @default(now())
 
   @@index([supplierId, nationality, currency, effectiveFrom])
@@ -291,6 +292,7 @@ model VisaRequest {
   salePriceSource  String?
   purchasePrice    Decimal?      @db.Decimal(12, 2)
   purchaseCurrency String?
+  purchaseSource   String?       // admin | supplier — من سعّر سعر الشراء
   charged          Boolean       @default(false)
   // السعر قبل التعديل اليدوي (null = لم يُعدَّل)
   originalSalePrice     Decimal? @db.Decimal(12, 2)
@@ -532,6 +534,7 @@ model OutboxMessage {
   recipient  String
   subject    String?
   body       String
+  link       String?      // رابط الزر (لتنبيهات الإدارة)
   attachVisa Boolean      @default(false)
   event      String
   manual     Boolean      @default(false)

@@ -9,6 +9,7 @@ import { supplierAction } from "@/app/actions/supplier";
 import { VisaDrop } from "@/components/upload";
 import { VisaEditForm, VisaHistory } from "@/components/visa-panel";
 import { ImageViewer } from "@/components/viewer";
+import { priceSourceLabel } from "@/lib/pricing";
 
 function Op({ id, op }: { id: string; op: string }) {
   return <><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} /></>;
@@ -37,9 +38,35 @@ export default async function SupplierRequest({ params, searchParams }: { params
       {r.issuedByAdmin ? <Notice tone="info" title="رفعت نُسُكَك هذه التأشيرة بالنيابة عنكم">التأشيرة وصلت العميل. الطلب مسند لكم للعلم والحساب، وما مطلوب منكم رفع شي.</Notice> : null}
 
       <section className="card stack">
+        <h2>بيانات المتقدم</h2>
+        <div className="thumbs">
+          <FileThumb id={r.photoFileId} label="الصورة الشخصية" mime={mime(r.photoFileId)} />
+          {r.visaFileId ? <FileThumb id={r.visaFileId} label="التأشيرة" mime={mime(r.visaFileId)} /> : null}
+        </div>
+        <div className="nk-compare">
+        {r.passportFileId ? <aside className="nk-passport-side"><ImageViewer src={`/api/files/${r.passportFileId}`} mime={mime(r.passportFileId)} alt="صورة الجواز" tall /></aside> : null}
+        <dl className="dl">
+          <dt>الاسم الكامل</dt><dd dir="ltr" style={{ textAlign: "right" }}>{r.fullName}</dd>
+          <dt>رقم الجواز</dt><dd className="num" style={{ textAlign: "right" }}>{r.passportNo}</dd>
+          <dt>الجنسية</dt><dd>{nat?.nameAr ?? r.nationality}</dd>
+          <dt>تاريخ الميلاد</dt><dd>{dateOnly(r.birthDate)}</dd>
+          <dt>الجنس</dt><dd>{r.gender === "M" ? "ذكر" : r.gender === "F" ? "أنثى" : "—"}</dd>
+          <dt>مكان الميلاد</dt><dd>{r.birthPlace}</dd>
+          <dt>إصدار الجواز</dt><dd>{dateOnly(r.passportIssuedAt)}</dd>
+          <dt>انتهاء الجواز</dt><dd>{dateOnly(r.passportExpiry)}</dd>
+          <dt>جهة الإصدار</dt><dd>{r.issuer}</dd>
+          <dt>المهنة</dt><dd>{r.occupation}</dd>
+          <dt>الحالة الاجتماعية</dt><dd>{r.maritalStatus}</dd>
+          <dt>البريد</dt><dd className="ltr" style={{ textAlign: "right" }}>{r.email}</dd>
+          <dt>الهاتف</dt><dd className="num" style={{ textAlign: "right" }}>{r.phone}</dd>
+        </dl>
+        </div>
+      </section>
+
+      <section className="card stack">
         <div className="card-head">
           <StatusBadge audience="supplier" status={r.status} inUmrahSystem={r.inUmrahSystem} />
-          {r.purchasePrice ? <span className="num">سعر الشراء: {money(r.purchasePrice, r.purchaseCurrency)}</span> : null}
+          {r.purchasePrice ? <span className="num">سعر الشراء: {money(r.purchasePrice, r.purchaseCurrency)}{r.purchaseSource ? <> <span className={`nk-src nk-src-${r.purchaseSource === "supplier" ? "sup" : "adm"}`}>{priceSourceLabel(r.purchaseSource)}</span></> : null}</span> : null}
         </div>
         {r.status === "supplier_returned" ? <Notice tone="warning" title="أرجعته لنُسُكَك">{r.reason}. بانتظار التصحيح.</Notice> : null}
         {r.cancelRequested && active ? <Notice tone="warning" title="العميل طلب الإلغاء">لا تُدخله في نظام العمرة قبل قرار نُسُكَك.</Notice> : null}
@@ -99,31 +126,6 @@ export default async function SupplierRequest({ params, searchParams }: { params
         </section>
       ) : null}
 
-      <section className="card stack">
-        <h2>بيانات المتقدم</h2>
-        <div className="thumbs">
-          <FileThumb id={r.photoFileId} label="الصورة الشخصية" mime={mime(r.photoFileId)} />
-          {r.visaFileId ? <FileThumb id={r.visaFileId} label="التأشيرة" mime={mime(r.visaFileId)} /> : null}
-        </div>
-        <div className="nk-compare">
-        {r.passportFileId ? <aside className="nk-passport-side"><ImageViewer src={`/api/files/${r.passportFileId}`} mime={mime(r.passportFileId)} alt="صورة الجواز" tall /></aside> : null}
-        <dl className="dl">
-          <dt>الاسم الكامل</dt><dd dir="ltr" style={{ textAlign: "right" }}>{r.fullName}</dd>
-          <dt>رقم الجواز</dt><dd className="num" style={{ textAlign: "right" }}>{r.passportNo}</dd>
-          <dt>الجنسية</dt><dd>{nat?.nameAr ?? r.nationality}</dd>
-          <dt>تاريخ الميلاد</dt><dd>{dateOnly(r.birthDate)}</dd>
-          <dt>الجنس</dt><dd>{r.gender === "M" ? "ذكر" : r.gender === "F" ? "أنثى" : "—"}</dd>
-          <dt>مكان الميلاد</dt><dd>{r.birthPlace}</dd>
-          <dt>إصدار الجواز</dt><dd>{dateOnly(r.passportIssuedAt)}</dd>
-          <dt>انتهاء الجواز</dt><dd>{dateOnly(r.passportExpiry)}</dd>
-          <dt>جهة الإصدار</dt><dd>{r.issuer}</dd>
-          <dt>المهنة</dt><dd>{r.occupation}</dd>
-          <dt>الحالة الاجتماعية</dt><dd>{r.maritalStatus}</dd>
-          <dt>البريد</dt><dd className="ltr" style={{ textAlign: "right" }}>{r.email}</dd>
-          <dt>الهاتف</dt><dd className="num" style={{ textAlign: "right" }}>{r.phone}</dd>
-        </dl>
-        </div>
-      </section>
     </>
   );
 }

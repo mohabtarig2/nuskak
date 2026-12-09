@@ -5,6 +5,7 @@ import { editVisa, RuleError, supplierIssue, supplierMarkUmrah, supplierReject, 
 import { parseDate, str } from "@/lib/format";
 import { takeFile } from "@/lib/files";
 import { run } from "@/lib/run";
+import { notifyAdmin } from "@/lib/notify";
 
 /** القيم التي قرأها النظام آلياً من ملف التأشيرة (لمعرفة ما عُدّل يدوياً في السجل) */
 function visaOcr(fd: FormData): VisaOcr | null {
@@ -77,5 +78,33 @@ export async function supplierPasswordAction(fd: FormData) {
     if (pw.length < 8) throw new RuleError("كلمة المرور 8 أحرف على الأقل.");
     await db.user.update({ where: { id: u.id }, data: { passwordHash: await hashPassword(pw) } });
     return "تغيّرت كلمة المرور.";
+  });
+}
+
+/** المورّد يسعّر بنفسه: سعر شراء لكل جنسية (بالريال) يسري من تاريخ اليوم أو بعده */
+export async function supplierPriceAction(fd: FormData) {
+  const u = await requireSupplier();
+  await run("/supplier/prices", async () => {
+    const nationality = str(fd.get("nationality"));
+    const amount = Number(str(fd.get("amount")));
+    const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z"); // نفس توقيت parseDate (UTC)
+    const from = parseDate(fd.get("effectiveFrom")) ?? new Date();
+    if (!(await db.nationality.findUnique({ where: { code: nationality } }))) throw new RuleError("اختر جنسية من القائمة.");
+    if (!Number.isFinite(amount) || amount <= 0) throw new RuleError("أدخل سعراً صحيحاً أكبر من صفر.");
+    if (from < today) throw new RuleError("تاريخ السريان لا يكون في الماضي.");
+    const effectiveFrom = from < new Date() ? new Date() : from;
+    const prev = await db.purchasePrice.findFirst({ where: { supplierId: u.account.id, nationality, currency: "SAR", effectiveFrom: { lte: new Date() } }, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }] });
+    await db.purchasePrice.create({ data: { supplierId: u.account.id, nationality, currency: "SAR", amount: amount.toFixed(2), effectiveFrom, createdBy: actorName(u), source: "supplier" } });
+    const natName = (await db.nationality.findUnique({ where: { code: nationality } }))?.nameAr ?? nationality;
+    await notifyAdmin("supplier_price", `${u.account.name} سعّر ${natName}: ${amount.toFixed(2)} SAR`, [
+      `المورّد: ${u.account.name}`,
+      `الجنسية: ${natName} (${nationality})`,
+      `السعر الجديد: ${amount.toFixed(2)} SAR`,
+      ...(prev ? [`السعر السابق: ${Number(prev.amount).toFixed(2)} SAR`] : []),
+      `يسري من: ${effectiveFrom.toISOString().slice(0, 10)}`,
+      `بواسطة: ${actorName(u)}`,
+      "الطلبات المُسندة قبل تاريخ السريان تبقى بسعرها.",
+    ], "/admin/pricing?t=supplier");
+    return "حُفظ السعر. يُطبَّق على الطلبات التي تُسند لكم من تاريخ السريان.";
   });
 }

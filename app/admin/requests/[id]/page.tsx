@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { dateOnly, dateTime, isoDate, money, reqNo } from "@/lib/format";
 import { FINAL, PRE_SUPPLIER, RETURNABLE_FIELDS, RETURN_REASONS } from "@/lib/requests";
-import { resolvePurchasePrice } from "@/lib/pricing";
+import { priceSourceLabel, resolvePurchasePrice } from "@/lib/pricing";
 import { PageHead } from "@/components/shell";
 import { Button, Field, FileThumb, Flash, Notice, StatusBadge, statusLabel } from "@/components/ui";
 import { PrintButton, Submit } from "@/components/client";
@@ -77,7 +77,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
         <div className="kv-tiles">
           <div className="kv-tile"><span className="k">العميل</span><span className="v"><Link href={`/admin/accounts/${r.accountId}`}>{r.account.name}</Link></span><span className="s">{r.account.kind === "PILGRIM" ? "معتمر" : "وكيل"} · رفعه {r.createdByName}</span></div>
           <div className="kv-tile"><span className="k">سعر البيع</span><span className="v"><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} /></span><span className="s">{r.salePriceSource ?? "—"}{r.charged ? " · مخصوم من المحفظة" : ""}{r.refunded ? " · مُسترجَع" : ""}</span></div>
-          <div className="kv-tile"><span className="k">الشركة</span><span className="v">{r.supplier ? <Link href={`/admin/suppliers/${r.supplier.id}`}>{r.supplier.name}</Link> : r.supplierLater ? "تُحدَّد لاحقاً" : "—"}</span><span className="s">{r.purchasePrice ? <>شراء <PriceTag price={r.purchasePrice} original={r.originalPurchasePrice} currency={r.purchaseCurrency} /></> : "بدون سعر شراء"}{r.issuedByAdmin ? " · أصدرتها الإدارة" : ""}</span></div>
+          <div className="kv-tile"><span className="k">الشركة</span><span className="v">{r.supplier ? <Link href={`/admin/suppliers/${r.supplier.id}`}>{r.supplier.name}</Link> : r.supplierLater ? "تُحدَّد لاحقاً" : "—"}</span><span className="s">{r.purchasePrice ? <>شراء <PriceTag price={r.purchasePrice} original={r.originalPurchasePrice} currency={r.purchaseCurrency} />{r.purchaseSource ? <> · <span className={`nk-src nk-src-${r.purchaseSource === "supplier" ? "sup" : "adm"}`}>{priceSourceLabel(r.purchaseSource)}</span></> : null}</> : "بدون سعر شراء"}{r.issuedByAdmin ? " · أصدرتها الإدارة" : ""}</span></div>
           {profit !== null && r.currency === r.purchaseCurrency ? <div className="kv-tile is-accent"><span className="k">الربح</span><span className="v num">{money(profit, r.currency)}</span><span className="s">البيع − الشراء</span></div> : null}
           <div className="kv-tile"><span className="k">أُرسل</span><span className="v">{dateTime(r.submittedAt)}</span>{r.inUmrahSystem ? <span className="s">نظام العمرة: {dateTime(r.inUmrahAt)} · {r.inUmrahByName}</span> : null}</div>
           {r.visaNumber ? <div className="kv-tile"><span className="k">التأشيرة</span><span className="v num">{r.visaNumber}</span><span className="s">{r.visaApplicationNo ?? ""}{r.visaExpiresAt ? ` · حتى ${dateOnly(r.visaExpiresAt)}` : ""}</span></div> : null}

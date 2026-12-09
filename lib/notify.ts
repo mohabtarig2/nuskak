@@ -2,7 +2,7 @@ import "server-only";
 import type { OutboxMessage, Prisma, RequestStatus } from "@prisma/client";
 import { db } from "./db";
 import { reqNo, isoDate } from "./format";
-import { ChannelError, hookSend, mailSend, waSend, type Attachment } from "./channels";
+import { ChannelError, hookSend, mailSend, waNumber, waSend, type Attachment } from "./channels";
 import type { MailTone } from "./email-template";
 import { activeChannels, EVENT_LABEL, FINAL_EVENTS, getIntegrations, type Channel, type Integrations } from "./integrations";
 
@@ -116,12 +116,40 @@ async function visaFile(requestId: string | null): Promise<Attachment | null> {
 
 const MAX_TRIES = 4;
 
+/**
+ * تنبيه للمدير: داخل المنصة دائماً، وبالبريد والواتساب حسب «تنبيهات الإدارة» في الإعدادات المتقدمة.
+ * lines: أسطر "العنوان: القيمة" تظهر جدولاً في البريد.
+ */
+export async function notifyAdmin(key: string, title: string, lines: string[], link: string) {
+  await db.notification.create({ data: { accountId: null, title, body: lines.join(" · "), link } });
+  const cfg = await getIntegrations();
+  if (!cfg.admin.events[key]) return;
+  const on = activeChannels(cfg);
+  const rows: Prisma.OutboxMessageCreateManyInput[] = [];
+  const event = `admin_${key}`;
+  if (on.includes("email") && cfg.admin.channels.includes("email") && cfg.admin.email) {
+    rows.push({ channel: "email", recipient: cfg.admin.email, subject: title, body: lines.join("\n"), link, event });
+  }
+  const wa = waNumber(cfg.admin.whatsapp);
+  if (on.includes("whatsapp") && cfg.admin.channels.includes("whatsapp") && wa) {
+    rows.push({ channel: "whatsapp", recipient: wa, body: `*نُسُكَك | ${title}*\n\n${lines.join("\n")}\n\n${BASE()}${link}`, event });
+  }
+  if (rows.length) {
+    await db.outboxMessage.createMany({ data: rows });
+    kickOutbox();
+  }
+}
+
 const TONE: Record<string, MailTone> = { issued: "success", discount: "success", returned: "warning", rejected: "danger", cancelled: "danger" };
 const BUTTON: Record<string, string> = { issued: "اعرض التأشيرة وحمّلها", returned: "عدّل الطلب الآن", discount: "اعرض الطلب" };
 
 /** شكل البريد حسب نوع الرسالة: لون الحالة، الأزرار، وسبب وصولها */
 export function mailLook(m: Pick<OutboxMessage, "event" | "requestId" | "broadcastId" | "manual">, link: string | null) {
   const abs = link?.startsWith("/") ? `${BASE()}${link}` : link;
+  if (m.event.startsWith("admin_")) {
+    return { kicker: "تنبيه للإدارة", tone: "info" as MailTone, facts: "auto" as const, button: abs ? { label: "افتحه في لوحة الإدارة", url: abs } : null,
+      footnote: "تنبيه إداري من نُسُكَك. تقدر تغيّر التنبيهات والقنوات من الإعدادات المتقدمة ← الإشعارات." };
+  }
   if (m.broadcastId || m.event === "custom") {
     return { kicker: "إشعار من نُسُكَك", tone: "info" as MailTone, button: abs ? { label: "افتح الرابط", url: abs } : null,
       footnote: "وصلتك هذه الرسالة لأن لديك حساباً في نُسُكَك." };
@@ -139,7 +167,9 @@ export function mailLook(m: Pick<OutboxMessage, "event" | "requestId" | "broadca
 
 async function deliver(m: OutboxMessage, cfg: Integrations) {
   const file = m.attachVisa ? await visaFile(m.requestId) : null;
-  const link = m.requestId
+  const link = m.link
+    ? (m.link.startsWith("/") ? `${BASE()}${m.link}` : m.link)
+    : m.requestId
     ? `${BASE()}/portal/requests/${m.requestId}`
     : m.broadcastId ? (await db.broadcast.findUnique({ where: { id: m.broadcastId }, select: { link: true } }))?.link ?? null : null;
   if (m.channel === "whatsapp") {

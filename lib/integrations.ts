@@ -21,6 +21,13 @@ export const MAILBOXES = [
 ];
 export type WebhookCfg = { enabled: boolean; url: string; secret: string };
 export type NotifyCfg = { events: Record<string, boolean>; attachVisa: boolean };
+/** تنبيهات المدير: داخل المنصة دائماً، والبريد والواتساب حسب الاختيار */
+export type AdminAlertCfg = { email: string; whatsapp: string; channels: string[]; events: Record<string, boolean> };
+
+/** أحداث تهم الإدارة (تُضاف هنا مستقبلاً) */
+export const ADMIN_EVENTS = [
+  { key: "supplier_price", label: "مورّد سعّر أو عدّل سعراً", hint: "لما المورّد يضيف أو يغيّر سعر شراء من بوابته", def: true },
+] as const;
 
 export const CHANNELS = [
   { key: "whatsapp", label: "واتساب" },
@@ -51,9 +58,10 @@ const DEFAULTS = {
   } as EmailCfg,
   "int.webhook": { enabled: false, url: "", secret: "" } as WebhookCfg,
   "int.notify": { events: Object.fromEntries(EVENTS.map((e) => [e.key, e.def])), attachVisa: true } as NotifyCfg,
+  "int.admin": { email: "", whatsapp: "", channels: ["email", "whatsapp"], events: Object.fromEntries(ADMIN_EVENTS.map((e) => [e.key, e.def])) } as AdminAlertCfg,
 };
 type Key = keyof typeof DEFAULTS;
-export type Integrations = { whatsapp: WhatsappCfg; email: EmailCfg; webhook: WebhookCfg; notify: NotifyCfg };
+export type Integrations = { whatsapp: WhatsappCfg; email: EmailCfg; webhook: WebhookCfg; notify: NotifyCfg; admin: AdminAlertCfg };
 
 type Reader = { setting: { findMany: typeof db.setting.findMany } } | Prisma.TransactionClient;
 
@@ -65,7 +73,9 @@ export async function getIntegrations(tx: Reader = db): Promise<Integrations> {
   };
   const notify = get("int.notify");
   notify.events = { ...DEFAULTS["int.notify"].events, ...notify.events };
-  return { whatsapp: get("int.whatsapp"), email: get("int.email"), webhook: get("int.webhook"), notify };
+  const admin = get("int.admin");
+  admin.events = { ...DEFAULTS["int.admin"].events, ...admin.events };
+  return { whatsapp: get("int.whatsapp"), email: get("int.email"), webhook: get("int.webhook"), notify, admin };
 }
 
 export async function saveIntegration<K extends Key>(key: K, value: (typeof DEFAULTS)[K]) {
@@ -87,5 +97,6 @@ export function publicView(c: Integrations) {
     email: { ...c.email, pass: "", hasPass: !!c.email.pass },
     webhook: { ...c.webhook, secret: "", hasSecret: !!c.webhook.secret },
     notify: c.notify,
+    admin: c.admin,
   };
 }

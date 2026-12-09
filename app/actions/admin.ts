@@ -522,7 +522,7 @@ const ADV = "/admin/settings/advanced";
 
 export async function advancedAction(fd: FormData) {
   const { u } = await admin();
-  const { getIntegrations, saveIntegration, EVENTS } = await import("@/lib/integrations");
+  const { getIntegrations, saveIntegration, EVENTS, ADMIN_EVENTS } = await import("@/lib/integrations");
   const { mailSend, hookSend } = await import("@/lib/channels");
   const op = str(fd.get("op"));
   const on = (k: string) => fd.get(k) === "on";
@@ -565,6 +565,19 @@ export async function advancedAction(fd: FormData) {
       case "notify": {
         await saveIntegration("int.notify", { events: Object.fromEntries(EVENTS.map((e) => [e.key, on(`ev_${e.key}`)])), attachVisa: on("attachVisa") });
         return "حُفظت الأحداث المتاحة للعملاء.";
+      }
+      case "admin_alerts": {
+        const email = str(fd.get("email")).toLowerCase();
+        const whatsapp = str(fd.get("whatsapp"));
+        const { waNumber } = await import("@/lib/channels");
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new RuleError("بريد المدير غير صحيح.");
+        if (whatsapp && !waNumber(whatsapp)) throw new RuleError("رقم واتساب المدير غير صحيح. اكتبه مع رمز الدولة، مثل +249912345678.");
+        await saveIntegration("int.admin", {
+          email, whatsapp: whatsapp ? `+${waNumber(whatsapp)}` : "",
+          channels: ["email", "whatsapp"].filter((k) => on(`ch_${k}`)),
+          events: Object.fromEntries(ADMIN_EVENTS.map((e) => [e.key, on(`aev_${e.key}`)])),
+        });
+        return "حُفظت تنبيهات الإدارة.";
       }
       case "outbox_retry": {
         const id = str(fd.get("id"));

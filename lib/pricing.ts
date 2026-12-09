@@ -31,12 +31,20 @@ export async function resolveSalePrice(account: Pick<Account, "id" | "kind">, na
 }
 
 export async function resolvePurchasePrice(supplierId: string, nationality: string, currency = "SAR") {
+  return (await resolvePurchase(supplierId, nationality, currency))?.amount ?? null;
+}
+
+/** سعر الشراء الساري ومن سعّره (آخر سعر يسري، سواء أدخلته الإدارة أو المورّد) */
+export async function resolvePurchase(supplierId: string, nationality: string, currency = "SAR") {
   const p = await db.purchasePrice.findFirst({
     where: { supplierId, nationality, currency, effectiveFrom: { lte: now() } },
-    orderBy: { effectiveFrom: "desc" },
+    orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
   });
-  return p ? Number(p.amount) : null;
+  return p ? { amount: Number(p.amount), source: p.source } : null;
 }
+
+/** تسمية مصدر سعر الشراء */
+export const priceSourceLabel = (s?: string | null) => (s === "supplier" ? "مسعّرة من المورّد" : s === "admin" ? "إدارة نُسُكَك" : null);
 
 /** أزواج (جنسية، عملة) التي يسعّرها قروب */
 async function groupPairs(groupId: string) {

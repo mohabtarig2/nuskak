@@ -8,6 +8,7 @@ export default async function SupplierLayout({ children }: { children: React.Rea
   const nav: NavEntry[] = [
     { href: "/supplier", label: "الطلبات الواردة", icon: "inbox", exact: true, count: open },
     { href: "/supplier/history", label: "كل الطلبات", icon: "requests" },
+    { href: "/supplier/prices", label: "أسعاري", icon: "prices" },
     { label: "الحسابات", icon: "wallet", items: [{ href: "/supplier/statement", label: "كشف الحساب", icon: "statement" }] },
     { href: "/supplier/account", label: "حسابي", icon: "account" },
   ];

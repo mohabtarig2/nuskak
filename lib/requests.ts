@@ -2,7 +2,7 @@ import "server-only";
 import { Prisma, type RequestStatus, type VisaRequest } from "@prisma/client";
 import { db } from "./db";
 import { addEntry, balanceOf, lockAccount } from "./wallet";
-import { resolvePurchasePrice, resolveSalePrice } from "./pricing";
+import { resolvePurchase, resolveSalePrice } from "./pricing";
 import { getSettings } from "./settings";
 import { reqNo } from "./format";
 import { eventKeyOf, queueNotify } from "./notify";
@@ -181,11 +181,12 @@ export async function processAwaiting(accountId: string) {
 
 /** يربط الطلب بمورّد بسعر الشراء من جدول أسعاره (ويلغي ربط المورّد السابق إن وُجد) */
 async function chargeSupplier(tx: Tx, r: VisaRequest, supplierId: string, actor: Actor): Promise<Prisma.VisaRequestUpdateInput> {
-  const price = await resolvePurchasePrice(supplierId, r.nationality, "SAR");
+  const found = await resolvePurchase(supplierId, r.nationality, "SAR");
+  const price = found?.amount ?? null;
   need(price !== null, `لا يوجد سعر شراء لهذا المورّد لجنسية ${r.nationality}. أضفه من شاشة الأسعار.`);
   if (r.supplierId) await reversePurchase(tx, r, actor, `نُقل إلى مورّد آخر — ${reqNo(r.number)}`);
-  await addEntry(tx, { accountId: supplierId, currency: "SAR", amount: -price, type: "PURCHASE", requestId: r.id, actorName: actor.name, note: reqNo(r.number) });
-  return { purchasePrice: new Prisma.Decimal(price), purchaseCurrency: "SAR", originalPurchasePrice: null };
+  await addEntry(tx, { accountId: supplierId, currency: "SAR", amount: -price!, type: "PURCHASE", requestId: r.id, actorName: actor.name, note: reqNo(r.number) });
+  return { purchasePrice: new Prisma.Decimal(price!), purchaseCurrency: "SAR", purchaseSource: found!.source, originalPurchasePrice: null };
 }
 
 export async function adminForward(id: string, supplierId: string, actor: Actor) {
@@ -218,7 +219,7 @@ export async function adminReturn(id: string, reason: string, fields: string[], 
       data: {
         status: "returned", reason, returnedFields: fields.filter((f) => f in RETURNABLE_FIELDS),
         returnDeadline: new Date(Date.now() + s.returnDeadlineDays * 864e5),
-        ...(r.status === "supplier_returned" ? { supplierId: null, purchasePrice: null, purchaseCurrency: null, forwardedAt: null } : {}),
+        ...(r.status === "supplier_returned" ? { supplierId: null, purchasePrice: null, purchaseCurrency: null, purchaseSource: null, forwardedAt: null } : {}),
       },
     });
     await event(tx, r, "returned", "returned", actor, reason);
@@ -483,7 +484,7 @@ export type SupplierChoice = "later" | "none" | string;
 async function setSupplier(tx: Tx, r: VisaRequest, choice: SupplierChoice, actor: Actor) {
   if (choice === "later" || choice === "none") {
     if (r.supplierId) await reversePurchase(tx, r, actor, `أُلغي الإسناد — ${reqNo(r.number)}`);
-    await tx.visaRequest.update({ where: { id: r.id }, data: { supplierId: null, purchasePrice: null, purchaseCurrency: null, originalPurchasePrice: null, supplierLater: choice === "later" } });
+    await tx.visaRequest.update({ where: { id: r.id }, data: { supplierId: null, purchasePrice: null, purchaseCurrency: null, purchaseSource: null, originalPurchasePrice: null, supplierLater: choice === "later" } });
     return null;
   }
   const supplier = await tx.account.findFirst({ where: { id: choice, kind: "SUPPLIER", active: true } });
@@ -552,7 +553,7 @@ export async function setPrice(id: string, kind: "sale" | "purchase", amount: nu
     if (!sale) await addEntry(tx, { accountId: r.supplierId!, currency: cur, amount: diff, type: "PURCHASE", requestId: r.id, actorName: actor.name, note });
     await tx.visaRequest.update({
       where: { id },
-      data: sale ? { salePrice: next, originalSalePrice: r.originalSalePrice ?? old } : { purchasePrice: next, originalPurchasePrice: r.originalPurchasePrice ?? old },
+      data: sale ? { salePrice: next, originalSalePrice: r.originalSalePrice ?? old } : { purchasePrice: next, purchaseSource: "admin", originalPurchasePrice: r.originalPurchasePrice ?? old },
     });
     await tx.priceEdit.create({ data: { requestId: id, kind, currency: cur, oldValue: old, newValue: next, reason: reason.trim(), actorName: actor.name } });
     await event(tx, r, null, sale ? "sale_price" : "purchase_price", actor, note, true);

@@ -6,6 +6,7 @@ import { PageHead } from "@/components/shell";
 import { Empty, Field, Flash, Notice } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { priceAction } from "@/app/actions/admin";
+import { priceSourceLabel } from "@/lib/pricing";
 
 const SCOPE = { DEFAULT: "افتراضي للوكلاء", PILGRIM: "المعتمر (B2C)", GROUP: "قروب", AGENT: "خاص بوكيل" } as const;
 
@@ -83,9 +84,9 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
           <section className="card">
             {buys.length ? (
               <div className="tbl-wrap"><table className="tbl">
-                <thead><tr><th>المورّد</th><th>الجنسية</th><th>السعر</th><th>يسري من</th><th>بواسطة</th></tr></thead>
+                <thead><tr><th>المورّد</th><th>الجنسية</th><th>السعر</th><th>يسري من</th><th>المصدر</th><th>بواسطة</th></tr></thead>
                 <tbody>{buys.map((p) => (
-                  <tr key={p.id}><td><Link href={`/admin/suppliers/${p.supplierId}`}>{p.supplier.name}</Link></td><td>{p.nationality}</td><td className="num">{money(p.amount, p.currency)}</td><td className="caption">{dateOnly(p.effectiveFrom)}</td><td className="caption">{p.createdBy}</td></tr>
+                  <tr key={p.id}><td><Link href={`/admin/suppliers/${p.supplierId}`}>{p.supplier.name}</Link></td><td>{p.nationality}</td><td className="num">{money(p.amount, p.currency)}</td><td className="caption">{dateOnly(p.effectiveFrom)}</td><td><span className={`nk-src nk-src-${p.source === "supplier" ? "sup" : "adm"}`}>{priceSourceLabel(p.source)}</span></td><td className="caption">{p.createdBy}</td></tr>
                 ))}</tbody></table></div>
             ) : <Empty>لا توجد أسعار شراء.</Empty>}
           </section>
