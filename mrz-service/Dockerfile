@@ -1,6 +1,8 @@
 # Offline passport MRZ reader (PassportEye + Tesseract). Internal only — the
 # app calls it over the compose network; passport images never leave the VPS.
 FROM python:3.11-slim
+# Tesseract يفتح خيوط OpenMP بعدد الأنوية؛ في حاوية بمعالج مشترك تتزاحم فتبطئ القراءة للضعف
+ENV OMP_THREAD_LIMIT=1
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tesseract-ocr \
  && rm -rf /var/lib/apt/lists/*

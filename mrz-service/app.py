@@ -8,6 +8,7 @@ expiry date all verify — i.e. the OCR read is provably correct, not a guess.
 """
 import base64
 import io
+from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import FastAPI
 from passporteye import read_mrz
@@ -18,6 +19,7 @@ from fallback import read_fallback
 from viz import read_viz
 
 app = FastAPI()
+POOL = ThreadPoolExecutor(max_workers=4)
 
 
 class ReadRequest(BaseModel):
@@ -45,6 +47,14 @@ def read(req: ReadRequest):
     except Exception:
         return {"found": False, "valid": False, "error": "bad_base64"}
 
+    # نص الصفحة يُقرأ بالتوازي مع MRZ (كل قراءة Tesseract عملية منفصلة تأخذ نواة)
+    try:
+        page = Image.open(io.BytesIO(data))
+        page.load()
+        viz_job = POOL.submit(read_viz, page)
+    except Exception:
+        page, viz_job = None, None
+
     try:
         mrz = read_mrz(io.BytesIO(data), save_roi=False)
     except Exception as exc:  # PassportEye raises on undecodable images
@@ -70,7 +80,7 @@ def read(req: ReadRequest):
 
     # الاسم الكامل ومكان الميلاد ومكان وتاريخ الإصدار من نص الصفحة نفسها
     try:
-        viz = read_viz(Image.open(io.BytesIO(data)))
+        viz = viz_job.result(timeout=40) if viz_job else {}
     except Exception:  # القراءة الإضافية لا تُفشل قراءة MRZ
         viz = {}
     checks = {

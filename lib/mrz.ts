@@ -77,7 +77,7 @@ export async function readPassport(data: Buffer, mime: string, natNames: Record<
   // محاولة ثانية: uvicorn يغلق الاتصالات الخاملة بعد 5 ثوانٍ، فقد يفشل أول طلب على اتصال قديم
   for (let attempt = 0; attempt < 2 && !res; attempt++) {
     try {
-      res = await fetch(`${URL_}/read`, { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(25000) });
+      res = await fetch(`${URL_}/read`, { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(60000) });
     } catch (e) {
       if ((e as Error).name === "TimeoutError") return null;
     }

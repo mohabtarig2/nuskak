@@ -8,6 +8,7 @@
 النتيجة اجتهادية (لا أرقام تحقق)، فالتطبيق يعلّمها «تحقق منه».
 """
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 import numpy as np
@@ -205,10 +206,12 @@ def read_viz(image: Image.Image) -> dict:
     if img.width < 1600:
         k = 1600 / img.width
         img = img.resize((1600, round(img.height * k)), Image.LANCZOS)
-    out = _read(ImageOps.autocontrast(img))
-    if len(out) < 4:
-        # قراءة ثانية بعد إزالة الظل، تكمل الحقول الناقصة فقط
-        for k, v in _read(_flatten(img)).items():
+    # قراءتان بالتوازي: العادية، وأخرى بعد إزالة الظل تكمل الحقول الناقصة فقط
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        plain = pool.submit(_read, ImageOps.autocontrast(img))
+        flat = pool.submit(_read, _flatten(img))
+        out = plain.result()
+        for k, v in flat.result().items():
             out.setdefault(k, v)
     return {k: out[k] for k in ("full_name", "place_of_birth", "place_of_issue", "date_of_issue") if k in out}
 
