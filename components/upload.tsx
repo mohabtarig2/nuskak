@@ -67,7 +67,7 @@ type State =
   | { s: "idle" }
   | { s: "prep"; name: string }
   | { s: "up"; name: string; pct: number; preview?: string }
-  | { s: "done"; name: string; preview?: string; pdf: boolean; from: number; to: number; cropped: boolean }
+  | { s: "done"; name: string; preview?: string; pdf: boolean; from: number; to: number; cropped: boolean; auto?: boolean }
   | { s: "error"; msg: string };
 
 export type FileDropProps = {
@@ -107,6 +107,30 @@ export function FileDrop(p: FileDropProps) {
     proxy.current?.setCustomValidity(msg);
   }, [st.s, id, needs, p.label]);
 
+  // الصورة الشخصية: لو ما رفعها، نعبّيها بالوجه المقصوص من صورة الجواز (يقدر يستبدلها)
+  const auto = useRef(false);
+  const idNow = useRef(""), busyNow = useRef(false);
+  idNow.current = id;
+  busyNow.current = st.s === "prep" || st.s === "up";
+  const hasExisting = !!p.existing;
+  useEffect(() => {
+    if (p.kind !== "photo" || p.disabled) return;
+    const on = (e: Event) => {
+      const f = (e as CustomEvent<{ id: string } | null>).detail;
+      if (busyNow.current || ((idNow.current || hasExisting) && !auto.current)) return; // اختار صورته بنفسه
+      if (!f) {
+        if (auto.current) { auto.current = false; setId(""); setSt({ s: "idle" }); }
+        return;
+      }
+      auto.current = true;
+      orig.current = null;
+      setId(f.id);
+      setSt({ s: "done", name: "من صورة الجواز", preview: `/api/files/${f.id}`, pdf: false, from: 0, to: 0, cropped: false, auto: true });
+    };
+    window.addEventListener("nk:passport-photo", on);
+    return () => window.removeEventListener("nk:passport-photo", on);
+  }, [p.kind, p.disabled, hasExisting]);
+
   const lastPreview = useRef<string | undefined>(undefined);
   useEffect(() => () => { if (lastPreview.current) URL.revokeObjectURL(lastPreview.current); }, []);
 
@@ -114,6 +138,7 @@ export function FileDrop(p: FileDropProps) {
   async function handle(file?: File | null, stage: "new" | "cropped" | "asis" = "new") {
     if (!file || p.disabled) return;
     const cropped = stage === "cropped";
+    auto.current = false;
     if (stage === "new") {
       orig.current = file.type.startsWith("image/") ? file : null;
       if (orig.current && autoCrop) { setCropping("first"); return; }
@@ -148,6 +173,7 @@ export function FileDrop(p: FileDropProps) {
 
   function reset() {
     p.onCleared?.();
+    auto.current = false;
     setId("");
     setSt({ s: "idle" });
     orig.current = null;
@@ -169,9 +195,9 @@ export function FileDrop(p: FileDropProps) {
         <div className="nk-drop is-done" role="status">
           <div className="nk-drop-thumb">{st.pdf ? <span className="pdf">PDF</span> : st.preview ? <img src={st.preview} alt="" /> : null}</div>
           <div className="nk-drop-info">
-            <div className="nk-drop-ok"><CheckIcon /> {st.cropped ? "تم القص والرفع" : "تم الرفع"}</div>
-            <div className="nk-drop-name" dir="auto">{st.name}</div>
-            <div className="caption">{st.to < st.from ? <>ضُغطت من {fmtSize(st.from)} إلى <strong>{fmtSize(st.to)}</strong></> : fmtSize(st.to)}</div>
+            <div className="nk-drop-ok"><CheckIcon /> {st.auto ? "من صورة الجواز" : st.cropped ? "تم القص والرفع" : "تم الرفع"}</div>
+            {st.auto ? null : <div className="nk-drop-name" dir="auto">{st.name}</div>}
+            <div className="caption">{st.auto ? "قصصناها تلقائياً. عندك أوضح؟ استبدلها." : st.to < st.from ? <>ضُغطت من {fmtSize(st.from)} إلى <strong>{fmtSize(st.to)}</strong></> : fmtSize(st.to)}</div>
           </div>
           <div className="nk-drop-actions">
             {orig.current && !st.pdf ? <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm nk-crop-btn" onClick={() => setCropping("again")}><CropIcon /> قص</button> : null}
@@ -258,8 +284,18 @@ export function PassportDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
   const box = useRef<HTMLDivElement>(null);
   const [read, setRead] = useState<Read>({ status: "idle" });
 
+  /** نقص الوجه من الجواز بالتوازي مع قراءة البيانات؛ حقل الصورة يقرر هل يأخذها */
+  async function fillPhoto(fileId: string) {
+    try {
+      const res = await fetch("/api/passport/photo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileId }) });
+      const r = await res.json();
+      if (r.status === "ok") window.dispatchEvent(new CustomEvent("nk:passport-photo", { detail: { id: r.id } }));
+    } catch { /* الصورة اختيارية هنا: يرفعها بنفسه */ }
+  }
+
   async function onUploaded(f: { id: string; mime: string }) {
     window.dispatchEvent(new CustomEvent("nk:passport", { detail: f }));
+    if (f.mime !== "application/pdf") fillPhoto(f.id);
     if (f.mime === "application/pdf") return setRead({ status: "fail", msg: "القراءة التلقائية تعمل مع صور الجواز فقط. أدخل البيانات يدوياً، أو ارفع صورة بدل PDF." });
     setRead({ status: "reading" });
     try {
@@ -292,7 +328,7 @@ export function PassportDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
   return (
     <div ref={box} className="stack-6">
       <FileDrop {...p} kind="passport" onUploaded={onUploaded}
-        onCleared={() => { setRead({ status: "idle" }); window.dispatchEvent(new CustomEvent("nk:passport", { detail: null })); }}
+        onCleared={() => { setRead({ status: "idle" }); window.dispatchEvent(new CustomEvent("nk:passport", { detail: null })); window.dispatchEvent(new CustomEvent("nk:passport-photo", { detail: null })); }}
         hint={p.hint ?? "صورة واضحة لصفحة البيانات كاملة، والسطرين السفليين ظاهرين. نقرأ البيانات تلقائياً."} />
       {read.status === "reading" ? <div className="nk-notice nk-notice-info" role="status"><div className="nk-notice-title"><span className="spin" aria-hidden /> نقرأ بيانات الجواز…</div></div> : null}
       {read.status === "fail" ? <div className="nk-notice nk-notice-warning" role="status"><div className="nk-notice-body">{read.msg}</div></div> : null}

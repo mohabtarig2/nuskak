@@ -15,6 +15,7 @@ from passporteye import read_mrz
 from PIL import Image
 from pydantic import BaseModel
 
+from face import crop_face
 from fallback import read_fallback
 from viz import read_viz
 from visa import read_visa
@@ -119,6 +120,18 @@ def read(req: ReadRequest):
         },
         "viz": viz,
     }
+
+
+@app.post("/face")
+def face(req: ReadRequest):
+    """الصورة الشخصية مقصوصة من صفحة الجواز (JPEG base64)، أو found=false لو ما في وجه."""
+    try:
+        out = crop_face(base64.b64decode(req.image_base64.split(",", 1)[-1]))
+    except Exception as exc:
+        return {"found": False, "error": f"read_failed: {exc}"}
+    if out is None:
+        return {"found": False}
+    return {"found": True, "image_base64": base64.b64encode(out).decode(), "mime_type": "image/jpeg"}
 
 
 @app.post("/visa")

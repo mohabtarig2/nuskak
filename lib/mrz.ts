@@ -155,3 +155,20 @@ export async function readVisa(data: Buffer, mime: string): Promise<{ visaNumber
     return null;
   }
 }
+
+/** الصورة الشخصية مقصوصة من صورة الجواز. null = الخدمة غير متاحة، false = ما في وجه واضح */
+export async function cropFace(data: Buffer, mime: string): Promise<Buffer | false | null> {
+  if (!URL_) return null;
+  if (!mime.startsWith("image/")) return false;
+  try {
+    const res = await fetch(`${URL_}/face`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image_base64: data.toString("base64"), mime_type: mime }), signal: AbortSignal.timeout(30000),
+    });
+    if (!res.ok) return null;
+    const r = (await res.json()) as { found?: boolean; image_base64?: string };
+    return r.found && r.image_base64 ? Buffer.from(r.image_base64, "base64") : false;
+  } catch {
+    return null;
+  }
+}
