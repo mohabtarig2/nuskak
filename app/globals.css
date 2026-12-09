@@ -812,3 +812,5 @@ fieldset:disabled .nk-opt { cursor: default; }
 span.nk-pref { cursor: default; }
 .nk-pref.on { background: #e5f0eb; border-color: #c4dccf; color: #14231C; }
 @media (prefers-reduced-motion: reduce) { .nk-toast { transition: none; } .nk-bell-btn.is-ringing svg { animation: none; } }
+
+.chip.on { background: var(--ink); color: #fff; }
