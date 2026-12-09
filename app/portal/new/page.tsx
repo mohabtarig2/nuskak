@@ -27,7 +27,8 @@ export default async function NewRequest({ searchParams }: { searchParams: Promi
       <RequestForm action={createRequestAction} mode="new" nationalities={nationalities}
         prices={can(u, "wallet") ? (priced.length ? priced : prices) : (priced.length ? priced.map((p) => ({ currency: p.currency, amount: null })) : null)}
         agencyName={u.account.kind === "AGENCY" ? u.account.name : null}
-        defaults={{ occupation: s.defaultOccupation, maritalStatus: s.defaultMaritalStatus }} />
+        defaults={{ occupation: s.defaultOccupation, maritalStatus: s.defaultMaritalStatus }}
+        contact={(u.account.phone ?? u.phone) ? { email: u.account.email ?? u.email, phone: u.account.phone ?? u.phone } : null} />
     </>
   );
 }

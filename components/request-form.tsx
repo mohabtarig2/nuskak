@@ -5,6 +5,7 @@ import { FileDrop, PassportDrop } from "./upload";
 import { PassportViewer } from "./viewer";
 import { isoDate } from "@/lib/format";
 import { MARITAL } from "@/lib/options";
+import { ContactFields } from "./contact-fields";
 
 type Mode = "new" | "draft" | "returned";
 
@@ -14,7 +15,7 @@ const GENDERS = [{ value: "M", label: "ذكر" }, { value: "F", label: "أنثى
  * فورم بيانات المتقدم — الحقول بترتيب القسم 1 من قواعد المنصة.
  * عند الإرجاع: الحقول المحددة فقط قابلة للتعديل.
  */
-export function RequestForm({ action, r, mode, nationalities, prices, agencyName, defaults }: {
+export function RequestForm({ action, r, mode, nationalities, prices, agencyName, defaults, contact }: {
   action: (fd: FormData) => Promise<void>;
   r?: VisaRequest | null;
   mode: Mode;
@@ -23,6 +24,8 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
   agencyName?: string | null;
   /** قيم افتراضية للطلب الجديد (من إعدادات الإدارة) */
   defaults?: { occupation?: string; maritalStatus?: string };
+  /** واتساب وبريد الحساب: يُستعملان افتراضياً للمتقدم (يقدر يلغي ويكتب غيرهم) */
+  contact?: { email: string | null; phone: string | null } | null;
 }) {
   const editable = (k: string) => mode !== "returned" || (r?.returnedFields ?? []).includes(k);
   const dis = (k: string) => !editable(k);
@@ -73,9 +76,18 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
         <div className="grid g2">
           <Field label="المهنة" name="occupation" star defaultValue={d("occupation") ?? (r ? null : defaults?.occupation || null)} disabled={dis("occupation")} flag={flag("occupation")} />
           <Field label="الحالة الاجتماعية" name="maritalStatus" star defaultValue={d("maritalStatus") ?? (r ? null : defaults?.maritalStatus || null)} disabled={dis("maritalStatus")} flag={flag("maritalStatus")} options={MARITAL} />
-          <Field label="البريد الإلكتروني" name="email" type="email" ltr star defaultValue={d("email")} disabled={dis("email")} flag={flag("email")} hint="للمتقدم نفسه أو للوكالة." />
-          <Field label="رقم الهاتف" name="phone" type="tel" ltr star defaultValue={d("phone")} disabled={dis("phone")} flag={flag("phone")} placeholder="+249..." hint="مع رمز الدولة. واتساب مفضّل." />
+          {!contact || mode === "returned" ? (
+            <>
+              <Field label="البريد الإلكتروني" name="email" type="email" ltr star defaultValue={d("email")} disabled={dis("email")} flag={flag("email")} hint="للمتقدم نفسه أو للوكالة." />
+              <Field label="رقم الهاتف" name="phone" type="tel" ltr star defaultValue={d("phone")} disabled={dis("phone")} flag={flag("phone")} placeholder="+249..." hint="مع رمز الدولة. واتساب مفضّل." />
+            </>
+          ) : null}
         </div>
+        {contact && mode !== "returned" ? (
+          <div className="grid g2" style={{ marginTop: 16 }}>
+            <ContactFields account={contact} email={d("email")} phone={d("phone")} isNew={!r} />
+          </div>
+        ) : null}
       </section>
 
       {mode === "returned" ? (

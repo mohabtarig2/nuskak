@@ -79,7 +79,8 @@ export default async function RequestDetail({ params, searchParams }: { params: 
 
       {editable ? (
         <RequestForm action={updateRequestAction} r={r} mode={r.status === "returned" ? "returned" : "draft"} nationalities={nat} prices={prices}
-          agencyName={u.account.kind === "AGENCY" ? u.account.name : null} />
+          agencyName={u.account.kind === "AGENCY" ? u.account.name : null}
+          contact={(u.account.phone ?? u.phone) ? { email: u.account.email ?? u.email, phone: u.account.phone ?? u.phone } : null} />
       ) : (
         <div className="cols">
           <section className="card wide">
