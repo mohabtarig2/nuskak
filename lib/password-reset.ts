@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "crypto";
 import { db } from "./db";
 import { getIntegrations } from "./integrations";
 import { mailSend } from "./channels";
+import type { MailContent } from "./email-template";
 
 const TTL_MIN = 60;
 const MAX_PER_HOUR = 3;
@@ -60,4 +61,81 @@ export async function consumeReset(id: string, userId: string, passwordHash: str
     await tx.passwordReset.deleteMany({ where: { userId, id: { not: id } } });
     await tx.session.deleteMany({ where: { userId } });
   });
+}
+
+// ─── بريد الترحيب وتفعيل الحساب ─────────────────────
+
+const DAY_MIN = 24 * 60;
+export type AccessKind = "welcome" | "reset";
+export type AccessResult = { status: "sent" } | { status: "off" } | { status: "failed"; error: string };
+
+const KIND_LABEL: Record<string, string> = { AGENCY: "وكالة", PILGRIM: "معتمر", SUPPLIER: "مورّد" };
+const INTRO: Record<string, string> = {
+  SUPPLIER: "أهلاً بك شريكاً مورّداً في نُسُكَك. من حسابك تستلم طلبات التأشيرات المُسندة لك، وتسجّل دخولها في نظام العمرة، وترفع التأشيرات الصادرة.",
+  AGENCY: "أهلاً بك في نُسُكَك. من حسابك تقدّم طلبات تأشيرات العمرة لعملائك وتتابعها حتى تستلم التأشيرة، وتدير رصيدك وموظفيك.",
+  PILGRIM: "أهلاً بك في نُسُكَك. من حسابك تقدّم طلبات تأشيرة العمرة لك ولأسرتك وتتابعها حتى تنزّل التأشيرة.",
+  STAFF: "أُضيف لك حساب موظف في نُسُكَك. صلاحياتك يحددها صاحب الحساب.",
+  ADMIN: "أُضيف لك حساب مشرف في لوحة إدارة نُسُكَك.",
+};
+
+type AccessUser = { name: string; email: string; role: string; isOwner: boolean; account: { name: string; kind: string } | null };
+
+/** محتوى بريد الترحيب أو إعادة التعيين (يُستخدم للإرسال وللمعاينة) */
+export function accessContent(u: AccessUser, kind: AccessKind, link: string, by: string | null | undefined, senders: string[], fallbackFrom: string): MailContent {
+  const role = u.role === "ADMIN" ? "ADMIN" : u.account && !u.isOwner ? "STAFF" : u.account?.kind ?? "PILGRIM";
+  const facts: [string, string][] = [["البريد (اسم الدخول)", u.email]];
+  if (u.account) facts.push(["الحساب", `${u.account.name} — ${KIND_LABEL[u.account.kind] ?? ""}`]);
+  if (role === "STAFF" && by) facts.push(["أضافك", by]);
+  facts.push(["صلاحية الرابط", kind === "welcome" ? "7 أيام، لمرة واحدة" : "24 ساعة، لمرة واحدة"]);
+
+  const partners = u.account && u.account.kind !== "PILGRIM" && u.isOwner && senders.includes("partners@nuskak.com");
+  const text = kind === "welcome"
+    ? `أهلاً ${u.name}،\n${INTRO[role]}\nاضغط الزر أدناه لتفعيل حسابك واختيار كلمة المرور الخاصة بك، ثم ادخل بالبريد وكلمة المرور.`
+    : `أهلاً ${u.name}،\nأعادت إدارة نُسُكَك تعيين كلمة المرور لحسابك. اضغط الزر أدناه واختر كلمة مرور جديدة.`;
+  return {
+    subject: kind === "welcome" ? "مرحباً بك في نُسُكَك — فعّل حسابك" : "تعيين كلمة مرور جديدة", text,
+    kicker: kind === "welcome" ? "حساب جديد" : "أمان الحساب",
+    tone: kind === "welcome" ? "success" : "warning",
+    from: partners ? "partners@nuskak.com" : fallbackFrom,
+    facts,
+    button: { label: kind === "welcome" ? "فعّل حسابك وعيّن كلمة المرور" : "عيّن كلمة مرور جديدة", url: link },
+    secondary: { label: "صفحة الدخول", url: `${BASE()}/login` },
+    footnote: kind === "welcome"
+      ? "وصلتك هذه الرسالة لأن إدارة نُسُكَك أنشأت لك حساباً. لو تعتقد أنها وصلتك بالخطأ، تجاهلها أو راسل الدعم."
+      : "لو ما طلبت هذا التغيير، راسل الدعم فوراً.",
+  };
+}
+
+/**
+ * يرسل للمستخدم بريد ترحيب فيه رابط تفعيل الحساب وتعيين كلمة المرور (7 أيام)،
+ * أو رابط تعيين كلمة مرور جديدة بعد إعادة التعيين من الإدارة (24 ساعة).
+ * لا يرسل كلمة المرور نفسها بالبريد.
+ */
+export async function sendAccessEmail(userId: string, kind: AccessKind, by?: string | null): Promise<AccessResult> {
+  const { email: cfg } = await getIntegrations();
+  if (!cfg.enabled || !cfg.host || !cfg.pass) return { status: "off" };
+  const u = await db.user.findUnique({ where: { id: userId }, include: { account: true } });
+  if (!u) return { status: "failed", error: "المستخدم غير موجود" };
+
+  const ttl = kind === "welcome" ? 7 * DAY_MIN : DAY_MIN;
+  const token = randomBytes(32).toString("base64url");
+  await db.passwordReset.create({ data: { id: tokenHash(token), userId: u.id, expiresAt: new Date(Date.now() + ttl * 60_000) } });
+  const link = `${BASE()}/reset?token=${token}${kind === "welcome" ? "&welcome=1" : ""}`;
+
+  const m = accessContent(u, kind, link, by, cfg.senders, cfg.fromEmail);
+  try {
+    const { subject, text, ...opts } = m;
+    await mailSend(cfg, u.email, subject, text, opts);
+    return { status: "sent" };
+  } catch (e) {
+    return { status: "failed", error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** رسالة للإدارة بعد إنشاء حساب أو إعادة تعيين كلمة مرور */
+export function accessNote(r: AccessResult, email: string, pw: string, kind: AccessKind = "welcome") {
+  const what = kind === "welcome" ? "بريد الترحيب وتفعيل الحساب" : "رابط تعيين كلمة المرور";
+  if (r.status === "sent") return `أُرسل ${what} إلى ${email}. احتياطياً، كلمة المرور المؤقتة: ${pw}`;
+  if (r.status === "off") return `البريد غير مفعّل في الإعدادات المتقدمة، فما أُرسل شيء. بيانات الدخول: ${email} — ${pw} (أرسلها له، لن تظهر مرة أخرى)`;
+  return `تعذّر إرسال البريد (${r.error.slice(0, 120)}). بيانات الدخول: ${email} — ${pw} (أرسلها له، لن تظهر مرة أخرى)`;
 }

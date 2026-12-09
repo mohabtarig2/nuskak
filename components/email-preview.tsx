@@ -6,6 +6,7 @@ const KINDS = [
   { key: "returned", label: "طلب أُرجع" },
   { key: "rejected", label: "طلب مرفوض" },
   { key: "processing", label: "قيد الإجراء" },
+  { key: "welcome", label: "ترحيب بمورّد جديد" },
   { key: "reset", label: "استعادة كلمة المرور" },
   { key: "custom", label: "إشعار مخصص" },
   { key: "test", label: "رسالة التجربة" },

@@ -6,6 +6,7 @@ import { customerRequestCancel, customerResubmit, passportChecks, RETURNABLE_FIE
 import { takeFile } from "@/lib/files";
 import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
+import { accessNote, sendAccessEmail } from "@/lib/password-reset";
 import { getSettings } from "@/lib/settings";
 import { currentRate, readLock } from "@/lib/rates";
 import { ALL_PERMISSIONS, type Permission } from "@/lib/permissions";
@@ -208,8 +209,8 @@ export async function addStaffAction(fd: FormData) {
     if (!email || !name) throw new RuleError("الاسم والبريد مطلوبان.");
     if (await db.user.findUnique({ where: { email } })) throw new RuleError("هذا البريد مستخدم.");
     const pw = randomPassword();
-    await db.user.create({ data: { email, name, phone: str(fd.get("phone")) || null, accountId: u.account.id, permissions: readPerms(fd, u), passwordHash: await hashPassword(pw) } });
-    return `أُضيف الموظف. بيانات الدخول: ${email} — كلمة المرور: ${pw} (أرسلها له، لن تظهر مرة أخرى)`;
+    const nu = await db.user.create({ data: { email, name, phone: str(fd.get("phone")) || null, accountId: u.account.id, permissions: readPerms(fd, u), passwordHash: await hashPassword(pw) } });
+    return `أُضيف الموظف. ${accessNote(await sendAccessEmail(nu.id, "welcome", `${u.name} — ${u.account.name}`), email, pw)}`;
   });
 }
 
@@ -230,7 +231,7 @@ export async function updateStaffAction(fd: FormData) {
       const pw = randomPassword();
       await db.user.update({ where: { id }, data: { passwordHash: await hashPassword(pw) } });
       await db.session.deleteMany({ where: { userId: id } });
-      return `كلمة المرور الجديدة لـ ${s.email}: ${pw}`;
+      return accessNote(await sendAccessEmail(id, "reset"), s.email, pw, "reset");
     }
     await db.user.update({ where: { id }, data: { permissions: readPerms(fd, u) } });
     return "حُفظت الصلاحيات.";

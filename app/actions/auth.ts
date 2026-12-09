@@ -100,7 +100,8 @@ export async function resetAction(fd: FormData) {
   const token = str(fd.get("token"));
   const password = str(fd.get("password"));
   const confirm = str(fd.get("confirm"));
-  const back = `/reset?token=${encodeURIComponent(token)}`;
+  const welcome = str(fd.get("welcome")) === "1";
+  const back = `/reset?token=${encodeURIComponent(token)}${welcome ? "&welcome=1" : ""}`;
   await run(back, async () => {
     const r = await findValidReset(token);
     if (!r) throw new RuleError("الرابط منتهي أو مستخدم من قبل. اطلب رابطاً جديداً.");
@@ -111,6 +112,6 @@ export async function resetAction(fd: FormData) {
     } catch {
       throw new RuleError("الرابط منتهي أو مستخدم من قبل. اطلب رابطاً جديداً.");
     }
-    return { to: "/login", ok: "تم تعيين كلمة المرور الجديدة. ادخل بها الآن." };
+    return { to: "/login", ok: welcome ? "فُعّل حسابك. ادخل الآن بالبريد وكلمة المرور الجديدة." : "تم تعيين كلمة المرور الجديدة. ادخل بها الآن." };
   });
 }

@@ -13,6 +13,7 @@ import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
 import { takeFile } from "@/lib/files";
 import { DEFAULT_STAFF_PERMISSIONS } from "@/lib/permissions";
+import { accessNote, sendAccessEmail } from "@/lib/password-reset";
 
 async function admin() {
   const u = await requireAdmin();
@@ -230,7 +231,7 @@ export async function accountAction(fd: FormData) {
         await db.user.update({ where: { id: uid }, data: { passwordHash: await hashPassword(pw) } });
         await db.session.deleteMany({ where: { userId: uid } });
         await log("password_reset", usr.email);
-        return `كلمة المرور الجديدة لـ ${usr.email}: ${pw} (أرسلها له، لن تظهر مرة أخرى)`;
+        return accessNote(await sendAccessEmail(uid, "reset"), usr.email, pw, "reset");
       }
       case "group_add": {
         const groupId = str(fd.get("groupId"));
@@ -271,8 +272,8 @@ export async function accountAction(fd: FormData) {
         if (await db.user.findUnique({ where: { email } })) throw new RuleError("البريد مستخدم.");
         const pw = randomPassword();
         const owner = !(await db.user.count({ where: { accountId: id, isOwner: true } }));
-        await db.user.create({ data: { email, name, phone: str(fd.get("phone")) || null, accountId: id, isOwner: owner, permissions: owner ? [] : DEFAULT_STAFF_PERMISSIONS, passwordHash: await hashPassword(pw) } });
-        return `أُنشئ المستخدم. بيانات الدخول: ${email} — ${pw} (أرسلها له، لن تظهر مرة أخرى)`;
+        const nu = await db.user.create({ data: { email, name, phone: str(fd.get("phone")) || null, accountId: id, isOwner: owner, permissions: owner ? [] : DEFAULT_STAFF_PERMISSIONS, passwordHash: await hashPassword(pw) } });
+        return `أُنشئ المستخدم. ${accessNote(await sendAccessEmail(nu.id, "welcome", "إدارة نُسُكَك"), email, pw)}`;
       }
       case "supplier_link": {
         const link = str(fd.get("supplierLink"));
@@ -321,7 +322,8 @@ export async function createAccountAction(fd: FormData) {
     await db.accountEvent.create({ data: { accountId: acc.id, action: "created", actorName: actor.name } });
     if (joinId) await db.joinRequest.update({ where: { id: joinId }, data: { status: "ACCEPTED", accountId: acc.id } });
     const to = kind === "SUPPLIER" ? `/admin/suppliers/${acc.id}` : `/admin/accounts/${acc.id}`;
-    return { to, ok: `أُنشئ الحساب. بيانات الدخول: ${email} — كلمة المرور: ${pw} (أرسلها له، لن تظهر مرة أخرى)` };
+    const owner = await db.user.findUniqueOrThrow({ where: { email } });
+    return { to, ok: `أُنشئ الحساب. ${accessNote(await sendAccessEmail(owner.id, "welcome"), email, pw)}` };
   });
 }
 
@@ -491,8 +493,8 @@ export async function adminUserAction(fd: FormData) {
     if (!email || !name) throw new RuleError("الاسم والبريد مطلوبان.");
     if (await db.user.findUnique({ where: { email } })) throw new RuleError("البريد مستخدم.");
     const pw = randomPassword();
-    await db.user.create({ data: { email, name, role: "ADMIN", passwordHash: await hashPassword(pw) } });
-    return `أُضيف المشرف: ${email} — ${pw}`;
+    const nu = await db.user.create({ data: { email, name, role: "ADMIN", passwordHash: await hashPassword(pw) } });
+    return `أُضيف المشرف. ${accessNote(await sendAccessEmail(nu.id, "welcome"), email, pw)}`;
   });
 }
 
