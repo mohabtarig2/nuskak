@@ -1,0 +1,74 @@
+import { notFound, redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { can, currentUser } from "@/lib/auth";
+import { dateOnly, money, reqNo } from "@/lib/format";
+import { BrandHeader, PrintSheetStyle, PrintNow } from "@/components/print-sheet";
+
+export const metadata = { title: "فاتورة" };
+
+/**
+ * فاتورة طلب، بشعار نُسُكَك. party=customer: من نُسُكَك للعميل بسعر البيع.
+ * party=supplier: من الشركة لنُسُكَك بسعر الشراء. الإدارة ترى الاثنتين، وكل طرف فاتورته فقط.
+ */
+export default async function Invoice({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const u = await currentUser();
+  if (!u) redirect("/login");
+  const party = sp.party === "supplier" ? "supplier" : "customer";
+  const r = await db.visaRequest.findUnique({ where: { id }, include: { account: true, supplier: true } });
+  if (!r) notFound();
+  const admin = u.role === "ADMIN";
+  const ok = admin || (party === "customer" ? u.account?.id === r.accountId && u.account.kind !== "SUPPLIER" && can(u, "wallet") : u.account?.kind === "SUPPLIER" && u.account.id === r.supplierId);
+  if (!ok) notFound();
+
+  const sale = party === "customer";
+  const price = sale ? r.salePrice : r.purchasePrice;
+  const original = sale ? r.originalSalePrice : r.originalPurchasePrice;
+  const cur = sale ? r.currency : r.purchaseCurrency;
+  if (price === null || !cur) notFound();
+  const base = Number(original ?? price);
+  const off = Math.max(0, base - Number(price));
+  const extra = Math.max(0, Number(price) - base);
+  const nat = await db.nationality.findUnique({ where: { code: r.nationality }, select: { nameAr: true } });
+  const to = sale ? r.account : r.supplier;
+  const paid = sale ? (r.refunded ? "مُسترجَع للمحفظة" : r.charged ? "مدفوع من المحفظة" : "غير مدفوع بعد") : null;
+
+  return (
+    <main className="sheet">
+      <PrintSheetStyle />
+      <PrintNow />
+      <BrandHeader title={sale ? "فاتورة" : "فاتورة شراء"} sub={<><span className="num">{sale ? "INV" : "PUR"}-{r.number}</span> · {dateOnly(sale ? r.submittedAt ?? r.createdAt : r.forwardedAt ?? r.updatedAt)}</>} />
+
+      <section className="sheet-parties">
+        <div><div className="k">{sale ? "من" : "من الشركة"}</div><div className="v">{sale ? "نُسُكَك" : to?.name ?? "—"}</div></div>
+        <div><div className="k">{sale ? "إلى" : "إلى"}</div><div className="v">{sale ? to?.name : "نُسُكَك"}</div>
+          {sale && to ? <div className="caption">{to.kind === "PILGRIM" ? "معتمر" : "وكيل"}{to.phone ? <> · <span dir="ltr">{to.phone}</span></> : null}{to.email ? <> · <span dir="ltr">{to.email}</span></> : null}</div> : null}</div>
+        <div><div className="k">رقم الطلب</div><div className="v num">{reqNo(r.number)}</div></div>
+      </section>
+
+      <table className="sheet-tbl">
+        <thead><tr><th>البيان</th><th>المتقدم</th><th>رقم الجواز</th><th>رقم التأشيرة</th><th className="n">المبلغ</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>تأشيرة عمرة إلكترونية — {nat?.nameAr ?? r.nationality}</td>
+            <td dir="ltr" style={{ textAlign: "right" }}>{r.fullName}</td>
+            <td className="num">{r.passportNo}</td>
+            <td className="num">{r.visaNumber ?? "—"}</td>
+            <td className="n num">{money(base, cur)}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          {off > 0 ? <tr><td colSpan={4}>خصم من السعر الأصلي</td><td className="n num">−{money(off, cur)}</td></tr> : null}
+          {extra > 0 ? <tr><td colSpan={4}>تعديل على السعر</td><td className="n num">+{money(extra, cur)}</td></tr> : null}
+          <tr className="total"><td colSpan={4}>الإجمالي</td><td className="n num">{money(price, cur)}</td></tr>
+        </tfoot>
+      </table>
+
+      <dl className="sheet-meta">
+        {paid ? <><dt>حالة الدفع</dt><dd>{paid}</dd></> : null}
+        {r.visaExpiresAt ? <><dt>صلاحية التأشيرة</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></> : null}
+      </dl>
+      <footer className="sheet-foot">نُسُكَك — تأشيرات العمرة الإلكترونية · nuskak.com</footer>
+    </main>
+  );
+}

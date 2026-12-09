@@ -34,6 +34,7 @@ export default async function SupplierRequest({ params, searchParams }: { params
         <Button href="/supplier" variant="ghost">الطلبات الواردة</Button>
       </PageHead>
       <Flash sp={sp} />
+      {r.issuedByAdmin ? <Notice tone="info" title="رفعت نُسُكَك هذه التأشيرة بالنيابة عنكم">التأشيرة وصلت العميل. الطلب مسند لكم للعلم والحساب، وما مطلوب منكم رفع شي.</Notice> : null}
 
       <section className="card stack">
         <div className="card-head">

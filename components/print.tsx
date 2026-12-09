@@ -1,0 +1,67 @@
+"use client";
+import { useState } from "react";
+
+/**
+ * طباعة مباشرة: نحمّل الصفحة أو الملف في إطار مخفي ونفتح نافذة الطباعة عليه،
+ * فيطبع المستخدم (أو يحفظ PDF) بدون ما يفتح تبويب جديد.
+ */
+export function printUrl(url: string, image = false) {
+  return new Promise<void>((resolve, reject) => {
+    const f = document.createElement("iframe");
+    f.setAttribute("aria-hidden", "true");
+    f.style.cssText = "position:fixed;width:0;height:0;border:0;inset-inline-start:-9999px";
+    const done = () => {
+      try {
+        f.contentWindow?.focus();
+        f.contentWindow?.print();
+        resolve();
+      } catch (e) {
+        reject(e);
+      }
+      setTimeout(() => f.remove(), 60_000);
+    };
+    if (image) {
+      // صورة: صفحة صغيرة فيها الصورة بعرض الورقة
+      f.srcdoc = `<!doctype html><html><head><style>@page{margin:10mm}html,body{margin:0}img{width:100%;height:auto}</style></head><body><img src="${url}"></body></html>`;
+      f.onload = () => {
+        const img = f.contentDocument?.querySelector("img");
+        if (!img || img.complete) return done();
+        img.onload = done;
+        img.onerror = () => reject(new Error("img"));
+      };
+    } else {
+      f.src = url;
+      f.onload = () => setTimeout(done, 300);
+    }
+    document.body.appendChild(f);
+  });
+}
+
+export function PrintLink({ url, image, children, small }: { url: string; image?: boolean; children: React.ReactNode; small?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button type="button" className={`nk-btn nk-btn-ghost nk-btn-sm no-print${small ? " nk-btn-xs" : ""}`} disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try { await printUrl(url, image); } catch { window.open(url, "_blank", "noopener"); }
+        setTimeout(() => setBusy(false), 1500);
+      }}>
+      {busy ? "نجهّز…" : children}
+    </button>
+  );
+}
+
+/** أزرار الطباعة لطلب: فاتورة العميل، فاتورة الشركة، والتأشيرة */
+export function PrintMenu({ id, visaFileId, visaMime, supplier, admin, party, small }: {
+  id: string; visaFileId?: string | null; visaMime?: string | null; supplier?: boolean; admin?: boolean; party?: "customer" | "supplier"; small?: boolean;
+}) {
+  const parties = admin ? (["customer", ...(supplier ? ["supplier"] : [])] as const) : party ? [party] : [];
+  return (
+    <span className="nk-print-menu">
+      {parties.map((p) => (
+        <PrintLink key={p} url={`/invoice/${id}?party=${p}`} small={small}>{admin ? (p === "customer" ? "فاتورة العميل" : "فاتورة الشركة") : "الفاتورة"}</PrintLink>
+      ))}
+      {visaFileId ? <PrintLink url={`/api/files/${visaFileId}`} image={!!visaMime && visaMime !== "application/pdf"} small={small}>التأشيرة</PrintLink> : null}
+    </span>
+  );
+}

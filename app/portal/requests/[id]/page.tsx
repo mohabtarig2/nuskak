@@ -9,6 +9,8 @@ import { PageHead } from "@/components/shell";
 import { Button, Field, FileThumb, Flash, Notice, StatusBadge } from "@/components/ui";
 import { PrintButton, Submit } from "@/components/client";
 import { RequestForm } from "@/components/request-form";
+import { PriceTag } from "@/components/price";
+import { PrintMenu } from "@/components/print";
 import { requestCancelAction, updateRequestAction } from "@/app/actions/portal";
 import { statusLabel } from "@/components/ui";
 
@@ -50,7 +52,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
       <section className="card">
         <div className="card-head">
           <StatusBadge status={r.status} reason={["returned", "rejected", "cancelled"].includes(r.status) ? r.reason : null} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded} />
-          {can(u, "wallet") && r.salePrice ? <span className="num">{money(r.salePrice, r.currency)}</span> : null}
+          {can(u, "wallet") && r.salePrice ? <span className="row" style={{ gap: 8 }}><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} /><PrintMenu id={r.id} party="customer" small /></span> : null}
         </div>
         {r.status === "returned" ? (
           <Notice tone="warning" title="الطلب مُرجع للتعديل">

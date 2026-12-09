@@ -9,13 +9,16 @@ import { Button, Field, FileThumb, Flash, Notice, StatusBadge, statusLabel } fro
 import { PrintButton, Submit } from "@/components/client";
 import { editRequestAction, editVisaAction, requestAction } from "@/app/actions/admin";
 import { VisaEditForm, VisaHistory } from "@/components/visa-panel";
-import { FileDrop } from "@/components/upload";
+import { FileDrop, VisaDrop } from "@/components/upload";
+import { PriceHistory, PriceTag } from "@/components/price";
+import { PrintMenu } from "@/components/print";
 import { ImageViewer } from "@/components/viewer";
 
 const ACTIONS: Record<string, string> = {
   submitted: "أُرسل الطلب", charged: "خُصم المبلغ", forwarded: "حُوّل للمورّد", returned: "أُرجع للعميل", resubmitted: "أعاد العميل الإرسال",
   in_umrah: "أُدخل في نظام العمرة", issued: "صدرت التأشيرة", delivered: "سُلّمت للعميل", rejected: "رُفض", cancelled: "أُلغي",
   cancel_requested: "طلب العميل الإلغاء", cancel_declined: "رُفض طلب الإلغاء", supplier_returned: "أرجعه المورّد", edited: "عدّلت الإدارة البيانات", visa_edited: "عُدّلت بيانات التأشيرة",
+  admin_issued: "أصدرت الإدارة التأشيرة", supplier_assigned: "إسناد التأشيرة لشركة", sale_price: "عُدّل سعر البيع", purchase_price: "عُدّل سعر الشراء",
 };
 
 function Hidden({ id, op }: { id: string; op: string }) {
@@ -29,12 +32,13 @@ export default async function AdminRequest({ params, searchParams }: { params: P
     include: { events: { orderBy: { createdAt: "asc" } }, account: true, supplier: true },
   });
   if (!r) notFound();
-  const [nat, files, suppliers, ledger, visaEdits] = await Promise.all([
+  const [nat, files, suppliers, ledger, visaEdits, priceEdits] = await Promise.all([
     db.nationality.findUnique({ where: { code: r.nationality } }),
     db.storedFile.findMany({ where: { id: { in: [r.passportFileId, r.photoFileId, r.visaFileId].filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
     db.account.findMany({ where: { kind: "SUPPLIER", active: true }, orderBy: { name: "asc" } }),
     db.ledgerEntry.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" }, include: { account: { select: { name: true } } } }),
     db.visaEdit.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } }),
+    db.priceEdit.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } }),
   ]);
   const mime = (fid?: string | null) => files.find((f) => f.id === fid)?.mime;
   const supplierPrices = await Promise.all(suppliers.map(async (s) => ({ ...s, price: await resolvePurchasePrice(s.id, r.nationality, "SAR") })));
@@ -43,11 +47,20 @@ export default async function AdminRequest({ params, searchParams }: { params: P
   const canReject = PRE_SUPPLIER.includes(r.status) && r.status !== "draft";
   const canCancel = !FINAL.includes(r.status) && !r.inUmrahSystem && r.status !== "draft";
   const editable = ["under_review", "supplier_returned", "returned", "awaiting_balance"].includes(r.status);
+  const canIssue = ["under_review", "supplier_returned", "in_progress"].includes(r.status) && !r.cancelRequested;
+  const canAssign = r.issuedByAdmin && (r.status === "approved" || r.status === "issued");
+  const canPrice = !["draft", "cancelled", "rejected"].includes(r.status);
+  const supplierChoices = [
+    { value: "later", label: "حدّد الشركة لاحقاً" },
+    { value: "none", label: "بدون شركة (أصدرتها نُسُكَك)" },
+    ...supplierPrices.map((s) => ({ value: s.id, label: `${s.name} — ${s.price !== null ? `${s.price} SAR` : "لا يوجد سعر شراء"}` })),
+  ];
   const profit = r.salePrice && r.purchasePrice ? Number(r.salePrice) - Number(r.purchasePrice) : null;
 
   return (
     <>
       <PageHead title={`طلب ${reqNo(r.number)}`} sub={<span dir="ltr">{r.fullName} · {r.passportNo}</span>}>
+        <PrintMenu id={r.id} visaFileId={r.visaFileId} visaMime={mime(r.visaFileId)} supplier={!!r.supplierId} admin />
         <PrintButton />
         <Button href="/admin/review" variant="ghost">قائمة المراجعة</Button>
       </PageHead>
@@ -60,8 +73,8 @@ export default async function AdminRequest({ params, searchParams }: { params: P
         </div>
         <dl className="dl">
           <dt>العميل</dt><dd><Link href={`/admin/accounts/${r.accountId}`}>{r.account.name}</Link> · {r.account.kind === "PILGRIM" ? "معتمر" : "وكيل"} · رفعه {r.createdByName}</dd>
-          <dt>سعر البيع</dt><dd className="num">{r.salePrice ? `${money(r.salePrice, r.currency)} (${r.salePriceSource ?? "—"})` : "—"}{r.charged ? " · مخصوم" : ""}{r.refunded ? " · مُسترجَع" : ""}</dd>
-          <dt>المورّد</dt><dd>{r.supplier ? <Link href={`/admin/suppliers/${r.supplier.id}`}>{r.supplier.name}</Link> : "—"}{r.purchasePrice ? <span className="num"> · شراء {money(r.purchasePrice, r.purchaseCurrency)}</span> : null}</dd>
+          <dt>سعر البيع</dt><dd><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} />{r.salePrice ? <span className="caption"> ({r.salePriceSource ?? "—"}){r.charged ? " · مخصوم من المحفظة" : ""}{r.refunded ? " · مُسترجَع" : ""}</span> : null}</dd>
+          <dt>المورّد</dt><dd>{r.supplier ? <Link href={`/admin/suppliers/${r.supplier.id}`}>{r.supplier.name}</Link> : r.supplierLater ? <span className="chip">الشركة تُحدَّد لاحقاً</span> : "—"}{r.purchasePrice ? <> · شراء <PriceTag price={r.purchasePrice} original={r.originalPurchasePrice} currency={r.purchaseCurrency} /></> : null}{r.issuedByAdmin ? <span className="chip" style={{ marginInlineStart: 6 }}>أصدرتها الإدارة</span> : null}</dd>
           {profit !== null && r.currency === r.purchaseCurrency ? <><dt>الربح</dt><dd className="num" style={{ fontWeight: 700 }}>{money(profit, r.currency)}</dd></> : null}
           <dt>أُرسل</dt><dd>{dateTime(r.submittedAt)}</dd>
           {r.inUmrahSystem ? <><dt>نظام العمرة</dt><dd>{dateTime(r.inUmrahAt)} · {r.inUmrahByName}</dd></> : null}
@@ -74,7 +87,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
       </section>
 
       {/* ── القرارات ── */}
-      {atReview || r.cancelRequested || r.status === "issued" || canCancel ? (
+      {atReview || r.cancelRequested || r.status === "issued" || canCancel || canIssue || canAssign ? (
         <section className="card stack">
           <h2>القرار</h2>
 
@@ -109,6 +122,34 @@ export default async function AdminRequest({ params, searchParams }: { params: P
               <span>التأشيرة صادرة. راجع الملف ثم سلّمها للعميل.</span>
               <Submit>سلّم للعميل</Submit>
             </form>
+          ) : null}
+
+          {canAssign ? (
+            <form action={requestAction} className="stack">
+              <Hidden id={r.id} op="assign" />
+              <Field label="التأشيرة من أي شركة؟" name="supplierChoice" defaultValue={r.supplierId ?? (r.supplierLater ? "later" : "none")} search options={supplierChoices}
+                hint="الإسناد يخصم سعر الشراء من حساب الشركة، وتظهر لها التأشيرة للعلم." />
+              <div><Submit variant="secondary">احفظ الإسناد</Submit></div>
+            </form>
+          ) : null}
+
+          {canIssue ? (
+            <details className="box">
+              <summary>أصدر التأشيرة بنفسي (لو الشركة ما رفعتها)</summary>
+              <form action={requestAction} className="stack">
+                <Hidden id={r.id} op="issue" />
+                <VisaDrop name="visaFile" label="ملف التأشيرة" required hint="PDF أو صورة — نقرأ منها الرقم والتاريخين تلقائياً." />
+                <div className="grid g3">
+                  <Field label="رقم التأشيرة" name="visaNumber" required ltr autoComplete="off" />
+                  <Field label="تاريخ الإصدار" name="visaIssuedAt" type="date" />
+                  <Field label="صالحة حتى" name="visaExpiresAt" type="date" required />
+                </div>
+                <Field label="التأشيرة من أي شركة؟" name="supplierChoice" defaultValue={r.supplierId ?? "later"} search options={supplierChoices}
+                  hint="تقدر تحدد الشركة الآن أو بعدين. الإسناد يخصم سعر الشراء من حسابها." />
+                <p className="caption">التأشيرة تصل العميل «مقبولة» مباشرة، ويُسجَّل أن الإدارة رفعتها.</p>
+                <div><Submit confirm="تصدر التأشيرة وترسلها للعميل؟ تأكد من الرقم والتواريخ.">أصدر التأشيرة</Submit></div>
+              </form>
+            </details>
           ) : null}
 
           {atReview ? (
@@ -229,6 +270,33 @@ export default async function AdminRequest({ params, searchParams }: { params: P
           ) : null}
         </section>
       </div>
+
+      {canPrice ? (
+        <details className="box">
+          <summary>عدّل السعر يدوياً</summary>
+          <div className="grid g2">
+            {r.salePrice ? (
+              <form action={requestAction} className="stack">
+                <Hidden id={r.id} op="sale_price" />
+                <Field label={`سعر البيع للعميل (${r.currency})`} name="amount" type="number" step="0.01" min="0" defaultValue={String(r.salePrice)} required
+                  hint={r.charged && !r.refunded ? "الفرق يرجع لمحفظة العميل أو يُخصم منها." : "المبلغ لم يُخصم بعد — يُخصم بالسعر الجديد."} />
+                <Field label="السبب" name="reason" required />
+                <div><Submit variant="secondary" confirm="تعدّل سعر البيع؟">احفظ سعر البيع</Submit></div>
+              </form>
+            ) : null}
+            {r.purchasePrice ? (
+              <form action={requestAction} className="stack">
+                <Hidden id={r.id} op="purchase_price" />
+                <Field label={`سعر الشراء من ${r.supplier?.name ?? "الشركة"} (${r.purchaseCurrency})`} name="amount" type="number" step="0.01" min="0" defaultValue={String(r.purchasePrice)} required hint="الفرق يُسوّى في حساب الشركة. لا يظهر للعميل." />
+                <Field label="السبب" name="reason" required />
+                <div><Submit variant="secondary" confirm="تعدّل سعر الشراء؟">احفظ سعر الشراء</Submit></div>
+              </form>
+            ) : null}
+          </div>
+          <p className="caption">لو السعر الجديد أقل من الأصلي، يظهر للعميل «مخصوم … من السعر الأصلي». كل تعديل يُسجَّل بسببه.</p>
+          <PriceHistory edits={priceEdits} />
+        </details>
+      ) : null}
 
       <details className="box">
         <summary>تعويض يدوي للعميل</summary>

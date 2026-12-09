@@ -175,6 +175,15 @@ export async function processAwaiting(accountId: string) {
 
 // ─── الإدارة ──────────────────────────────────────
 
+/** يربط الطلب بمورّد بسعر الشراء من جدول أسعاره (ويلغي ربط المورّد السابق إن وُجد) */
+async function chargeSupplier(tx: Tx, r: VisaRequest, supplierId: string, actor: Actor): Promise<Prisma.VisaRequestUpdateInput> {
+  const price = await resolvePurchasePrice(supplierId, r.nationality, "SAR");
+  need(price !== null, `لا يوجد سعر شراء لهذا المورّد لجنسية ${r.nationality}. أضفه من شاشة الأسعار.`);
+  if (r.supplierId) await reversePurchase(tx, r, actor, `نُقل إلى مورّد آخر — ${reqNo(r.number)}`);
+  await addEntry(tx, { accountId: supplierId, currency: "SAR", amount: -price, type: "PURCHASE", requestId: r.id, actorName: actor.name, note: reqNo(r.number) });
+  return { purchasePrice: new Prisma.Decimal(price), purchaseCurrency: "SAR", originalPurchasePrice: null };
+}
+
 export async function adminForward(id: string, supplierId: string, actor: Actor) {
   return db.$transaction(async (tx) => {
     const r = await load(tx, id);
@@ -184,13 +193,7 @@ export async function adminForward(id: string, supplierId: string, actor: Actor)
     need(supplier, "اختر مورّداً مفعّلاً.");
     const changed = r.supplierId !== supplierId;
     let data: Prisma.VisaRequestUpdateInput = { status: "in_progress", forwardedAt: new Date(), supplier: { connect: { id: supplierId } } };
-    if (changed) {
-      const price = await resolvePurchasePrice(supplierId, r.nationality, "SAR");
-      need(price !== null, `لا يوجد سعر شراء لهذا المورّد لجنسية ${r.nationality}. أضفه من شاشة الأسعار.`);
-      if (r.supplierId) await reversePurchase(tx, r, actor, `نُقل إلى مورّد آخر — ${reqNo(r.number)}`);
-      await addEntry(tx, { accountId: supplierId, currency: "SAR", amount: -price, type: "PURCHASE", requestId: r.id, actorName: actor.name, note: reqNo(r.number) });
-      data = { ...data, purchasePrice: new Prisma.Decimal(price), purchaseCurrency: "SAR" };
-    }
+    if (changed) data = { ...data, ...(await chargeSupplier(tx, r, supplierId, actor)) };
     await tx.visaRequest.update({ where: { id }, data });
     await event(tx, r, "in_progress", "forwarded", actor, `حُوّل إلى ${supplier.name}`, true);
     if (r.status === "under_review") await notify(tx, r.accountId, `طلبك ${reqNo(r.number)} قيد الإجراء`, r.fullName, `/portal/requests/${r.id}`);
@@ -459,4 +462,92 @@ export async function supplierReturn(id: string, supplierId: string, reason: str
 /** الأحداث التي يراها العميل: بدون أي إشارة للمورّد */
 export function customerEvents<T extends { internal: boolean; actorKind: string; actorName: string }>(events: T[]) {
   return events.filter((e) => !e.internal).map((e) => (e.actorKind === "supplier" || e.actorKind === "admin" ? { ...e, actorName: "نُسُكَك" } : e));
+}
+
+// ─── إصدار الإدارة وإسناده لشركة ─────────────────
+
+/** "later" = تُسند لشركة بعدين · "none" = بدون شركة · غير ذلك = معرّف المورّد */
+export type SupplierChoice = "later" | "none" | string;
+
+async function setSupplier(tx: Tx, r: VisaRequest, choice: SupplierChoice, actor: Actor) {
+  if (choice === "later" || choice === "none") {
+    if (r.supplierId) await reversePurchase(tx, r, actor, `أُلغي الإسناد — ${reqNo(r.number)}`);
+    await tx.visaRequest.update({ where: { id: r.id }, data: { supplierId: null, purchasePrice: null, purchaseCurrency: null, originalPurchasePrice: null, supplierLater: choice === "later" } });
+    return null;
+  }
+  const supplier = await tx.account.findFirst({ where: { id: choice, kind: "SUPPLIER", active: true } });
+  need(supplier, "اختر شركة مفعّلة.");
+  const data = r.supplierId === choice ? {} : await chargeSupplier(tx, r, choice, actor);
+  await tx.visaRequest.update({ where: { id: r.id }, data: { ...data, supplier: { connect: { id: choice } }, supplierLater: false, forwardedAt: r.forwardedAt ?? new Date() } });
+  if (r.supplierId !== choice) await notify(tx, choice, `أُسندت لك تأشيرة ${reqNo(r.number)}`, `${r.fullName} — رفعتها نُسُكَك بالنيابة عنكم`, `/supplier/requests/${r.id}`);
+  return supplier.name;
+}
+
+/** الإدارة ترفع التأشيرة بنفسها (لو الشركة ما رفعتها) — تصل العميل مقبولة مباشرة */
+export async function adminIssue(id: string, visa: { fileId: string; number: string; issuedAt: Date | null; expiresAt: Date | null; ocr?: VisaOcr | null }, choice: SupplierChoice, actor: Actor) {
+  need(visa.number.trim(), "رقم التأشيرة إلزامي.");
+  need(visa.expiresAt, "تاريخ انتهاء التأشيرة إلزامي.");
+  checkVisaDates(visa.issuedAt, visa.expiresAt);
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    need(["under_review", "supplier_returned", "in_progress"].includes(r.status), "لا يمكن إصدار التأشيرة في حالة الطلب الحالية.");
+    need(!r.cancelRequested, "على الطلب طلب إلغاء معلّق. قرّر فيه أولاً.");
+    const name = await setSupplier(tx, r, choice, actor);
+    await tx.visaRequest.update({
+      where: { id },
+      data: { status: "approved", issuedByAdmin: true, visaFileId: visa.fileId, visaNumber: visa.number.trim(), visaIssuedAt: visa.issuedAt, visaExpiresAt: visa.expiresAt, inUmrahSystem: true, inUmrahAt: r.inUmrahAt ?? new Date(), inUmrahByName: r.inUmrahByName ?? actor.name },
+    });
+    await logVisaEdits(tx, id, {}, { visaNumber: visa.number.trim(), visaIssuedAt: isoOf(visa.issuedAt), visaExpiresAt: isoOf(visa.expiresAt) }, actor, visa.ocr);
+    await event(tx, r, "approved", "issued", actor);
+    await event(tx, r, null, "admin_issued", actor, name ? `أصدرتها الإدارة بالنيابة عن ${name}` : choice === "later" ? "أصدرتها الإدارة — الشركة تُحدَّد لاحقاً" : "أصدرتها الإدارة — بدون شركة", true);
+    await notify(tx, r.accountId, `تأشيرة ${reqNo(r.number)} مقبولة`, r.fullName, `/portal/requests/${r.id}`);
+  });
+}
+
+/** إسناد تأشيرة أصدرتها الإدارة لشركة (أو إلغاء الإسناد) بعد الإصدار */
+export async function adminAssignSupplier(id: string, choice: SupplierChoice, actor: Actor) {
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    need(r.issuedByAdmin && (r.status === "approved" || r.status === "issued"), "الإسناد متاح للتأشيرات التي أصدرتها الإدارة.");
+    const name = await setSupplier(tx, r, choice, actor);
+    await event(tx, r, null, "supplier_assigned", actor, name ? `أُسندت إلى ${name}` : choice === "later" ? "الشركة تُحدَّد لاحقاً" : "بدون شركة", true);
+  });
+}
+
+// ─── تعديل السعر يدوياً ───────────────────────────
+
+/**
+ * kind=sale: سعر البيع للعميل — الفرق يرجع لمحفظته أو يُخصم منها (لو كان مخصوماً).
+ * kind=purchase: سعر الشراء من الشركة — الفرق يُسوّى في حسابها.
+ * السعر الأصلي يُحفظ أول مرة، وكل تعديل يُسجَّل مع سببه.
+ */
+export async function setPrice(id: string, kind: "sale" | "purchase", amount: number, reason: string, actor: Actor) {
+  need(reason.trim(), "اكتب سبب تعديل السعر.");
+  need(Number.isFinite(amount) && amount >= 0, "أدخل سعراً صحيحاً.");
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    need(!["draft", "cancelled", "rejected"].includes(r.status), "لا يمكن تعديل السعر في حالة الطلب الحالية.");
+    const sale = kind === "sale";
+    const old = sale ? r.salePrice : r.purchasePrice;
+    const cur = sale ? r.currency : r.purchaseCurrency;
+    need(old !== null && cur, sale ? "الطلب بدون سعر بيع." : "الطلب غير مسند لشركة.");
+    const next = new Prisma.Decimal(amount.toFixed(2));
+    if (next.equals(old)) return false;
+    const diff = new Prisma.Decimal(old).minus(next); // موجب = تخفيض
+    const note = `تعديل السعر ${reqNo(r.number)}: ${old} ← ${next} — ${reason.trim()}`;
+    if (sale && r.charged && !r.refunded) {
+      await lockAccount(tx, r.accountId);
+      if (diff.isNegative()) need((await balanceOf(tx, r.accountId, cur)) >= diff.neg().toNumber(), "رصيد العميل لا يكفي لخصم الزيادة.");
+      await addEntry(tx, { accountId: r.accountId, currency: cur, amount: diff, type: "ADJUSTMENT", requestId: r.id, actorName: actor.name, note });
+    }
+    if (!sale) await addEntry(tx, { accountId: r.supplierId!, currency: cur, amount: diff, type: "PURCHASE", requestId: r.id, actorName: actor.name, note });
+    await tx.visaRequest.update({
+      where: { id },
+      data: sale ? { salePrice: next, originalSalePrice: r.originalSalePrice ?? old } : { purchasePrice: next, originalPurchasePrice: r.originalPurchasePrice ?? old },
+    });
+    await tx.priceEdit.create({ data: { requestId: id, kind, currency: cur, oldValue: old, newValue: next, reason: reason.trim(), actorName: actor.name } });
+    await event(tx, r, null, sale ? "sale_price" : "purchase_price", actor, note, true);
+    if (sale && diff.isPositive()) await notify(tx, r.accountId, `خصم على طلب ${reqNo(r.number)}`, `السعر صار ${next} ${cur} بدل ${old}`, `/portal/requests/${r.id}`);
+    return true;
+  });
 }

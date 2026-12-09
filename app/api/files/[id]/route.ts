@@ -30,7 +30,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       "Content-Type": f.mime,
       "Content-Length": String(f.size),
       "Content-Disposition": `${download ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(f.name)}`,
-      "Cache-Control": "private, max-age=300",
+      // لا تخزين: الملف يُفحص صاحبه في كل طلب (وإلا يبقى ظاهراً من الكاش بعد الخروج أو بحساب آخر)
+      "Cache-Control": "private, no-store",
+      Vary: "Cookie",
       "X-Content-Type-Options": "nosniff",
     },
   });

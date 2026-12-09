@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { actorName, hashPassword, randomPassword, requireAdmin } from "@/lib/auth";
 import {
-  adminDeliver, adminForward, adminReject, adminReturn, cancelRequest, compensate, editVisa, processAwaiting, resolveCancelRequest, RETURNABLE_FIELDS, RuleError, type VisaOcr,
+  adminAssignSupplier, adminDeliver, adminForward, adminIssue, setPrice, adminReject, adminReturn, cancelRequest, compensate, editVisa, processAwaiting, resolveCancelRequest, RETURNABLE_FIELDS, RuleError, type VisaOcr,
 } from "@/lib/requests";
 import { addEntry } from "@/lib/wallet";
 import { membershipConflict, priceEditConflicts } from "@/lib/pricing";
@@ -57,6 +57,22 @@ export async function requestAction(fd: FormData) {
       case "cancel_decline":
         await resolveCancelRequest(id, false, str(fd.get("response")), actor);
         return "رُفض طلب الإلغاء.";
+      case "issue": {
+        const r = await db.visaRequest.findUniqueOrThrow({ where: { id } });
+        const fileId = await takeFile(fd, "visaFile", { owner: null, moveTo: r.accountId, label: "ملف التأشيرة", pdf: true, required: true });
+        let ocr: VisaOcr | null = null;
+        try { ocr = JSON.parse(str(fd.get("visaOcr")) || "null"); } catch { ocr = null; }
+        await adminIssue(id, { fileId: fileId!, number: str(fd.get("visaNumber")), issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt: parseDate(fd.get("visaExpiresAt")), ocr }, str(fd.get("supplierChoice")) || "later", actor);
+        return "صدرت التأشيرة ووصلت العميل.";
+      }
+      case "assign":
+        await adminAssignSupplier(id, str(fd.get("supplierChoice")) || "later", actor);
+        return "حُفظ إسناد التأشيرة.";
+      case "sale_price":
+      case "purchase_price": {
+        const changed = await setPrice(id, op === "sale_price" ? "sale" : "purchase", Number(str(fd.get("amount"))), str(fd.get("reason")), actor);
+        return changed ? "عُدّل السعر وسُوّي الفرق في الحساب." : "السعر لم يتغير.";
+      }
       case "deliver":
         await adminDeliver(id, actor);
         return "سُلّمت التأشيرة للعميل.";

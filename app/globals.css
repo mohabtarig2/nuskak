@@ -435,3 +435,24 @@ select.nk-input { appearance: none; -webkit-appearance: none; padding-inline-end
   .nk-drop-cam { display: inline-flex !important; }
 }
 .nk-crop-guide { background: #D9A85222; color: #F3EBDD; border-block: 1px solid #D9A85255; padding: 8px 16px; font-size: 14px; text-align: center; position: relative; z-index: 2; }
+
+/* السعر بعد الخصم */
+.nk-price { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nk-price s { color: var(--ink-muted); }
+.chip-success { background: var(--success-soft); color: var(--success); }
+
+/* أدوات الجداول: التاريخ، التنزيل، الصفحات، الطباعة */
+.nk-daterange { display: inline-flex; align-items: center; gap: 8px; border: 0; padding: 0; margin: 0; flex-wrap: wrap; }
+.nk-daterange legend { float: inline-start; margin-inline-end: 4px; padding: 0; }
+.nk-daterange label { display: inline-flex; align-items: center; gap: 4px; }
+.nk-daterange .nk-input { width: auto; max-width: 170px; }
+.nk-export { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-bottom: var(--space-3); }
+.nk-export > .caption { margin-inline-end: auto; }
+.nk-pager { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: var(--space-4); }
+.nk-pager a, .nk-pager [aria-current], .nk-pager .is-off { min-width: 34px; height: 34px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); border: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+.nk-pager [aria-current] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); font-weight: 700; }
+.nk-pager .is-off { color: var(--ink-muted); opacity: .5; }
+.nk-pager-group { display: inline-flex; align-items: center; gap: 6px; }
+.nk-pager > .caption { margin-inline-start: auto; }
+.nk-print-menu { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.nk-btn-xs { height: 28px; padding: 0 8px; font-size: 12px; }
