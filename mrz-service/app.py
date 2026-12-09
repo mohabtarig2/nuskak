@@ -34,6 +34,14 @@ def clean(value):
     return " ".join(text.split()) or None
 
 
+def clean_name(value):
+    """OCR يقرأ < في الحشو أحياناً كحرف (K غالباً): «MOHAB<K<<<» ← نحذف الحروف المنفردة."""
+    text = clean(value)
+    if not text:
+        return None
+    return " ".join(w for w in text.split() if len(w) > 1) or None
+
+
 @app.get("/health")
 def health():
     return {"ok": True}
@@ -98,8 +106,8 @@ def read(req: ReadRequest):
         "fields": {
             "document_type": clean(d.get("type")),
             "issuing_country": clean(d.get("country")),
-            "surname": clean(d.get("surname")),
-            "given_names": clean(d.get("names")),
+            "surname": clean_name(d.get("surname")),
+            "given_names": clean_name(d.get("names")),
             "passport_number": clean(d.get("number")),
             "nationality": clean(d.get("nationality")),
             "date_of_birth": d.get("date_of_birth"),  # YYMMDD
