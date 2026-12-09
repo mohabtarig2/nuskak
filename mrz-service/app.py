@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from fallback import read_fallback
 from viz import read_viz
+from visa import read_visa
 
 app = FastAPI()
 POOL = ThreadPoolExecutor(max_workers=4)
@@ -118,3 +119,19 @@ def read(req: ReadRequest):
         },
         "viz": viz,
     }
+
+
+@app.post("/visa")
+def visa(req: ReadRequest):
+    """رقم التأشيرة وتاريخا الإصدار والانتهاء من ملف التأشيرة (PDF أو صورة)."""
+    raw = req.image_base64.split(",", 1)[-1]
+    try:
+        data = base64.b64decode(raw)
+    except Exception:
+        return {"found": False, "error": "bad_base64"}
+    try:
+        out = read_visa(data, req.mime_type or "")
+    except Exception as exc:
+        return {"found": False, "error": f"read_failed: {exc}"}
+    fields = {k: out[k] for k in ("visa_number", "issued_at", "expires_at") if k in out}
+    return {"found": bool(fields), "fields": fields}

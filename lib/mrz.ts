@@ -134,3 +134,24 @@ export async function readPassport(data: Buffer, mime: string, natNames: Record<
   ];
   return { valid: !!r.valid, fields: out, unsure };
 }
+
+/** رقم التأشيرة وتاريخاها من ملف التأشيرة (PDF أو صورة). null = الخدمة غير متاحة */
+export async function readVisa(data: Buffer, mime: string): Promise<{ visaNumber?: string; visaIssuedAt?: string; visaExpiresAt?: string } | null> {
+  if (!URL_) return null;
+  try {
+    const res = await fetch(`${URL_}/visa`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image_base64: data.toString("base64"), mime_type: mime }), signal: AbortSignal.timeout(60000),
+    });
+    if (!res.ok) return null;
+    const r = (await res.json()) as { fields?: { visa_number?: string; issued_at?: string; expires_at?: string } };
+    const f = r.fields ?? {};
+    const out: { visaNumber?: string; visaIssuedAt?: string; visaExpiresAt?: string } = {};
+    if (f.visa_number) out.visaNumber = f.visa_number;
+    if (f.issued_at) out.visaIssuedAt = f.issued_at;
+    if (f.expires_at) out.visaExpiresAt = f.expires_at;
+    return out;
+  } catch {
+    return null;
+  }
+}

@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { actorName, hashPassword, randomPassword, requireAdmin } from "@/lib/auth";
 import {
-  adminDeliver, adminForward, adminReject, adminReturn, cancelRequest, compensate, processAwaiting, resolveCancelRequest, RETURNABLE_FIELDS, RuleError,
+  adminDeliver, adminForward, adminReject, adminReturn, cancelRequest, compensate, editVisa, processAwaiting, resolveCancelRequest, RETURNABLE_FIELDS, RuleError, type VisaOcr,
 } from "@/lib/requests";
 import { addEntry } from "@/lib/wallet";
 import { membershipConflict, priceEditConflicts } from "@/lib/pricing";
@@ -101,6 +101,20 @@ export async function editRequestAction(fd: FormData) {
     await db.visaRequest.update({ where: { id }, data: { ...data, fieldSources: sources } });
     await db.statusEvent.create({ data: { requestId: id, action: "edited", reason: `عُدّل: ${changed.join("، ")}`, actorName: actor.name, actorKind: "admin", internal: true } });
     return "حُفظت التعديلات.";
+  });
+}
+
+/** تعديل بيانات تأشيرة صادرة — كل تغيير يدخل سجل التأشيرة */
+export async function editVisaAction(fd: FormData) {
+  const { actor } = await admin();
+  const id = str(fd.get("id"));
+  await run(`/admin/requests/${id}`, async () => {
+    const r = await db.visaRequest.findUniqueOrThrow({ where: { id } });
+    const fileId = await takeFile(fd, "visaFile", { owner: null, moveTo: r.accountId, label: "ملف التأشيرة", pdf: true });
+    let ocr: VisaOcr | null = null;
+    try { ocr = JSON.parse(str(fd.get("visaOcr")) || "null"); } catch { ocr = null; }
+    await editVisa(id, { number: str(fd.get("visaNumber")), issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt: parseDate(fd.get("visaExpiresAt")), fileId, ocr }, actor);
+    return "حُفظ تعديل التأشيرة.";
   });
 }
 

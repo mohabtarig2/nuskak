@@ -7,14 +7,15 @@ import { resolvePurchasePrice } from "@/lib/pricing";
 import { PageHead } from "@/components/shell";
 import { Button, Field, FileThumb, Flash, Notice, StatusBadge, statusLabel } from "@/components/ui";
 import { PrintButton, Submit } from "@/components/client";
-import { editRequestAction, requestAction } from "@/app/actions/admin";
+import { editRequestAction, editVisaAction, requestAction } from "@/app/actions/admin";
+import { VisaEditForm, VisaHistory } from "@/components/visa-panel";
 import { FileDrop } from "@/components/upload";
 import { ImageViewer } from "@/components/viewer";
 
 const ACTIONS: Record<string, string> = {
   submitted: "أُرسل الطلب", charged: "خُصم المبلغ", forwarded: "حُوّل للمورّد", returned: "أُرجع للعميل", resubmitted: "أعاد العميل الإرسال",
   in_umrah: "أُدخل في نظام العمرة", issued: "صدرت التأشيرة", delivered: "سُلّمت للعميل", rejected: "رُفض", cancelled: "أُلغي",
-  cancel_requested: "طلب العميل الإلغاء", cancel_declined: "رُفض طلب الإلغاء", supplier_returned: "أرجعه المورّد", edited: "عدّلت الإدارة البيانات",
+  cancel_requested: "طلب العميل الإلغاء", cancel_declined: "رُفض طلب الإلغاء", supplier_returned: "أرجعه المورّد", edited: "عدّلت الإدارة البيانات", visa_edited: "عُدّلت بيانات التأشيرة",
 };
 
 function Hidden({ id, op }: { id: string; op: string }) {
@@ -28,11 +29,12 @@ export default async function AdminRequest({ params, searchParams }: { params: P
     include: { events: { orderBy: { createdAt: "asc" } }, account: true, supplier: true },
   });
   if (!r) notFound();
-  const [nat, files, suppliers, ledger] = await Promise.all([
+  const [nat, files, suppliers, ledger, visaEdits] = await Promise.all([
     db.nationality.findUnique({ where: { code: r.nationality } }),
     db.storedFile.findMany({ where: { id: { in: [r.passportFileId, r.photoFileId, r.visaFileId].filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
     db.account.findMany({ where: { kind: "SUPPLIER", active: true }, orderBy: { name: "asc" } }),
     db.ledgerEntry.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" }, include: { account: { select: { name: true } } } }),
+    db.visaEdit.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } }),
   ]);
   const mime = (fid?: string | null) => files.find((f) => f.id === fid)?.mime;
   const supplierPrices = await Promise.all(suppliers.map(async (s) => ({ ...s, price: await resolvePurchasePrice(s.id, r.nationality, "SAR") })));
@@ -195,11 +197,13 @@ export default async function AdminRequest({ params, searchParams }: { params: P
               <dt>المهنة</dt><dd>{r.occupation}</dd>
               <dt>الحالة الاجتماعية</dt><dd>{r.maritalStatus}</dd>
               <dt>البريد / الهاتف</dt><dd dir="ltr" style={{ textAlign: "right" }}>{r.email} · {r.phone}</dd>
-              {r.visaNumber ? <><dt>التأشيرة</dt><dd className="num">{r.visaNumber} · {dateOnly(r.visaIssuedAt)} → {dateOnly(r.visaExpiresAt)}</dd></> : null}
+              {r.visaNumber ? <><dt>رقم التأشيرة</dt><dd className="num">{r.visaNumber}</dd><dt>إصدار / انتهاء التأشيرة</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></> : null}
             </dl>
           )}
           </div>
           <p className="caption">الإقرار: {r.eligAck ? `لم يُرحَّل: ${r.eligDeported === false ? "نعم" : "لا"} · لا تأشيرة سارية: ${r.eligActiveVisa === false ? "نعم" : "لا"} — ${r.eligByName}${r.eligAgencyName ? ` (${r.eligAgencyName})` : ""} · ${dateTime(r.eligAt)}` : "—"}</p>
+          {r.visaFileId && (r.status === "issued" || r.status === "approved") ? <VisaEditForm r={r} action={editVisaAction} hidden={{ id: r.id }} /> : null}
+          <VisaHistory edits={visaEdits} />
         </section>
 
         <section className="card narrow stack">

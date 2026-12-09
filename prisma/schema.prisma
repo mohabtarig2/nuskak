@@ -300,6 +300,7 @@ model VisaRequest {
   updatedAt        DateTime      @updatedAt
 
   events           StatusEvent[]
+  visaEdits        VisaEdit[]
 
   @@index([accountId, status])
   @@index([passportNo])
@@ -319,6 +320,23 @@ model StatusEvent {
   actorKind   String         // admin | customer | supplier | system
   internal    Boolean        @default(false) // لا يظهر للعميل (فيه ذكر للمورّد)
   createdAt   DateTime       @default(now())
+}
+
+/** سجل كل تعديل على بيانات التأشيرة: القيمة القديمة والجديدة، ومن غيّرها، وهل قُرئت آلياً أم كُتبت يدوياً */
+model VisaEdit {
+  id          String      @id @default(cuid())
+  requestId   String
+  request     VisaRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  field       String      // visaNumber | visaIssuedAt | visaExpiresAt | visaFileId
+  oldValue    String?
+  newValue    String?
+  source      String      // ocr (قُرئ من الملف كما هو) | manual (كُتب أو عُدّل يدوياً)
+  note        String?
+  actorName   String
+  actorKind   String      // supplier | admin
+  createdAt   DateTime    @default(now())
+
+  @@index([requestId, createdAt])
 }
 
 // ─── المحفظة والحسابات المالية (القسمان 4 و 6) ──────

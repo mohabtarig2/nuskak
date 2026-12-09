@@ -313,6 +313,60 @@ export function PassportDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
   );
 }
 
+const VISA_LABELS: Record<string, string> = { visaNumber: "رقم التأشيرة", visaIssuedAt: "تاريخ الإصدار", visaExpiresAt: "تاريخ الانتهاء" };
+
+/**
+ * رفع ملف التأشيرة + قراءة رقمها وتاريخيها آلياً لتعبئة الحقول (تبقى قابلة للتعديل).
+ * القيم المقروءة تُرسل في visaOcr حتى يعرف السجل ما عُدّل يدوياً.
+ */
+export function VisaDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
+  const box = useRef<HTMLDivElement>(null);
+  const [read, setRead] = useState<Read>({ status: "idle" });
+  const [ocr, setOcr] = useState("");
+
+  async function onUploaded(f: { id: string; mime: string }) {
+    setRead({ status: "reading" });
+    setOcr("");
+    try {
+      const res = await fetch("/api/visa/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileId: f.id }) });
+      const r = await res.json();
+      if (r.status !== "ok") {
+        return setRead({ status: "fail", msg: r.status === "offline" ? "خدمة القراءة التلقائية غير متاحة الآن. أدخل الرقم والتواريخ يدوياً." : "ما قدرنا نقرأ رقم التأشيرة وتواريخها من الملف. أدخلها يدوياً." });
+      }
+      const form = box.current?.closest("form");
+      if (!form) return;
+      const filled: string[] = [];
+      for (const [k, v] of Object.entries(r.fields as Record<string, string>)) {
+        const el = form.elements.namedItem(k);
+        if (!(el instanceof HTMLInputElement) || el.disabled) continue;
+        el.value = v;
+        el.dispatchEvent(new Event("nk:set"));
+        el.closest(".nk-field")?.classList.add("is-ocr");
+        filled.push(k);
+      }
+      setOcr(JSON.stringify(r.fields));
+      setRead({ status: "ok", filled, unsure: [], skipped: [] });
+    } catch {
+      setRead({ status: "fail", msg: "تعذّرت القراءة التلقائية. أدخل الرقم والتواريخ يدوياً." });
+    }
+  }
+
+  return (
+    <div ref={box} className="stack-6">
+      <FileDrop {...p} kind="visa" onUploaded={onUploaded} onCleared={() => { setRead({ status: "idle" }); setOcr(""); }} />
+      <input type="hidden" name="visaOcr" value={ocr} />
+      {read.status === "reading" ? <div className="nk-notice nk-notice-info" role="status"><div className="nk-notice-title"><span className="spin" aria-hidden /> نقرأ بيانات التأشيرة…</div></div> : null}
+      {read.status === "fail" ? <div className="nk-notice nk-notice-warning" role="status"><div className="nk-notice-body">{read.msg}</div></div> : null}
+      {read.status === "ok" ? (
+        <div className="nk-notice nk-notice-success" role="status">
+          <div className="nk-notice-title">قرأنا من التأشيرة: {read.filled.map((k) => VISA_LABELS[k] ?? k).join("، ")}</div>
+          <div className="nk-notice-body">قارنها بالملف قبل الإرسال. لو في قيمة غلط عدّلها في الحقل، والتعديل يتسجّل في سجل التأشيرة.</div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function UploadIcon() {
   return (
     <svg className="nk-drop-icon" viewBox="0 0 24 24" width="32" height="32" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">

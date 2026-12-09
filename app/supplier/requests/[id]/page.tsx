@@ -6,7 +6,8 @@ import { PageHead } from "@/components/shell";
 import { Button, Field, FileThumb, Flash, Notice, StatusBadge } from "@/components/ui";
 import { PrintButton, Submit } from "@/components/client";
 import { supplierAction } from "@/app/actions/supplier";
-import { FileDrop } from "@/components/upload";
+import { VisaDrop } from "@/components/upload";
+import { VisaEditForm, VisaHistory } from "@/components/visa-panel";
 import { ImageViewer } from "@/components/viewer";
 
 function Op({ id, op }: { id: string; op: string }) {
@@ -18,9 +19,10 @@ export default async function SupplierRequest({ params, searchParams }: { params
   const u = await requireSupplier();
   const r = await db.visaRequest.findFirst({ where: { id, supplierId: u.account.id } });
   if (!r) notFound();
-  const [nat, files] = await Promise.all([
+  const [nat, files, visaEdits] = await Promise.all([
     db.nationality.findUnique({ where: { code: r.nationality } }),
     db.storedFile.findMany({ where: { id: { in: [r.passportFileId, r.photoFileId, r.visaFileId].filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
+    db.visaEdit.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } }),
   ]);
   const mime = (fid?: string | null) => files.find((f) => f.id === fid)?.mime;
   const active = r.status === "in_progress";
@@ -42,6 +44,8 @@ export default async function SupplierRequest({ params, searchParams }: { params
         {r.cancelRequested && active ? <Notice tone="warning" title="العميل طلب الإلغاء">لا تُدخله في نظام العمرة قبل قرار نُسُكَك.</Notice> : null}
         {r.inUmrahSystem ? <p className="caption">أُدخل في نظام العمرة: {dateTime(r.inUmrahAt)} · {r.inUmrahByName}</p> : null}
         {r.visaNumber ? <dl className="dl"><dt>رقم التأشيرة</dt><dd className="num">{r.visaNumber}</dd><dt>الإصدار / الانتهاء</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></dl> : null}
+        {r.visaFileId && (r.status === "issued" || r.status === "approved") ? <VisaEditForm r={r} action={supplierAction} hidden={{ id: r.id, op: "editVisa" }} /> : null}
+        <VisaHistory edits={visaEdits} />
       </section>
 
       {active ? (
@@ -59,12 +63,12 @@ export default async function SupplierRequest({ params, searchParams }: { params
             <Op id={r.id} op="issue" />
             <div>
               <h3>صدرت التأشيرة؟ ارفعها وأرسلها</h3>
-              <p className="caption">مرحلة تجريبية: الرفع يدوي إلى أن يُفعَّل الربط الآلي (API). ارفع الملف، أكمل الرقم والتواريخ، ثم اضغط «أرسل التأشيرة».</p>
+              <p className="caption">ارفع ملف التأشيرة: نقرأ منه الرقم وتاريخي الإصدار والانتهاء ونعبّئها. راجعها وعدّل لو لزم، ثم اضغط «أرسل التأشيرة».</p>
             </div>
-            <FileDrop name="visaFile" kind="visa" label="ملف التأشيرة" required hint="PDF أو صورة واضحة للتأشيرة — حتى 8 ميجا." />
+            <VisaDrop name="visaFile" label="ملف التأشيرة" required hint="PDF أو صورة واضحة للتأشيرة — حتى 8 ميجا. نقرأ منها الرقم والتواريخ تلقائياً." />
             <div className="grid g3">
               <Field label="رقم التأشيرة" name="visaNumber" required ltr autoComplete="off" />
-              <Field label="تاريخ الإصدار" name="visaIssuedAt" type="date" defaultValue={isoDate(new Date())} />
+              <Field label="تاريخ الإصدار" name="visaIssuedAt" type="date" />
               <Field label="صالحة حتى" name="visaExpiresAt" type="date" required />
             </div>
             <p className="caption">الإرسال يسجّل الطلب في نظام العمرة تلقائياً لو لم يُسجَّل، ويُخطَر العميل فوراً.</p>

@@ -14,7 +14,7 @@ import { statusLabel } from "@/components/ui";
 
 const ACTIONS: Record<string, string> = {
   submitted: "أُرسل الطلب", charged: "اكتمل الرصيد وخُصم المبلغ", forwarded: "قيد الإجراء", returned: "أُرجع للتعديل", resubmitted: "أُعيد الإرسال",
-  in_umrah: "قُدِّم رسمياً", issued: "صدرت التأشيرة", delivered: "سُلّمت التأشيرة", rejected: "رُفض الطلب", cancelled: "أُلغي الطلب",
+  in_umrah: "قُدِّم رسمياً", issued: "صدرت التأشيرة", visa_edited: "حُدّثت بيانات التأشيرة", delivered: "سُلّمت التأشيرة", rejected: "رُفض الطلب", cancelled: "أُلغي الطلب",
   cancel_requested: "طُلب الإلغاء", cancel_declined: "رُفض طلب الإلغاء",
 };
 

@@ -1,10 +1,20 @@
 "use server";
 import { db } from "@/lib/db";
 import { actorName, checkPassword, hashPassword, requireSupplier } from "@/lib/auth";
-import { RuleError, supplierIssue, supplierMarkUmrah, supplierReject, supplierReturn } from "@/lib/requests";
+import { editVisa, RuleError, supplierIssue, supplierMarkUmrah, supplierReject, supplierReturn, type VisaOcr } from "@/lib/requests";
 import { parseDate, str } from "@/lib/format";
 import { takeFile } from "@/lib/files";
 import { run } from "@/lib/run";
+
+/** القيم التي قرأها النظام آلياً من ملف التأشيرة (لمعرفة ما عُدّل يدوياً في السجل) */
+function visaOcr(fd: FormData): VisaOcr | null {
+  try {
+    const v = JSON.parse(str(fd.get("visaOcr")) || "null");
+    return v && typeof v === "object" ? (v as VisaOcr) : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function supplierAction(fd: FormData) {
   const u = await requireSupplier();
@@ -24,8 +34,15 @@ export async function supplierAction(fd: FormData) {
         if (!number || !expiresAt) throw new RuleError("رقم التأشيرة وتاريخ انتهائها إلزاميان.");
         // الملف ملك العميل (حتى يقدر ينزّله) والمورّد يصل له عبر الطلب
         const fileId = await takeFile(fd, "visaFile", { owner: u.account.id, moveTo: r.accountId, label: "ملف التأشيرة", pdf: true, required: true });
-        await supplierIssue(id, u.account.id, { fileId: fileId!, number, issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt }, actor);
+        await supplierIssue(id, u.account.id, { fileId: fileId!, number, issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt, ocr: visaOcr(fd) }, actor);
         return "رُفعت التأشيرة.";
+      }
+      case "editVisa": {
+        const r = await db.visaRequest.findFirst({ where: { id, supplierId: u.account.id } });
+        if (!r) throw new RuleError("الطلب غير موجود.");
+        const fileId = await takeFile(fd, "visaFile", { owner: u.account.id, moveTo: r.accountId, label: "ملف التأشيرة", pdf: true });
+        await editVisa(id, { number: str(fd.get("visaNumber")), issuedAt: parseDate(fd.get("visaIssuedAt")), expiresAt: parseDate(fd.get("visaExpiresAt")), fileId, ocr: visaOcr(fd) }, actor, u.account.id);
+        return "حُفظ تعديل التأشيرة.";
       }
       case "reject":
         await supplierReject(id, u.account.id, str(fd.get("reason")), actor);
