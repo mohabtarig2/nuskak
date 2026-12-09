@@ -63,7 +63,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
     <>
       <PageHead title={`طلب ${reqNo(r.number)}`} sub={<span dir="ltr">{r.fullName} · {r.passportNo}</span>}>
         <PrintMenu id={r.id} visaFileId={r.visaFileId} visaMime={mime(r.visaFileId)} supplier={!!r.supplierId} admin />
-        {r.status !== "draft" ? <SendMenu id={r.id} channels={activeChannels(await getIntegrations())} phone={r.account.notifyWhatsapp || r.account.phone || r.phone} email={r.account.notifyEmail || r.account.email || r.email} visa={r.status === "approved" && !!r.visaFileId} /> : null}
+        {r.status !== "draft" ? <SendMenu id={r.id} channels={activeChannels(await getIntegrations())} phone={r.account.phone || r.phone} email={r.account.notifyEmail || r.account.email || r.email} visa={r.status === "approved" && !!r.visaFileId} /> : null}
         <PrintButton />
         <Button href="/admin/review" variant="ghost">قائمة المراجعة</Button>
       </PageHead>

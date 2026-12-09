@@ -50,7 +50,7 @@ export async function sendBroadcast(input: {
 
   const accounts = await db.account.findMany({
     where: audienceWhere(input.audience, input.accountId),
-    select: { id: true, name: true, email: true, phone: true, notifyEmail: true, notifyWhatsapp: true, users: { where: { isOwner: true }, select: { email: true, phone: true }, take: 1 } },
+    select: { id: true, name: true, email: true, phone: true, notifyEmail: true, users: { where: { isOwner: true }, select: { email: true, phone: true }, take: 1 } },
   });
   if (!accounts.length) throw new RuleError("ما في حسابات مطابقة.");
 
@@ -73,7 +73,7 @@ export async function sendBroadcast(input: {
       else skipped++;
     }
     if (channels.includes("whatsapp")) {
-      const to = waNumber(a.notifyWhatsapp || a.phone || a.users[0]?.phone);
+      const to = waNumber(a.phone || a.users[0]?.phone);
       if (to) out.push({ channel: "whatsapp", recipient: to, body: `*${t}*\n\n${b}${absolute ? `\n\n${absolute}` : ""}`, event: "custom", manual: false, actorName: input.actorName, accountId: a.id, broadcastId: bc.id });
       else skipped++;
     }

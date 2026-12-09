@@ -13,7 +13,11 @@ type Ch = keyof typeof META;
  * زر «إرسال» بجانب الطباعة: يختار القناة (واتساب / بريد — وأي قناة تُضاف لاحقاً)،
  * والمستلم مقترح من بيانات الطلب، ويرفق التأشيرة لو صدرت.
  */
-export function SendMenu({ id, channels, phone, email, visa, small }: { id: string; channels: string[]; phone?: string | null; email?: string | null; visa?: boolean; small?: boolean }) {
+export function SendMenu({ id, channels, phone, email, visa, small, lockPhone }: {
+  id: string; channels: string[]; phone?: string | null; email?: string | null; visa?: boolean; small?: boolean;
+  /** العميل: واتساب يصل لرقم حسابه المسجّل فقط (الخادم يفرض ذلك أيضاً) */
+  lockPhone?: boolean;
+}) {
   const list = channels.filter((c): c is Ch => c in META);
   const [ch, setCh] = useState<Ch>(list[0] ?? "whatsapp");
   const [state, action, pending] = useActionState<SendState, FormData>(sendAction, null);
@@ -45,9 +49,15 @@ export function SendMenu({ id, channels, phone, email, visa, small }: { id: stri
             );
           })}
         </div>
-        <input key={ch} className="nk-input ltr" name="to" type={M.type} defaultValue={def} placeholder={M.ph} required aria-label={ch === "whatsapp" ? "رقم واتساب" : "البريد"} />
+        {ch === "whatsapp" && lockPhone ? (
+          def ? (
+            <div className="nk-send-fixed"><span className="caption">يصل لرقم حسابك</span><b className="num ltr">+{def}</b><input type="hidden" name="to" value={def} /></div>
+          ) : <span className="nk-err-text">ما في رقم واتساب مسجّل لحسابك. تواصل مع الإدارة.</span>
+        ) : (
+          <input key={ch} className="nk-input ltr" name="to" type={M.type} defaultValue={def} placeholder={M.ph} required aria-label={ch === "whatsapp" ? "رقم واتساب" : "البريد"} />
+        )}
         {visa ? <label className="nk-check"><input type="checkbox" name="withVisa" defaultChecked /> أرفق ملف التأشيرة</label> : null}
-        <button className="nk-btn nk-btn-primary nk-btn-sm" disabled={pending}>
+        <button className="nk-btn nk-btn-primary nk-btn-sm" disabled={pending || (ch === "whatsapp" && !!lockPhone && !def)}>
           {pending ? <Loader2 className="nk-spin" size={15} aria-hidden /> : <M.icon size={15} aria-hidden />}
           {pending ? "نرسل…" : `أرسل على ${M.label}`}
         </button>

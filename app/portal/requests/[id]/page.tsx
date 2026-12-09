@@ -51,7 +51,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
     <>
       <PageHead title={`طلب ${reqNo(r.number)}`} sub={<span dir="ltr">{r.fullName} · {r.passportNo}</span>}>
         <WatchBell passportNo={r.passportNo} on={watching} back={`/portal/requests/${r.id}`} />
-        {r.status !== "draft" ? <SendMenu id={r.id} channels={channels} phone={r.phone} email={r.email} visa={!!visa && can(u, "visas")} /> : null}
+        {r.status !== "draft" ? <SendMenu id={r.id} channels={channels} phone={u.account.phone} email={r.email} visa={!!visa && can(u, "visas")} lockPhone /> : null}
         <Button href="/portal/requests" variant="ghost">كل الطلبات</Button>
       </PageHead>
       <Flash sp={sp} />

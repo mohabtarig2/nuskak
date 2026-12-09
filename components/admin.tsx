@@ -24,7 +24,7 @@ export function AdminRequestTable({ rows, empty = "لا توجد طلبات هن
           <td className="caption">{dateTime(r.updatedAt)}</td>
           <td className="no-print"><span className="nk-print-menu">
             {r.salePrice ? <PrintMenu id={r.id} admin supplier={!!r.supplierId} visaFileId={r.visaFileId} visaMime={r.visaFileId ? mimes[r.visaFileId] : null} small /> : null}
-            {r.status !== "draft" ? <SendMenu id={r.id} channels={channels} phone={r.account.notifyWhatsapp || r.account.phone || r.phone} email={r.account.notifyEmail || r.account.email || r.email} visa={r.status === "approved" && !!r.visaFileId} small /> : null}
+            {r.status !== "draft" ? <SendMenu id={r.id} channels={channels} phone={r.account.phone || r.phone} email={r.account.notifyEmail || r.account.email || r.email} visa={r.status === "approved" && !!r.visaFileId} small /> : null}
           </span></td>
         </tr>))}
       </tbody></table></div>

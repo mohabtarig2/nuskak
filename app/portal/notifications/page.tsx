@@ -78,7 +78,13 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
             </label>
           </div>
           <div className="grid g2">
-            <Field label="رقم واتساب الإشعارات" name="notifyWhatsapp" ltr defaultValue={acc.notifyWhatsapp ?? ""} placeholder={acc.phone ?? "9665xxxxxxxx"} hint="بالصيغة الدولية بدون + أو 00. فاضي = رقم الحساب." />
+            <div className="nk-field">
+              <span className="nk-label">رقم واتساب الإشعارات</span>
+              {acc.phone ? (
+                <div className="nk-send-fixed"><span className="caption">رقم الحساب المسجّل</span><b className="num ltr">{acc.phone}</b></div>
+              ) : <span className="nk-err-text">ما في رقم مسجّل للحساب.</span>}
+              <span className="caption">الرسائل تصل لرقم الحساب فقط. لتغييره تواصل مع الإدارة.</span>
+            </div>
             <Field label="بريد الإشعارات" name="notifyEmail" type="email" ltr defaultValue={acc.notifyEmail ?? ""} placeholder={acc.email ?? ""} hint="فاضي = بريد الحساب." />
           </div>
           <Field label="أضف جوازات للمتابعة" name="add" ltr placeholder="P1234567, A7654321" hint="رقم أو أكثر، افصل بينها بفاصلة أو مسافة. تقدر كمان تضغط 🔔 جنب أي طلب في جدول الطلبات." />

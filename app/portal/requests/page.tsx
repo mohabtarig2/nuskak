@@ -65,7 +65,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
                   <td className="caption">{dateTime(r.createdAt)}</td>
                   <td className="no-print"><span className="nk-print-menu">
                     {(showPrice && r.salePrice) || visa ? <PrintMenu id={r.id} party={showPrice && r.salePrice ? "customer" : undefined} visaFileId={visa} visaMime={visa ? mimes[visa] : null} small /> : null}
-                    {r.status !== "draft" ? <SendMenu id={r.id} channels={channels} phone={r.phone} email={r.email} visa={!!visa} small /> : null}
+                    {r.status !== "draft" ? <SendMenu id={r.id} channels={channels} phone={u.account.phone} email={r.email} visa={!!visa} small lockPhone /> : null}
                   </span></td>
                 </tr>
               );

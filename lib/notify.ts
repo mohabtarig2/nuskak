@@ -76,7 +76,7 @@ export async function queueNotify(tx: Tx, requestId: string, key: string, extra?
       body: JSON.stringify({
         event: key, label: EVENT_LABEL[key] ?? key, at: new Date().toISOString(), link, message: msg.text,
         request: { id: r.id, number: reqNo(r.number), status: r.status, fullName: r.fullName, passportNo: r.passportNo, nationality: r.nationality, phone: r.phone, email: r.email, reason: extra ?? r.reason, visaNumber: r.visaNumber, visaApplicationNo: r.visaApplicationNo, visaIssuedAt: isoDate(r.visaIssuedAt) || null, visaExpiresAt: isoDate(r.visaExpiresAt) || null },
-        account: { id: r.account.id, name: r.account.name, kind: r.account.kind, phone: r.account.phone, email: r.account.email, notifyWhatsapp: r.account.notifyWhatsapp, notifyEmail: r.account.notifyEmail },
+        account: { id: r.account.id, name: r.account.name, kind: r.account.kind, phone: r.account.phone, email: r.account.email, notifyEmail: r.account.notifyEmail },
       }),
     });
   }
@@ -90,7 +90,8 @@ export async function queueNotify(tx: Tx, requestId: string, key: string, extra?
     const on = activeChannels(cfg);
     for (const ch of a.notifyChannels as Channel[]) {
       if (!on.includes(ch)) continue;
-      const to = ch === "whatsapp" ? a.notifyWhatsapp || a.phone : a.notifyEmail || a.email;
+      // واتساب: رقم الحساب المسجّل فقط (لا نرسل من رقم المنصة لأرقام يختارها العميل)
+      const to = ch === "whatsapp" ? a.phone : a.notifyEmail || a.email;
       if (!to) continue;
       rows.push({ channel: ch, recipient: to, event: key, requestId: r.id, accountId: a.id, subject: msg.subject, body: msg.text, attachVisa: key === "issued" && cfg.notify.attachVisa });
     }

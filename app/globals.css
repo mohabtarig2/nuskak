@@ -784,3 +784,4 @@ fieldset:disabled .nk-opt { cursor: default; }
 .nk-bc-msg .nk-label { margin-top: 8px; }
 .nk-bc-msg legend + .nk-label { margin-top: 0; }
 .nk-token { display: inline-block; padding: 0 6px; border-radius: 6px; background: var(--gold-soft); color: var(--gold-text); unicode-bidi: isolate; }
+.nk-send-fixed { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: 12px; background: #EAF8EF; border: 1px solid color-mix(in srgb, #25D366 35%, transparent); }

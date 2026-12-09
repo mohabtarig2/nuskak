@@ -52,7 +52,9 @@ export async function savePhoneAction(fd: FormData) {
   await run("/portal/phone", async () => {
     if (phone.length < 8) throw new RuleError("اكتب رقم هاتف صحيح مع رمز الدولة.");
     await db.user.update({ where: { id: u.id }, data: { phone } });
-    if (u.accountId) await db.account.update({ where: { id: u.accountId }, data: { phone } });
+    // رقم الحساب = رقم واتساب الإشعارات: يُحفظ مرة واحدة من صاحب الحساب، وتغييره بعدها عبر الإدارة
+    const owner = u.isOwner || u.account?.kind === "PILGRIM";
+    if (u.accountId && owner) await db.account.updateMany({ where: { id: u.accountId, phone: null }, data: { phone } });
     return { to: "/portal" };
   });
 }
