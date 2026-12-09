@@ -18,7 +18,7 @@ export async function Shell({ nav, who, sub, children, accountId, menu = [] }: {
     db.notification.count({ where: { accountId, read: false } }),
   ]);
   const items = rows.map((n) => ({ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt.toISOString() }));
-  const bar = { who, sub, items, unread, menu, allHref: homeOf(nav) };
+  const bar = { who, sub, items, unread, menu, allHref: homeOf(nav), liveSince: new Date().toISOString() };
   return (
     <div className="shell">
       <aside className="side">

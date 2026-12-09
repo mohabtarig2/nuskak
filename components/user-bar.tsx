@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "rea
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Bell, BellOff, Check, CheckCheck, ChevronDown, CircleUser, LogOut, MailOpen, Mail, MoreHorizontal, Settings, UserRound } from "lucide-react";
+import { Bell, BellOff, BellRing, Check, CheckCheck, ChevronDown, CircleUser, LogOut, MailOpen, Mail, MonitorSmartphone, MoreHorizontal, Settings, UserRound, Volume2, VolumeX } from "lucide-react";
+import { askDesktop, desktopState, setSound, setTabCount, soundOn, subscribe } from "./live-notify";
 import { setNotificationRead } from "@/app/actions/notifications";
 import { logoutAction } from "@/app/actions/auth";
 
@@ -52,8 +53,10 @@ function usePanel() {
 }
 
 /** شريط المستخدم: الصورة والاسم (قائمة الحساب) وجرس الإشعارات بعدد غير المقروء */
-export function UserBar({ who, sub, items: initial, unread: initialUnread, menu, allHref, compact }: {
+export function UserBar({ who, sub, items: initial, unread: initialUnread, menu, allHref, compact, liveSince }: {
   who: string; sub?: string; items: BellItem[]; unread: number; menu: MenuLink[]; allHref?: string; compact?: boolean;
+  /** وقت عرض الصفحة من الخادم: الإشعارات اللحظية تبدأ من بعده */
+  liveSince?: string;
 }) {
   const router = useRouter();
   const [items, setItems] = useState(initial);
@@ -62,7 +65,21 @@ export function UserBar({ who, sub, items: initial, unread: initialUnread, menu,
   const [itemMenu, setItemMenu] = useState<string | null>(null);
   const bell = usePanel();
   const user = usePanel();
+  const [sound, setSoundState] = useState(true);
+  const [desk, setDesk] = useState<string>("default");
+  const [ring, setRing] = useState(false);
   useEffect(() => { setItems(initial); setUnread(initialUnread); }, [initial, initialUnread]);
+  useEffect(() => { setSoundState(soundOn()); setDesk(desktopState()); }, []);
+  useEffect(() => { if (!compact) setTabCount(unread); }, [unread, compact]);
+
+  // إشعارات لحظية: تُضاف للقائمة فوراً مع رنّة وتحديث بيانات الصفحة
+  useEffect(() => subscribe((n) => {
+    setItems((p) => (p.some((x) => x.id === n.id) ? p : [{ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt }, ...p].slice(0, 30)));
+    setUnread(n.unread);
+    setRing(true);
+    setTimeout(() => setRing(false), 1200);
+    if (!compact) router.refresh();
+  }, liveSince), [liveSince, compact, router]);
 
   function mark(id: string | null, read: boolean) {
     setItems((p) => p.map((n) => (id === null || n.id === id ? { ...n, read } : n)));
@@ -88,7 +105,7 @@ export function UserBar({ who, sub, items: initial, unread: initialUnread, menu,
         {!compact ? <ChevronDown size={15} className="nk-user-chev" aria-hidden /> : null}
       </button>
 
-      <button ref={bell.btn} type="button" className={`nk-bell-btn${unread ? " has-new" : ""}`} aria-haspopup="dialog" aria-expanded={bell.open}
+      <button ref={bell.btn} type="button" className={`nk-bell-btn${unread ? " has-new" : ""}${ring ? " is-ringing" : ""}`} aria-haspopup="dialog" aria-expanded={bell.open}
         aria-label={unread ? `الإشعارات: ${unread} غير مقروءة` : "الإشعارات"} onClick={() => { bell.setOpen((o) => !o); user.setOpen(false); }}>
         <Bell size={19} aria-hidden />
         {unread ? <span className="nk-bell-count num">{unread > 99 ? "99+" : unread}</span> : null}
@@ -111,6 +128,18 @@ export function UserBar({ who, sub, items: initial, unread: initialUnread, menu,
             <b>الإشعارات</b>
             {unread ? <span className="chip num">{unread} جديد</span> : null}
             {unread ? <button type="button" className="nk-link-btn" onClick={() => mark(null, true)}><CheckCheck size={15} aria-hidden />تحديد الكل كمقروء</button> : null}
+          </div>
+          <div className="nk-bell-prefs">
+            <button type="button" className={`nk-pref${sound ? " on" : ""}`} aria-pressed={sound} onClick={() => { setSound(!sound); setSoundState(!sound); }}>
+              {sound ? <Volume2 size={15} aria-hidden /> : <VolumeX size={15} aria-hidden />}{sound ? "الصوت مفعّل" : "الصوت مكتوم"}
+            </button>
+            {desk === "granted" ? (
+              <span className="nk-pref on"><MonitorSmartphone size={15} aria-hidden />تنبيهات الجهاز مفعّلة</span>
+            ) : desk === "default" ? (
+              <button type="button" className="nk-pref" onClick={async () => setDesk(await askDesktop())}><BellRing size={15} aria-hidden />فعّل تنبيهات الجهاز</button>
+            ) : desk === "denied" ? (
+              <span className="nk-pref" title="فعّلها من إعدادات المتصفح لهذا الموقع"><MonitorSmartphone size={15} aria-hidden />تنبيهات الجهاز محظورة</span>
+            ) : null}
           </div>
           {items.length ? (
             <ul className="nk-bell-list">
