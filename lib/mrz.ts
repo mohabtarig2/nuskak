@@ -53,7 +53,8 @@ const sameWord = (m: string, v: string) =>
  * ولكلمة مقصوصة) — فيكمّل الاسم المقصوص ويصحّح أخطاء MRZ دون أن يخترع اسماً.
  */
 function fullerName(mrzWords: string[], vizName: string): string | null {
-  const v = vizName.split(" ").filter(Boolean);
+  // حرف منفرد في نص الصفحة غالباً شائبة من OCR (ظل أو ختم)، لا جزء من الاسم
+  const v = vizName.split(" ").filter((w) => w.length > 1);
   if (!mrzWords.length || v.length < mrzWords.length || v.length < 2) return null;
   let j = 0;
   for (let i = 0; i < mrzWords.length; i++) {
@@ -96,9 +97,10 @@ export async function readPassport(data: Buffer, mime: string, natNames: Record<
   // سطر الاسم في MRZ ممتلئ لآخره = الاسم غالباً مقصوص
   const l1 = (f.mrz_line_1 ?? "").replace(/\s/g, "");
   const truncated = l1.length >= 44 && !l1.endsWith("<");
-  const full = fullerName(name.split(" ").filter(Boolean), latin(viz.full_name));
-  // ما قدرنا نكمّل اسماً مقصوصاً، أو نص الصفحة خالف MRZ ← يراجعه المدخل
-  const nameUnsure = !full && (truncated || !!viz.full_name);
+  // الاسم في MRZ كامل إذا انتهى السطر بـ < : هو المرجع، ونص الصفحة لا يُستعمل إلا لإكمال اسم مقصوص
+  const full = truncated ? fullerName(name.split(" ").filter(Boolean), latin(viz.full_name)) : null;
+  // ما قدرنا نكمّل اسماً مقصوصاً ← يراجعه المدخل
+  const nameUnsure = truncated && !full;
   if (full) out.fullName = full;
   else if (name) out.fullName = name;
   const no = (f.passport_number ?? "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
