@@ -32,7 +32,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       { href: "/admin/pricing", label: "الأسعار", icon: "prices" },
       { href: "/admin/rates", label: "سعر الجنيه", icon: "rates" },
     ] },
-    { href: "/admin/settings", label: "الإعدادات", icon: "settings" },
+    { label: "الإعدادات", icon: "settings", items: [
+      { href: "/admin/settings", label: "الإعدادات العامة", icon: "settings", exact: true },
+      { href: "/admin/settings/advanced", label: "الإعدادات المتقدمة", icon: "advanced" },
+    ] },
   ];
   return <Shell nav={nav} who={u.name} sub="فريق الإدارة">{children}</Shell>;
 }

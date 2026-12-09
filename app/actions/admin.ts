@@ -513,3 +513,64 @@ export async function adminPasswordAction(fd: FormData) {
 }
 
 export type _ = Prisma.Decimal;
+
+// ─── الإعدادات المتقدمة: واتساب، البريد، n8n، الإشعارات ─────
+
+const ADV = "/admin/settings/advanced";
+
+export async function advancedAction(fd: FormData) {
+  const { u } = await admin();
+  const { getIntegrations, saveIntegration, EVENTS } = await import("@/lib/integrations");
+  const { mailSend, hookSend } = await import("@/lib/channels");
+  const op = str(fd.get("op"));
+  const on = (k: string) => fd.get(k) === "on";
+  await run(ADV, async () => {
+    const c = await getIntegrations();
+    const url = (k: string) => {
+      const v = str(fd.get(k)).replace(/\/+$/, "");
+      if (v && !/^https?:\/\/[^\s]+$/i.test(v)) throw new RuleError("الرابط لازم يبدأ بـ https://");
+      return v;
+    };
+    switch (op) {
+      case "whatsapp": {
+        const instance = str(fd.get("instance")).replace(/[^\w-]/g, "") || "nuskak";
+        await saveIntegration("int.whatsapp", { enabled: on("enabled"), url: url("url"), apiKey: str(fd.get("apiKey")) || c.whatsapp.apiKey, instance });
+        return "حُفظ إعداد واتساب.";
+      }
+      case "email": {
+        const port = Number(str(fd.get("port"))) || 465;
+        await saveIntegration("int.email", {
+          enabled: on("enabled"), host: str(fd.get("host")), port, secure: on("secure"), user: str(fd.get("user")),
+          pass: str(fd.get("pass")) || c.email.pass, fromEmail: str(fd.get("fromEmail")), fromName: str(fd.get("fromName")) || "نُسُكَك",
+        });
+        return "حُفظ إعداد البريد.";
+      }
+      case "email_test": {
+        const to = str(fd.get("to"));
+        await mailSend(c.email, to, "رسالة تجربة من نُسُكَك", `إعداد البريد يعمل ✅\nأرسلها: ${u.name}`).catch((e) => { throw new RuleError(e.message); });
+        return `أُرسلت رسالة تجربة إلى ${to}.`;
+      }
+      case "webhook": {
+        await saveIntegration("int.webhook", { enabled: on("enabled"), url: url("url"), secret: str(fd.get("secret")) || c.webhook.secret });
+        return "حُفظ ربط n8n.";
+      }
+      case "webhook_test": {
+        await hookSend(c.webhook, { event: "test", label: "تجربة", at: new Date().toISOString(), by: u.name }).catch((e) => { throw new RuleError(e.message); });
+        return "وصل n8n حدث التجربة ✓";
+      }
+      case "notify": {
+        await saveIntegration("int.notify", { events: Object.fromEntries(EVENTS.map((e) => [e.key, on(`ev_${e.key}`)])), attachVisa: on("attachVisa") });
+        return "حُفظت الأحداث المتاحة للعملاء.";
+      }
+      case "outbox_retry": {
+        const id = str(fd.get("id"));
+        await db.outboxMessage.update({ where: { id }, data: { status: "pending", nextAt: new Date(), error: null } });
+        const { kickOutbox } = await import("@/lib/notify");
+        kickOutbox(200);
+        return "أُعيدت للإرسال.";
+      }
+      default:
+        throw new RuleError("عملية غير معروفة.");
+    }
+  });
+}

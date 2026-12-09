@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { activeChannels, getIntegrations } from "@/lib/integrations";
 import type { RequestStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { sweepExpiredReturns } from "@/lib/requests";
@@ -9,6 +10,7 @@ import { AdminRequestTable } from "@/components/admin";
 import { DateRange, ExportBar, Pager, visaMimes, withParams } from "@/components/list-tools";
 
 export default async function AllRequests({ searchParams }: { searchParams: Promise<SP> }) {
+  const channels = activeChannels(await getIntegrations());
   const sp = await searchParams;
   await sweepExpiredReturns();
   const status = STATUS_KEYS.includes(sp.status as RequestStatus) ? (sp.status as RequestStatus) : undefined;
@@ -47,7 +49,7 @@ export default async function AllRequests({ searchParams }: { searchParams: Prom
       </form>
       <section className="card">
         <ExportBar sp={sp} total={total} />
-        <AdminRequestTable rows={rows} mimes={mimes} />
+        <AdminRequestTable channels={channels} rows={rows} mimes={mimes} />
         <Pager path="/admin/requests" sp={sp} page={page} total={total} />
       </section>
     </>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { activeChannels, getIntegrations } from "@/lib/integrations";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { dateOnly, dateTime, isoDate, money } from "@/lib/format";
@@ -18,6 +19,7 @@ function Op({ id, op, back }: { id: string; op: string; back: string }) {
 }
 
 export default async function AccountPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
+  const channels = activeChannels(await getIntegrations());
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const a = await db.account.findUnique({
     where: { id },
@@ -94,7 +96,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
 
           <section className="card stack">
             <div className="card-head"><h2>{supplier ? "الطلبات المحوّلة له" : "آخر الطلبات"}</h2><Link href={`/admin/requests?${supplier ? "supplier" : "account"}=${a.id}`}>الكل</Link></div>
-            <AdminRequestTable rows={requests} />
+            <AdminRequestTable channels={channels} rows={requests} />
           </section>
         </div>
 

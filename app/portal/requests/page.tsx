@@ -8,6 +8,9 @@ import { PageHead } from "@/components/shell";
 import { Button, Empty, Flash, StatusBadge } from "@/components/ui";
 import { PriceTag } from "@/components/price";
 import { PrintMenu } from "@/components/print";
+import { SendMenu } from "@/components/send-menu";
+import { WatchBell } from "@/components/watch-bell";
+import { activeChannels, getIntegrations } from "@/lib/integrations";
 import { DateRange, ExportBar, Pager, visaMimes, withParams } from "@/components/list-tools";
 
 export const metadata = { title: "الطلبات" };
@@ -27,6 +30,9 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   const showVisa = can(u, "visas");
   const showBy = u.account.kind === "AGENCY" && can(u, "all_requests");
   const mimes = showVisa ? await visaMimes(rows.filter((r) => r.status === "approved")) : {};
+  const channels = activeChannels(await getIntegrations());
+  const watched = new Set((await db.watchedPassport.findMany({ where: { accountId: u.account.id, passportNo: { in: rows.map((r) => r.passportNo) } }, select: { passportNo: true } })).map((w) => w.passportNo));
+  const back = withParams("/portal/requests", sp, {});
   return (
     <>
       <PageHead title={u.account.kind === "PILGRIM" ? "طلباتي" : "الطلبات"}>
@@ -46,18 +52,21 @@ export default async function Requests({ searchParams }: { searchParams: Promise
         <ExportBar sp={sp} total={total} />
         {rows.length ? (
           <div className="tbl-wrap"><table className="tbl">
-            <thead><tr><th>رقم الطلب</th><th>المتقدم</th><th>الحالة</th>{showPrice ? <th>السعر</th> : null}{showBy ? <th>رفعه</th> : null}<th>التاريخ</th><th className="no-print">طباعة</th></tr></thead>
+            <thead><tr><th>رقم الطلب</th><th>المتقدم</th><th>الحالة</th>{showPrice ? <th>السعر</th> : null}{showBy ? <th>رفعه</th> : null}<th>التاريخ</th><th className="no-print">طباعة وإرسال</th></tr></thead>
             <tbody>{rows.map((r) => {
               const visa = showVisa && r.status === "approved" ? r.visaFileId : null;
               return (
                 <tr key={r.id}>
                   <td><Link className="rowlink num" href={`/portal/requests/${r.id}`}>{reqNo(r.number)}</Link></td>
-                  <td><div style={{ fontWeight: 600 }} dir="ltr">{r.fullName}</div><div className="num caption">{r.passportNo}</div></td>
+                  <td><div className="nk-applicant"><div><div style={{ fontWeight: 600 }} dir="ltr">{r.fullName}</div><div className="num caption">{r.passportNo}</div></div><WatchBell passportNo={r.passportNo} on={watched.has(r.passportNo)} back={back} /></div></td>
                   <td><StatusBadge status={r.status} reason={["returned", "rejected", "cancelled"].includes(r.status) ? r.reason : null} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded} /></td>
                   {showPrice ? <td className="n"><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} /></td> : null}
                   {showBy ? <td className="caption">{r.createdByName}</td> : null}
                   <td className="caption">{dateTime(r.createdAt)}</td>
-                  <td className="no-print">{(showPrice && r.salePrice) || visa ? <PrintMenu id={r.id} party={showPrice && r.salePrice ? "customer" : undefined} visaFileId={visa} visaMime={visa ? mimes[visa] : null} small /> : null}</td>
+                  <td className="no-print"><span className="nk-print-menu">
+                    {(showPrice && r.salePrice) || visa ? <PrintMenu id={r.id} party={showPrice && r.salePrice ? "customer" : undefined} visaFileId={visa} visaMime={visa ? mimes[visa] : null} small /> : null}
+                    {r.status !== "draft" ? <SendMenu id={r.id} channels={channels} phone={r.phone} email={r.email} visa={!!visa} small /> : null}
+                  </span></td>
                 </tr>
               );
             })}

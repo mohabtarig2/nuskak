@@ -13,7 +13,7 @@ export const PAGE_SIZE = 50;
 export const EXPORT_MAX = 5000;
 export type SP = Record<string, string | undefined>;
 export type ListRow = VisaRequest & { account: Pick<Account, "name" | "kind">; supplier: Pick<Account, "name"> | null };
-export const LIST_INCLUDE = { account: { select: { name: true, kind: true } }, supplier: { select: { name: true } } } as const;
+export const LIST_INCLUDE = { account: { select: { name: true, kind: true, phone: true, email: true, notifyWhatsapp: true, notifyEmail: true } }, supplier: { select: { name: true } } } as const;
 
 /** فلاتر العميل بأسماء «ما يراه العميل» */
 export const CUSTOMER_FILTERS: { key: string; label: string; statuses: RequestStatus[] }[] = [

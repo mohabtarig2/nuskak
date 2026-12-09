@@ -254,3 +254,60 @@ export async function markNotificationsReadAction() {
   await db.notification.updateMany({ where: { accountId: u.account.id, read: false }, data: { read: true } });
   await run("/portal", async () => "");
 }
+
+// ─── الإشعارات ومتابعة الجوازات ──────────────────
+
+const backTo = (fd: FormData, def: string) => {
+  const b = str(fd.get("back"));
+  return b.startsWith("/portal") ? b : def;
+};
+
+export async function notifySettingsAction(fd: FormData) {
+  const u = await requireCustomer();
+  if (!u.isOwner && u.account.kind !== "PILGRIM") throw new Error("forbidden");
+  const { normPassport } = await import("@/lib/notify");
+  const { waNumber } = await import("@/lib/channels");
+  await run("/portal/notifications", async () => {
+    const scope = str(fd.get("scope"));
+    const level = str(fd.get("level"));
+    const channels = ["whatsapp", "email"].filter((c) => fd.get(`ch_${c}`) === "on");
+    const wa = str(fd.get("notifyWhatsapp"));
+    const em = str(fd.get("notifyEmail")).toLowerCase();
+    if (wa && !waNumber(wa)) throw new RuleError("رقم واتساب لازم يكون بالصيغة الدولية، مثل 9665xxxxxxxx أو 2499xxxxxxxx.");
+    if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) throw new RuleError("البريد غير صحيح.");
+    if (scope !== "none" && !channels.length) throw new RuleError("اختر قناة واحدة على الأقل: واتساب أو البريد.");
+    if (channels.includes("whatsapp") && !waNumber(wa || u.account.phone)) throw new RuleError("اكتب رقم واتساب لاستلام الإشعارات.");
+    if (channels.includes("email") && !(em || u.account.email)) throw new RuleError("اكتب البريد لاستلام الإشعارات.");
+    await db.account.update({
+      where: { id: u.account.id },
+      data: {
+        notifyScope: scope === "all" || scope === "selected" ? scope : "none",
+        notifyLevel: level === "every" ? "every" : "final",
+        notifyChannels: channels,
+        notifyWhatsapp: wa ? waNumber(wa) : null,
+        notifyEmail: em || null,
+      },
+    });
+    const add = str(fd.get("add")).split(/[\s,،;]+/).map(normPassport).filter((p) => p.length >= 5);
+    for (const p of add) await db.watchedPassport.upsert({ where: { accountId_passportNo: { accountId: u.account.id, passportNo: p } }, create: { accountId: u.account.id, passportNo: p }, update: {} });
+    return add.length ? `حُفظت الإعدادات وأُضيف ${add.length} جواز للمتابعة.` : "حُفظت إعدادات الإشعارات.";
+  });
+}
+
+/** متابعة جواز معيّن (زر الجرس) أو إلغاء متابعته */
+export async function watchAction(fd: FormData) {
+  const u = await requireCustomer("track");
+  const { normPassport } = await import("@/lib/notify");
+  await run(backTo(fd, "/portal/notifications"), async () => {
+    const p = normPassport(str(fd.get("passportNo")));
+    if (p.length < 5) throw new RuleError("رقم جواز غير صحيح.");
+    const key = { accountId_passportNo: { accountId: u.account.id, passportNo: p } };
+    if (str(fd.get("op")) === "remove") {
+      await db.watchedPassport.deleteMany({ where: { accountId: u.account.id, passportNo: p } });
+      return `أُوقفت متابعة الجواز ${p}.`;
+    }
+    await db.watchedPassport.upsert({ where: key, create: { accountId: u.account.id, passportNo: p }, update: {} });
+    const acc = await db.account.findUnique({ where: { id: u.account.id }, select: { notifyScope: true } });
+    return acc?.notifyScope === "none" ? `أُضيف ${p} للمتابعة. فعّل الإشعارات من صفحة «الإشعارات» عشان توصلك الرسائل.` : `تتابع الجواز ${p} الآن.`;
+  });
+}

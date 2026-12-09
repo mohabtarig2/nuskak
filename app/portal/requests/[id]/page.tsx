@@ -11,6 +11,9 @@ import { PrintButton, Submit } from "@/components/client";
 import { RequestForm } from "@/components/request-form";
 import { PriceTag } from "@/components/price";
 import { PrintMenu } from "@/components/print";
+import { SendMenu } from "@/components/send-menu";
+import { WatchBell } from "@/components/watch-bell";
+import { activeChannels, getIntegrations } from "@/lib/integrations";
 import { requestCancelAction, updateRequestAction } from "@/app/actions/portal";
 import { statusLabel } from "@/components/ui";
 
@@ -35,6 +38,8 @@ export default async function RequestDetail({ params, searchParams }: { params: 
   const visa = r.status === "approved" && r.visaFileId;
   const visaMime = visa ? (await db.storedFile.findUnique({ where: { id: r.visaFileId! }, select: { mime: true } }))?.mime : undefined;
   const events = customerEvents(r.events);
+  const channels = activeChannels(await getIntegrations());
+  const watching = !!(await db.watchedPassport.findUnique({ where: { accountId_passportNo: { accountId: u.account.id, passportNo: r.passportNo } } }));
 
   let prices: { currency: string; amount: number | null }[] | null = null;
   if (r.status === "draft") {
@@ -45,6 +50,8 @@ export default async function RequestDetail({ params, searchParams }: { params: 
   return (
     <>
       <PageHead title={`طلب ${reqNo(r.number)}`} sub={<span dir="ltr">{r.fullName} · {r.passportNo}</span>}>
+        <WatchBell passportNo={r.passportNo} on={watching} back={`/portal/requests/${r.id}`} />
+        {r.status !== "draft" ? <SendMenu id={r.id} channels={channels} phone={r.phone} email={r.email} visa={!!visa && can(u, "visas")} /> : null}
         <Button href="/portal/requests" variant="ghost">كل الطلبات</Button>
       </PageHead>
       <Flash sp={sp} />

@@ -5,6 +5,7 @@ import { addEntry, balanceOf, lockAccount } from "./wallet";
 import { resolvePurchasePrice, resolveSalePrice } from "./pricing";
 import { getSettings } from "./settings";
 import { reqNo } from "./format";
+import { eventKeyOf, queueNotify } from "./notify";
 
 type Tx = Prisma.TransactionClient;
 export class RuleError extends Error {}
@@ -45,6 +46,9 @@ async function event(tx: Tx, r: VisaRequest, to: RequestStatus | null, action: s
   await tx.statusEvent.create({
     data: { requestId: r.id, from: r.status, to, action, reason: reason ?? null, actorName: actor.name, actorKind: actor.kind, internal },
   });
+  // إشعارات خارجية (واتساب / إيميل / n8n) — لا تُفشل الطلب لو تعطّلت
+  const key = eventKeyOf(action, to);
+  if (key) await queueNotify(tx, r.id, key, internal ? null : reason).catch((e) => console.error("[notify]", e));
 }
 
 async function notify(tx: Tx, accountId: string | null, title: string, body?: string, link?: string) {
@@ -553,6 +557,7 @@ export async function setPrice(id: string, kind: "sale" | "purchase", amount: nu
     await tx.priceEdit.create({ data: { requestId: id, kind, currency: cur, oldValue: old, newValue: next, reason: reason.trim(), actorName: actor.name } });
     await event(tx, r, null, sale ? "sale_price" : "purchase_price", actor, note, true);
     if (sale && diff.isPositive()) await notify(tx, r.accountId, `خصم على طلب ${reqNo(r.number)}`, `السعر صار ${next} ${cur} بدل ${old}`, `/portal/requests/${r.id}`);
+    if (sale && diff.isPositive()) await queueNotify(tx, r.id, "discount", `السعر صار ${next} ${cur} بدل ${old}`).catch((e) => console.error("[notify]", e));
     return true;
   });
 }
