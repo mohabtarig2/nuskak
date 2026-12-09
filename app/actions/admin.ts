@@ -524,7 +524,8 @@ export async function advancedAction(fd: FormData) {
   const { mailSend, hookSend } = await import("@/lib/channels");
   const op = str(fd.get("op"));
   const on = (k: string) => fd.get(k) === "on";
-  await run(ADV, async () => {
+  const tab = op === "outbox_retry" ? "log" : op.split("_")[0];
+  await run(`${ADV}?tab=${tab}`, async () => {
     const c = await getIntegrations();
     const url = (k: string) => {
       const v = str(fd.get(k)).replace(/\/+$/, "");

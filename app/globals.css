@@ -676,3 +676,30 @@ fieldset:disabled .nk-opt { cursor: default; }
 .nk-send-pop .nk-seg button.is-on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(20,35,28,.15); }
 .nk-send-pop .nk-input { height: 40px; }
 .nk-send-pop .nk-btn { justify-content: center; }
+
+/* قائمة الإعدادات: أيقونة + اسم + حالة، والقسم المختار بجانبها */
+.nk-settings { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+.nk-settings-nav { position: sticky; top: 16px; display: grid; gap: 4px; padding: 8px; border-radius: 20px; background: var(--surface-raised); border: 1px solid var(--line); box-shadow: var(--shadow-card); }
+.nk-settings-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; color: var(--ink); text-decoration: none; transition: background .15s; }
+.nk-settings-item:hover { background: #F1E8D8; }
+.nk-settings-item[aria-current="page"] { background: var(--surface-field); box-shadow: 0 1px 3px rgba(20,35,28,.1), inset 0 0 0 1.5px var(--gold); }
+.nk-settings-item:focus-visible { outline: none; box-shadow: var(--ring); }
+.nk-settings-text { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.35; }
+.nk-settings-text b { font-size: 14.5px; }
+.nk-settings-text .caption { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nk-settings-arrow { color: var(--line-strong); flex: none; }
+.nk-settings-item[aria-current="page"] .nk-settings-arrow { color: var(--gold-text); }
+.nk-dot-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: var(--ink-muted); white-space: nowrap; }
+.nk-dot-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #C9BBA0; }
+.nk-dot-chip.is-on { color: var(--success); }
+.nk-dot-chip.is-on::before { background: #25B163; box-shadow: 0 0 0 3px rgba(37,177,99,.18); }
+.nk-dot-chip.is-bad { color: var(--danger); }
+.nk-dot-chip.is-bad::before { background: var(--danger); }
+.nk-ic.is-gold { background: var(--gold-soft); color: var(--gold-text); }
+.nk-settings-panel { min-height: 360px; }
+@media (max-width: 900px) {
+  .nk-settings { grid-template-columns: 1fr; }
+  .nk-settings-nav { position: static; display: flex; flex-wrap: wrap; padding: 6px; }
+  .nk-settings-item { flex: none; padding: 8px 10px; }
+  .nk-settings-text .caption, .nk-settings-arrow, .nk-dot-chip { display: none; }
+}

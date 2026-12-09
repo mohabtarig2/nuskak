@@ -7,11 +7,13 @@ type State =
   | { kind: "loading" }
   | { kind: "unset" }
   | { kind: "error"; msg: string }
-  | { kind: "off" }
+  | { kind: "off"; expired?: boolean }
   | { kind: "qr"; code: string; pairing?: string | null; at: number }
   | { kind: "open"; number?: string | null; name?: string | null; fresh?: boolean };
 
 const QR_TTL = 40; // ثانية قبل تجديد الرمز
+const MAX_ROUNDS = 3; // بعدها نوقف التجديد التلقائي (نخفف على الخادم لو المشرف ترك الصفحة)
+const POLL_MS = 4000;
 
 async function api(body?: object) {
   const res = await fetch("/api/admin/whatsapp", body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
@@ -25,6 +27,7 @@ export function WhatsappConnect({ configured }: { configured: boolean }) {
   const [left, setLeft] = useState(QR_TTL);
   const [testTo, setTestTo] = useState("");
   const [testMsg, setTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const rounds = useRef(0);
   const sRef = useRef(s);
   sRef.current = s;
 
@@ -36,7 +39,9 @@ export function WhatsappConnect({ configured }: { configured: boolean }) {
     if (sRef.current.kind !== "qr") setS({ kind: "off" });
   }, []);
 
-  const connect = useCallback(async () => {
+  const connect = useCallback(async (auto = false) => {
+    if (auto && ++rounds.current >= MAX_ROUNDS) return setS({ kind: "off", expired: true });
+    if (!auto) rounds.current = 0;
     setBusy(true);
     const d = await api({ op: "connect" }).catch(() => ({ error: "تعذّر الاتصال بالخادم." }));
     setBusy(false);
@@ -48,14 +53,15 @@ export function WhatsappConnect({ configured }: { configured: boolean }) {
 
   useEffect(() => { if (configured) refresh(); }, [configured, refresh]);
 
-  // أثناء عرض الرمز: نسأل عن الحالة كل 3 ثوانٍ ونجدّد الرمز عند انتهائه
+  // الرمز يُطلب فقط عند الضغط على «اربط واتساب».
+  // أثناء عرضه: نسأل عن الحالة كل 4 ثوانٍ (والصفحة ظاهرة فقط)، ونجدّده عند انتهائه حتى 3 مرات
   useEffect(() => {
     if (s.kind !== "qr") return;
-    const poll = setInterval(refresh, 3000);
+    const poll = setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
     const tick = setInterval(() => {
       const l = QR_TTL - Math.floor((Date.now() - s.at) / 1000);
       setLeft(Math.max(0, l));
-      if (l <= 0) connect();
+      if (l <= 0) connect(true);
     }, 500);
     return () => { clearInterval(poll); clearInterval(tick); };
   }, [s, refresh, connect]);
@@ -115,7 +121,7 @@ export function WhatsappConnect({ configured }: { configured: boolean }) {
           </ol>
           {s.pairing ? <span className="caption">أو رمز الربط: <b className="num ltr">{s.pairing}</b></span> : null}
           <span className="caption nk-qr-timer" aria-live="polite">يتجدّد الرمز بعد <b className="num">{left}</b> ث</span>
-          <div><button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" disabled={busy} onClick={connect}><RefreshCw size={15} aria-hidden />رمز جديد</button></div>
+          <div><button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" disabled={busy} onClick={() => connect()}><RefreshCw size={15} aria-hidden />رمز جديد</button></div>
         </div>
       </div>
     );
@@ -126,9 +132,9 @@ export function WhatsappConnect({ configured }: { configured: boolean }) {
       <div className="nk-wa-off"><QrCode size={30} aria-hidden /></div>
       <div className="stack-6" style={{ flex: 1 }}>
         <strong>{s.kind === "error" ? "تعذّر الوصول لواتساب" : "واتساب غير مربوط"}</strong>
-        <span className={s.kind === "error" ? "nk-err-text" : "caption"}>{s.kind === "error" ? s.msg : "اربط رقم المنصة برمز QR عشان تشتغل الرسائل التلقائية وزر الإرسال."}</span>
+        <span className={s.kind === "error" ? "nk-err-text" : "caption"}>{s.kind === "error" ? s.msg : s.kind === "off" && s.expired ? "انتهت صلاحية الرمز. اضغط «اربط واتساب» لرمز جديد." : "اربط رقم المنصة برمز QR عشان تشتغل الرسائل التلقائية وزر الإرسال."}</span>
         <div className="row" style={{ gap: 8 }}>
-          <button type="button" className="nk-btn nk-btn-primary nk-btn-sm" disabled={busy} onClick={connect}>{busy ? <Loader2 className="nk-spin" size={15} aria-hidden /> : <QrCode size={15} aria-hidden />}اربط واتساب</button>
+          <button type="button" className="nk-btn nk-btn-primary nk-btn-sm" disabled={busy} onClick={() => connect()}>{busy ? <Loader2 className="nk-spin" size={15} aria-hidden /> : <QrCode size={15} aria-hidden />}اربط واتساب</button>
           {s.kind === "error" ? <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" onClick={refresh}><RefreshCw size={15} aria-hidden />أعد المحاولة</button> : null}
         </div>
       </div>
