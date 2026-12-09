@@ -1,4 +1,4 @@
-import { Shell, type NavItem } from "@/components/shell";
+import { Shell, type NavEntry } from "@/components/shell";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 
@@ -11,20 +11,28 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     db.visaRequest.count({ where: { cancelRequested: true } }),
     db.notification.count({ where: { accountId: null, read: false } }),
   ]);
-  const nav: NavItem[] = [
-    { href: "/admin", label: "الرئيسية", exact: true, count: unread },
-    { href: "/admin/review", label: "قائمة المراجعة", count: review + cancels },
-    { href: "/admin/requests", label: "كل الطلبات" },
-    { href: "/admin/topups", label: "الشحن والمحافظ", count: topups },
-    { href: "/admin/accounts", label: "الوكلاء والمعتمرون" },
-    { href: "/admin/join", label: "طلبات الانضمام", count: joins },
-    { href: "/admin/groups", label: "قروبات التسعير" },
-    { href: "/admin/suppliers", label: "الموردون" },
-    { href: "/admin/pricing", label: "الأسعار" },
-    { href: "/admin/rates", label: "سعر الجنيه" },
-    { href: "/admin/reports", label: "كشوف الحساب والأرباح" },
-    { href: "/admin/receiving", label: "حسابات الاستلام" },
-    { href: "/admin/settings", label: "الإعدادات" },
+  const nav: NavEntry[] = [
+    { href: "/admin", label: "الرئيسية", icon: "home", exact: true, count: unread },
+    { label: "الطلبات", icon: "requests", items: [
+      { href: "/admin/review", label: "قائمة المراجعة", icon: "review", count: review + cancels },
+      { href: "/admin/requests", label: "كل الطلبات", icon: "request" },
+    ] },
+    { label: "العملاء", icon: "customers", items: [
+      { href: "/admin/accounts", label: "الوكلاء والمعتمرون", icon: "customers" },
+      { href: "/admin/join", label: "طلبات الانضمام", icon: "join", count: joins },
+      { href: "/admin/groups", label: "قروبات التسعير", icon: "groups" },
+    ] },
+    { href: "/admin/suppliers", label: "الموردون", icon: "suppliers" },
+    { label: "الحسابات", icon: "wallet", items: [
+      { href: "/admin/topups", label: "الشحن والمحافظ", icon: "topup", count: topups },
+      { href: "/admin/reports", label: "كشوف الحساب والأرباح", icon: "reports" },
+      { href: "/admin/receiving", label: "حسابات الاستلام", icon: "bank" },
+    ] },
+    { label: "التسعير", icon: "pricing", items: [
+      { href: "/admin/pricing", label: "الأسعار", icon: "prices" },
+      { href: "/admin/rates", label: "سعر الجنيه", icon: "rates" },
+    ] },
+    { href: "/admin/settings", label: "الإعدادات", icon: "settings" },
   ];
   return <Shell nav={nav} who={u.name} sub="فريق الإدارة">{children}</Shell>;
 }

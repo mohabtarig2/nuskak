@@ -53,7 +53,7 @@ function judge(d: string, m: string, y: string, check?: DateCheck): { iso: strin
 
 export function DateParts(p: {
   id: string; name: string; defaultValue?: string | null; required?: boolean; disabled?: boolean;
-  check?: DateCheck; describedBy?: string; invalid?: boolean;
+  check?: DateCheck; describedBy?: string; invalid?: boolean; compact?: boolean;
 }) {
   const [v, setV] = useState(() => split(p.defaultValue));
   const refs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
@@ -111,10 +111,9 @@ export function DateParts(p: {
   return (
     <div className="nk-date-wrap">
       <input ref={hidden} type="hidden" name={p.name} value={r.iso} />
-      <div className={`nk-date${bad ? " is-bad" : ""}${p.disabled ? " is-disabled" : ""}`} dir="ltr" role="group" aria-describedby={p.describedBy}>
-        {boxes.map(([i, val, ar, ph], k) => (
+      <div className={`nk-date${bad ? " is-bad" : ""}${p.disabled ? " is-disabled" : ""}${p.compact ? " is-compact" : ""}`} dir="ltr" role="group" aria-describedby={p.describedBy}>
+        {boxes.map(([i, val, ar, ph]) => (
           <span key={i} className={`nk-date-part p${i}`}>
-            {k > 0 ? <span className="nk-date-sep" aria-hidden>/</span> : null}
             <input ref={refs[i]} id={i === 0 ? p.id : undefined} className="nk-input" inputMode="numeric" autoComplete="off"
               aria-label={ar} placeholder={ph} value={val} disabled={p.disabled} maxLength={i === 2 ? 4 : 2}
               aria-invalid={bad || undefined}

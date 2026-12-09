@@ -1,4 +1,4 @@
-import { Shell, type NavItem } from "@/components/shell";
+import { Shell, type NavEntry, type NavItem } from "@/components/shell";
 import { can, requireCustomer } from "@/lib/auth";
 import { db } from "@/lib/db";
 
@@ -10,14 +10,18 @@ export default async function PortalLayout({ children }: { children: React.React
     db.visaRequest.count({ where: { accountId: acc.id, status: "returned", ...scope } }),
     db.notification.count({ where: { accountId: acc.id, read: false } }),
   ]);
-  const nav: NavItem[] = [
-    { href: "/portal", label: "الرئيسية", exact: true, count: unread },
-    ...(can(u, "submit") ? [{ href: "/portal/new", label: "قدّم طلب جديد" }] : []),
-    ...(can(u, "track") ? [{ href: "/portal/requests", label: acc.kind === "PILGRIM" ? "طلباتي" : "الطلبات", count: returned }] : []),
-    ...(can(u, "wallet") || can(u, "topup") || can(u, "statement") ? [{ href: "/portal/wallet", label: acc.kind === "PILGRIM" ? "محفظتي" : "المحفظة وكشف الحساب" }] : []),
-    ...(acc.kind === "AGENCY" && can(u, "staff") ? [{ href: "/portal/staff", label: "الموظفون والصلاحيات" }] : []),
-    ...(u.isOwner || acc.kind === "PILGRIM" ? [{ href: "/portal/bank", label: acc.kind === "PILGRIM" ? "حسابي البنكي" : "الحساب البنكي" }] : []),
-    { href: "/portal/account", label: "حسابي" },
+  const money: NavItem[] = [
+    ...(can(u, "wallet") || can(u, "topup") || can(u, "statement") ? [{ href: "/portal/wallet", label: acc.kind === "PILGRIM" ? "محفظتي" : "المحفظة وكشف الحساب", icon: "wallet" as const }] : []),
+    ...(can(u, "topup") ? [{ href: "/portal/topup", label: "شحن الرصيد", icon: "topup" as const }] : []),
+    ...(u.isOwner || acc.kind === "PILGRIM" ? [{ href: "/portal/bank", label: acc.kind === "PILGRIM" ? "حسابي البنكي" : "الحساب البنكي", icon: "bank" as const }] : []),
+  ];
+  const nav: NavEntry[] = [
+    { href: "/portal", label: "الرئيسية", icon: "home", exact: true, count: unread },
+    ...(can(u, "submit") ? [{ href: "/portal/new", label: "قدّم طلب جديد", icon: "new" as const }] : []),
+    ...(can(u, "track") ? [{ href: "/portal/requests", label: acc.kind === "PILGRIM" ? "طلباتي" : "الطلبات", icon: "requests" as const, count: returned }] : []),
+    ...(money.length > 1 ? [{ label: "الحسابات", icon: "wallet" as const, items: money }] : money),
+    ...(acc.kind === "AGENCY" && can(u, "staff") ? [{ href: "/portal/staff", label: "الموظفون والصلاحيات", icon: "staff" as const }] : []),
+    { href: "/portal/account", label: "حسابي", icon: "account" },
   ];
   const sub = acc.kind === "AGENCY" ? (u.isOwner ? acc.name : `${acc.name} · موظف`) : "معتمر";
   return <Shell nav={nav} who={u.name} sub={sub}>{children}</Shell>;

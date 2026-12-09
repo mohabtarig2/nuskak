@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { FileText, Printer, Stamp } from "lucide-react";
 
 /**
  * طباعة مباشرة: نحمّل الصفحة أو الملف في إطار مخفي ونفتح نافذة الطباعة عليه،
@@ -37,7 +38,8 @@ export function printUrl(url: string, image = false) {
   });
 }
 
-export function PrintLink({ url, image, children, small }: { url: string; image?: boolean; children: React.ReactNode; small?: boolean }) {
+export function PrintLink({ url, image, children, small, icon }: { url: string; image?: boolean; children: React.ReactNode; small?: boolean; icon?: "invoice" | "visa" | "print" }) {
+  const Icon = icon === "invoice" ? FileText : icon === "visa" ? Stamp : Printer;
   const [busy, setBusy] = useState(false);
   return (
     <button type="button" className={`nk-btn nk-btn-ghost nk-btn-sm no-print${small ? " nk-btn-xs" : ""}`} disabled={busy}
@@ -46,7 +48,7 @@ export function PrintLink({ url, image, children, small }: { url: string; image?
         try { await printUrl(url, image); } catch { window.open(url, "_blank", "noopener"); }
         setTimeout(() => setBusy(false), 1500);
       }}>
-      {busy ? "نجهّز…" : children}
+      <Icon size={small ? 14 : 16} aria-hidden />{busy ? "نجهّز…" : children}
     </button>
   );
 }
@@ -59,9 +61,9 @@ export function PrintMenu({ id, visaFileId, visaMime, supplier, admin, party, sm
   return (
     <span className="nk-print-menu">
       {parties.map((p) => (
-        <PrintLink key={p} url={`/invoice/${id}?party=${p}`} small={small}>{admin ? (p === "customer" ? "فاتورة العميل" : "فاتورة الشركة") : "الفاتورة"}</PrintLink>
+        <PrintLink key={p} url={`/invoice/${id}?party=${p}`} small={small} icon="invoice">{admin ? (p === "customer" ? "فاتورة العميل" : "فاتورة الشركة") : "الفاتورة"}</PrintLink>
       ))}
-      {visaFileId ? <PrintLink url={`/api/files/${visaFileId}`} image={!!visaMime && visaMime !== "application/pdf"} small={small}>التأشيرة</PrintLink> : null}
+      {visaFileId ? <PrintLink url={`/api/files/${visaFileId}`} image={!!visaMime && visaMime !== "application/pdf"} small={small} icon="visa">التأشيرة</PrintLink> : null}
     </span>
   );
 }

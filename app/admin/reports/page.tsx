@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { isoDate, money, parseDate } from "@/lib/format";
+import { DateRange } from "@/components/list-tools";
 import { PageHead } from "@/components/shell";
 import { Empty, Flash } from "@/components/ui";
 import { PrintButton } from "@/components/client";
@@ -46,9 +47,8 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     <>
       <PageHead title="كشوف الحساب والأرباح" sub="الإيراد = أسعار البيع المخصومة، التكلفة = أسعار الشراء، بدون الطلبات المسترجعة."><PrintButton /></PageHead>
       <Flash sp={sp} />
-      <form className="row" style={{ alignItems: "end" }}>
-        <label className="stack-6"><span className="caption">من</span><input className="nk-input" type="date" name="from" defaultValue={isoDate(from)} /></label>
-        <label className="stack-6"><span className="caption">إلى</span><input className="nk-input" type="date" name="to" defaultValue={isoDate(to)} /></label>
+      <form className="row" role="search">
+        <DateRange sp={{ from: isoDate(from), to: isoDate(to) }} label="الفترة" />
         <button className="nk-btn nk-btn-secondary">اعرض</button>
       </form>
 

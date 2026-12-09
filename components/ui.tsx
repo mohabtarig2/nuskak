@@ -61,7 +61,8 @@ export function Field(p: FieldProps) {
     defaultValue: p.type === "file" ? undefined : (p.defaultValue ?? undefined) as string | undefined,
   };
   let control: ReactNode;
-  if (p.type === "date" && p.parts) {
+  // كل حقول التاريخ: يوم / شهر / سنة في خانات منفصلة (parts يضيف فحص المعنى: ميلاد، إصدار، انتهاء)
+  if (p.type === "date") {
     control = (
       <DateParts id={id} name={p.name} defaultValue={p.defaultValue == null ? null : String(p.defaultValue)} required={p.required}
         disabled={p.disabled} check={p.parts === true ? undefined : p.parts} describedBy={desc} invalid={!!p.error} />

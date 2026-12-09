@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { PAGE_SIZE, type SP } from "@/lib/request-list";
 import { PrintLink } from "./print";
+import { DateParts } from "./date-parts";
 
 /** رابط بنفس الفلترة مع تغيير بعض القيم (undefined = تُحذف) */
 export function withParams(path: string, sp: SP, patch: SP = {}) {
@@ -16,8 +17,8 @@ export function DateRange({ sp, label = "تاريخ الطلب" }: { sp: SP; lab
   return (
     <fieldset className="nk-daterange">
       <legend className="caption">{label}</legend>
-      <label><span className="caption">من</span> <input className="nk-input" type="date" name="from" defaultValue={sp.from} /></label>
-      <label><span className="caption">إلى</span> <input className="nk-input" type="date" name="to" defaultValue={sp.to} /></label>
+      <div className="nk-daterange-part"><label className="caption" htmlFor="f-from">من</label><DateParts id="f-from" name="from" defaultValue={sp.from} compact /></div>
+      <div className="nk-daterange-part"><label className="caption" htmlFor="f-to">إلى</label><DateParts id="f-to" name="to" defaultValue={sp.to} compact /></div>
     </fieldset>
   );
 }

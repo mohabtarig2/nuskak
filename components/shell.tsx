@@ -1,31 +1,27 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { NavLink } from "./client";
+import { LogOut, UserRound } from "lucide-react";
 import { Mark } from "./ui";
+import { SideNav, type NavEntry } from "./side-nav";
 import { logoutAction } from "@/app/actions/auth";
 
-export type NavItem = { href: string; label: string; count?: number; exact?: boolean };
+export type { NavEntry, NavGroup, NavItem } from "./side-nav";
 
-export function Shell({ nav, who, sub, children }: { nav: NavItem[]; who: string; sub?: string; children: ReactNode }) {
+const homeOf = (nav: NavEntry[]) => { const f = nav[0]; return f && "href" in f ? f.href : "/"; };
+
+export function Shell({ nav, who, sub, children }: { nav: NavEntry[]; who: string; sub?: string; children: ReactNode }) {
   return (
     <div className="shell">
       <aside className="side">
         <div className="mobile-out">
-          <Link href={nav[0]?.href ?? "/"} className="brand"><Mark size={26} /> نُسُكَك</Link>
-          <form action={logoutAction}><button className="nk-btn nk-btn-sm nk-btn-ghost" style={{ color: "#D9C9A8" }}>خروج</button></form>
+          <Link href={homeOf(nav)} className="brand"><Mark size={26} /> نُسُكَك</Link>
+          <form action={logoutAction}><button className="nk-btn nk-btn-sm nk-btn-ghost" style={{ color: "#D9C9A8" }}><LogOut size={16} aria-hidden /> خروج</button></form>
         </div>
-        <Link href={nav[0]?.href ?? "/"} className="brand"><Mark size={28} /> نُسُكَك</Link>
-        <div className="who">{who}{sub ? <><br />{sub}</> : null}</div>
-        <nav aria-label="القائمة الرئيسية">
-          {nav.map((n) => (
-            <NavLink key={n.href} href={n.href} exact={n.exact}>
-              <span>{n.label}</span>
-              {n.count ? <span className="count">{n.count}</span> : null}
-            </NavLink>
-          ))}
-        </nav>
+        <Link href={homeOf(nav)} className="brand"><Mark size={28} /> نُسُكَك</Link>
+        <div className="who"><span className="who-avatar" aria-hidden><UserRound size={18} strokeWidth={2.2} /></span><div><strong>{who}</strong>{sub ? <div className="who-sub">{sub}</div> : null}</div></div>
+        <SideNav nav={nav} />
         <div className="foot">
-          <form action={logoutAction}><button>تسجيل الخروج</button></form>
+          <form action={logoutAction}><button><LogOut size={17} aria-hidden /> تسجيل الخروج</button></form>
         </div>
       </aside>
       <main className="main">{children}</main>

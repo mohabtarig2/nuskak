@@ -71,19 +71,18 @@ export default async function AdminRequest({ params, searchParams }: { params: P
           <StatusBadge audience="admin" status={r.status} supplierName={r.supplier?.name} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded} />
           <span className="caption">العميل يرى: <strong>{statusLabel(r.status, "customer")}</strong></span>
         </div>
-        <dl className="dl">
-          <dt>العميل</dt><dd><Link href={`/admin/accounts/${r.accountId}`}>{r.account.name}</Link> · {r.account.kind === "PILGRIM" ? "معتمر" : "وكيل"} · رفعه {r.createdByName}</dd>
-          <dt>سعر البيع</dt><dd><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} />{r.salePrice ? <span className="caption"> ({r.salePriceSource ?? "—"}){r.charged ? " · مخصوم من المحفظة" : ""}{r.refunded ? " · مُسترجَع" : ""}</span> : null}</dd>
-          <dt>المورّد</dt><dd>{r.supplier ? <Link href={`/admin/suppliers/${r.supplier.id}`}>{r.supplier.name}</Link> : r.supplierLater ? <span className="chip">الشركة تُحدَّد لاحقاً</span> : "—"}{r.purchasePrice ? <> · شراء <PriceTag price={r.purchasePrice} original={r.originalPurchasePrice} currency={r.purchaseCurrency} /></> : null}{r.issuedByAdmin ? <span className="chip" style={{ marginInlineStart: 6 }}>أصدرتها الإدارة</span> : null}</dd>
-          {profit !== null && r.currency === r.purchaseCurrency ? <><dt>الربح</dt><dd className="num" style={{ fontWeight: 700 }}>{money(profit, r.currency)}</dd></> : null}
-          <dt>أُرسل</dt><dd>{dateTime(r.submittedAt)}</dd>
-          {r.inUmrahSystem ? <><dt>نظام العمرة</dt><dd>{dateTime(r.inUmrahAt)} · {r.inUmrahByName}</dd></> : null}
-          {r.reason ? <><dt>آخر سبب</dt><dd>{r.reason}</dd></> : null}
-          {r.returnDeadline && r.status === "returned" ? <><dt>مهلة التعديل</dt><dd>{dateTime(r.returnDeadline)}</dd></> : null}
-        </dl>
+        <div className="kv-tiles">
+          <div className="kv-tile"><span className="k">العميل</span><span className="v"><Link href={`/admin/accounts/${r.accountId}`}>{r.account.name}</Link></span><span className="s">{r.account.kind === "PILGRIM" ? "معتمر" : "وكيل"} · رفعه {r.createdByName}</span></div>
+          <div className="kv-tile"><span className="k">سعر البيع</span><span className="v"><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} /></span><span className="s">{r.salePriceSource ?? "—"}{r.charged ? " · مخصوم من المحفظة" : ""}{r.refunded ? " · مُسترجَع" : ""}</span></div>
+          <div className="kv-tile"><span className="k">الشركة</span><span className="v">{r.supplier ? <Link href={`/admin/suppliers/${r.supplier.id}`}>{r.supplier.name}</Link> : r.supplierLater ? "تُحدَّد لاحقاً" : "—"}</span><span className="s">{r.purchasePrice ? <>شراء <PriceTag price={r.purchasePrice} original={r.originalPurchasePrice} currency={r.purchaseCurrency} /></> : "بدون سعر شراء"}{r.issuedByAdmin ? " · أصدرتها الإدارة" : ""}</span></div>
+          {profit !== null && r.currency === r.purchaseCurrency ? <div className="kv-tile is-accent"><span className="k">الربح</span><span className="v num">{money(profit, r.currency)}</span><span className="s">البيع − الشراء</span></div> : null}
+          <div className="kv-tile"><span className="k">أُرسل</span><span className="v">{dateTime(r.submittedAt)}</span>{r.inUmrahSystem ? <span className="s">نظام العمرة: {dateTime(r.inUmrahAt)} · {r.inUmrahByName}</span> : null}</div>
+          {r.visaNumber ? <div className="kv-tile"><span className="k">التأشيرة</span><span className="v num">{r.visaNumber}</span><span className="s">{r.visaApplicationNo ?? ""}{r.visaExpiresAt ? ` · حتى ${dateOnly(r.visaExpiresAt)}` : ""}</span></div> : null}
+        </div>
+        {r.reason ? <p className="caption">آخر سبب: <strong>{r.reason}</strong>{r.returnDeadline && r.status === "returned" ? <> · مهلة التعديل {dateTime(r.returnDeadline)}</> : null}</p> : null}
         {r.status === "supplier_returned" ? <Notice tone="warning" title="المورّد أرجع الطلب">{r.reason}. صلّح البيانات بنفسك وأعد التحويل، أو أرجعه للعميل (يُلغى سعر الشراء). العميل يراه «قيد الإجراء».</Notice> : null}
         {r.cancelRequested ? <Notice tone="warning" title="العميل طلب الإلغاء">السبب: {r.cancelReason} · {dateTime(r.cancelRequestedAt)}{r.supplierId ? " — الطلب عند المورّد: تأكد منه قبل الاعتماد." : ""}</Notice> : null}
-        {r.status === "rejected" && r.supplierId && !r.inUmrahSystem ? <Notice tone="info" title="رفض مورّد قبل نظام العمرة">لا يوجد استرجاع تلقائي. قرّر هل يستحق العميل تعويضاً (أسفل الصفحة).</Notice> : null}
+        {r.status === "rejected" && r.supplierId && !r.inUmrahSystem ? <Notice tone="info" title="رفض مورّد قبل نظام العمرة">لا يوجد استرجاع تلقائي. قرّر هل يستحق العميل تعويضاً (قسم «المالية»).</Notice> : null}
       </section>
 
       {/* ── القرارات ── */}
@@ -248,7 +247,50 @@ export default async function AdminRequest({ params, searchParams }: { params: P
           <VisaHistory edits={visaEdits} />
         </section>
 
-        <section className="card narrow stack">
+        <div className="narrow stack">
+        <section className="card stack">
+          <h2>المالية</h2>
+        {canPrice ? (
+          <details className="box">
+            <summary>عدّل السعر يدوياً</summary>
+            <div className="stack">
+              {r.salePrice ? (
+                <form action={requestAction} className="stack">
+                  <Hidden id={r.id} op="sale_price" />
+                  <Field label={`سعر البيع للعميل (${r.currency})`} name="amount" type="number" step="0.01" min="0" defaultValue={String(r.salePrice)} required
+                    hint={r.charged && !r.refunded ? "الفرق يرجع لمحفظة العميل أو يُخصم منها." : "المبلغ لم يُخصم بعد — يُخصم بالسعر الجديد."} />
+                  <Field label="السبب" name="reason" required />
+                  <div><Submit variant="secondary" confirm="تعدّل سعر البيع؟">احفظ سعر البيع</Submit></div>
+                </form>
+              ) : null}
+              {r.purchasePrice ? (
+                <form action={requestAction} className="stack">
+                  <Hidden id={r.id} op="purchase_price" />
+                  <Field label={`سعر الشراء من ${r.supplier?.name ?? "الشركة"} (${r.purchaseCurrency})`} name="amount" type="number" step="0.01" min="0" defaultValue={String(r.purchasePrice)} required hint="الفرق يُسوّى في حساب الشركة. لا يظهر للعميل." />
+                  <Field label="السبب" name="reason" required />
+                  <div><Submit variant="secondary" confirm="تعدّل سعر الشراء؟">احفظ سعر الشراء</Submit></div>
+                </form>
+              ) : null}
+            </div>
+            <p className="caption">لو السعر الجديد أقل من الأصلي، يظهر للعميل «مخصوم … من السعر الأصلي». كل تعديل يُسجَّل بسببه.</p>
+            <PriceHistory edits={priceEdits} />
+          </details>
+        ) : null}
+  
+        <details className="box">
+          <summary>تعويض يدوي للعميل</summary>
+          <form action={requestAction} className="stack">
+            <Hidden id={r.id} op="compensate" />
+            <div className="grid g2">
+              <Field label="المبلغ" name="amount" type="number" step="0.01" min="0" required />
+              <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue={r.currency ?? "SAR"} />
+            </div>
+            <Field label="السبب" name="reason" textarea required hint="قرار تجاري — يظهر في كشف حساب العميل." />
+            <div><Submit variant="secondary" confirm="تضيف التعويض لمحفظة العميل؟">أضف التعويض</Submit></div>
+          </form>
+        </details>
+          </section>
+        <section className="card stack">
           <h2>السجل الكامل</h2>
           <ul className="timeline">{r.events.map((e) => (
             <li key={e.id}><div>
@@ -270,47 +312,9 @@ export default async function AdminRequest({ params, searchParams }: { params: P
             </>
           ) : null}
         </section>
+        </div>
       </div>
 
-      {canPrice ? (
-        <details className="box">
-          <summary>عدّل السعر يدوياً</summary>
-          <div className="grid g2">
-            {r.salePrice ? (
-              <form action={requestAction} className="stack">
-                <Hidden id={r.id} op="sale_price" />
-                <Field label={`سعر البيع للعميل (${r.currency})`} name="amount" type="number" step="0.01" min="0" defaultValue={String(r.salePrice)} required
-                  hint={r.charged && !r.refunded ? "الفرق يرجع لمحفظة العميل أو يُخصم منها." : "المبلغ لم يُخصم بعد — يُخصم بالسعر الجديد."} />
-                <Field label="السبب" name="reason" required />
-                <div><Submit variant="secondary" confirm="تعدّل سعر البيع؟">احفظ سعر البيع</Submit></div>
-              </form>
-            ) : null}
-            {r.purchasePrice ? (
-              <form action={requestAction} className="stack">
-                <Hidden id={r.id} op="purchase_price" />
-                <Field label={`سعر الشراء من ${r.supplier?.name ?? "الشركة"} (${r.purchaseCurrency})`} name="amount" type="number" step="0.01" min="0" defaultValue={String(r.purchasePrice)} required hint="الفرق يُسوّى في حساب الشركة. لا يظهر للعميل." />
-                <Field label="السبب" name="reason" required />
-                <div><Submit variant="secondary" confirm="تعدّل سعر الشراء؟">احفظ سعر الشراء</Submit></div>
-              </form>
-            ) : null}
-          </div>
-          <p className="caption">لو السعر الجديد أقل من الأصلي، يظهر للعميل «مخصوم … من السعر الأصلي». كل تعديل يُسجَّل بسببه.</p>
-          <PriceHistory edits={priceEdits} />
-        </details>
-      ) : null}
-
-      <details className="box">
-        <summary>تعويض يدوي للعميل</summary>
-        <form action={requestAction} className="stack">
-          <Hidden id={r.id} op="compensate" />
-          <div className="grid g3">
-            <Field label="المبلغ" name="amount" type="number" step="0.01" min="0" required />
-            <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue={r.currency ?? "SAR"} />
-          </div>
-          <Field label="السبب" name="reason" textarea required hint="قرار تجاري — يظهر في كشف حساب العميل." />
-          <div><Submit variant="secondary" confirm="تضيف التعويض لمحفظة العميل؟">أضف التعويض</Submit></div>
-        </form>
-      </details>
     </>
   );
 }
