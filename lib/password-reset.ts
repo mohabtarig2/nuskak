@@ -30,18 +30,17 @@ export async function requestPasswordReset(emailRaw: string) {
   void (async () => {
     const { email: cfg } = await getIntegrations();
     if (!cfg.enabled) throw new Error("البريد غير مفعّل في الإعدادات المتقدمة");
-    await mailSend(
-      cfg,
-      u.email,
-      "استعادة كلمة المرور",
-      `أهلاً ${u.name}،\nوصلنا طلب لتعيين كلمة مرور جديدة لحسابك في نُسُكَك.\nالرابط صالح لمدة ساعة ولمرة واحدة فقط.\nلو ما طلبت ذلك، تجاهل هذه الرسالة وكلمة مرورك الحالية تبقى كما هي.`,
-      null,
-      link,
-      cfg.fromEmail,
-      "عيّن كلمة مرور جديدة",
-    );
+    await mailSend(cfg, u.email, "استعادة كلمة المرور", resetText(u.name), {
+      kicker: "أمان الحساب", tone: "warning", from: cfg.fromEmail,
+      facts: [["الحساب", u.email], ["صلاحية الرابط", "ساعة واحدة، لمرة واحدة"]],
+      button: { label: "عيّن كلمة مرور جديدة", url: link },
+      footnote: "لو ما طلبت تغيير كلمة المرور، تجاهل الرسالة — حسابك آمن وما حيتغير شيء.",
+    });
   })().catch((e) => console.error("[password-reset] send failed:", e instanceof Error ? e.message : e));
 }
+
+export const resetText = (name: string) =>
+  `أهلاً ${name}،\nوصلنا طلب لتعيين كلمة مرور جديدة لحسابك في نُسُكَك. اضغط الزر أدناه واختر كلمة مرور جديدة.`;
 
 /** يرجع الرابط الصالح (لم يُستخدم ولم ينتهِ) أو null */
 export async function findValidReset(token: string) {

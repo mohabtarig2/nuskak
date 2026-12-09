@@ -3,6 +3,7 @@ import type { OutboxMessage, Prisma, RequestStatus } from "@prisma/client";
 import { db } from "./db";
 import { reqNo, isoDate } from "./format";
 import { ChannelError, hookSend, mailSend, waSend, type Attachment } from "./channels";
+import type { MailTone } from "./email-template";
 import { activeChannels, EVENT_LABEL, FINAL_EVENTS, getIntegrations, type Channel, type Integrations } from "./integrations";
 
 type Tx = Prisma.TransactionClient;
@@ -115,6 +116,27 @@ async function visaFile(requestId: string | null): Promise<Attachment | null> {
 
 const MAX_TRIES = 4;
 
+const TONE: Record<string, MailTone> = { issued: "success", discount: "success", returned: "warning", rejected: "danger", cancelled: "danger" };
+const BUTTON: Record<string, string> = { issued: "اعرض التأشيرة وحمّلها", returned: "عدّل الطلب الآن", discount: "اعرض الطلب" };
+
+/** شكل البريد حسب نوع الرسالة: لون الحالة، الأزرار، وسبب وصولها */
+export function mailLook(m: Pick<OutboxMessage, "event" | "requestId" | "broadcastId" | "manual">, link: string | null) {
+  const abs = link?.startsWith("/") ? `${BASE()}${link}` : link;
+  if (m.broadcastId || m.event === "custom") {
+    return { kicker: "إشعار من نُسُكَك", tone: "info" as MailTone, button: abs ? { label: "افتح الرابط", url: abs } : null,
+      footnote: "وصلتك هذه الرسالة لأن لديك حساباً في نُسُكَك." };
+  }
+  if (m.requestId) {
+    return {
+      kicker: EVENT_LABEL[m.event] ?? "تحديث على طلبك", tone: TONE[m.event] ?? "info", facts: "auto" as const,
+      button: abs ? { label: BUTTON[m.event] ?? "تابع الطلب", url: abs } : null,
+      secondary: m.manual ? null : { label: "إعدادات الإشعارات", url: `${BASE()}/portal/notifications` },
+      footnote: m.manual ? "أُرسلت هذه الرسالة من فريق نُسُكَك بخصوص طلبك." : "وصلتك هذه الرسالة لأنك فعّلت متابعة الطلبات بالبريد. تقدر توقفها أو تعدّلها من إعدادات الإشعارات.",
+    };
+  }
+  return { button: abs ? { label: "افتح في نُسُكَك", url: abs } : null };
+}
+
 async function deliver(m: OutboxMessage, cfg: Integrations) {
   const file = m.attachVisa ? await visaFile(m.requestId) : null;
   const link = m.requestId
@@ -125,7 +147,7 @@ async function deliver(m: OutboxMessage, cfg: Integrations) {
     await waSend(cfg.whatsapp, m.recipient, m.body, file);
   } else if (m.channel === "email") {
     if (!cfg.email.enabled) throw new ChannelError("البريد موقوف من الإعدادات.");
-    await mailSend(cfg.email, m.recipient, m.subject ?? "نُسُكَك", m.body, file, link, m.fromEmail);
+    await mailSend(cfg.email, m.recipient, m.subject ?? "نُسُكَك", m.body, { ...mailLook(m, link), file, from: m.fromEmail });
   } else if (m.channel === "webhook") {
     if (!cfg.webhook.enabled) throw new ChannelError("n8n موقوف من الإعدادات.");
     await hookSend({ ...cfg.webhook, url: m.recipient }, m.body);

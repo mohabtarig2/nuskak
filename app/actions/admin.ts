@@ -549,7 +549,7 @@ export async function advancedAction(fd: FormData) {
       }
       case "email_test": {
         const to = str(fd.get("to"));
-        await mailSend(c.email, to, "رسالة تجربة من نُسُكَك", `إعداد البريد يعمل ✅\nأرسلها: ${u.name}`).catch((e) => { throw new RuleError(e.message); });
+        await mailSend(c.email, to, "رسالة تجربة من نُسُكَك", "إعداد البريد يعمل بنجاح. هكذا ستظهر رسائل المنصة لعملائك.", { kicker: "تجربة", tone: "success", facts: [["أرسلها", u.name], ["المرسِل", c.email.fromEmail || c.email.user]] }).catch((e) => { throw new RuleError(e.message); });
         return `أُرسلت رسالة تجربة إلى ${to}.`;
       }
       case "webhook": {

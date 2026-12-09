@@ -8,6 +8,7 @@ import { PageHead } from "@/components/shell";
 import { Field, Flash } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { WhatsappConnect } from "@/components/whatsapp-connect";
+import { EmailPreview } from "@/components/email-preview";
 import { advancedAction } from "@/app/actions/admin";
 
 export const metadata = { title: "الإعدادات المتقدمة" };
@@ -134,6 +135,11 @@ async function Section({ tab, c }: { tab: string; c: C }) {
             <Submit variant="secondary" size="sm">أرسل تجربة</Submit>
           </form>
         ) : null}
+        <details className="box" open>
+          <summary>شكل الرسائل — معاينة</summary>
+          <p className="muted">كل الرسائل تُرسل بنفس القالب: الشعار، نوع الإشعار ولونه، التفاصيل، الأزرار، وتوقيع الفريق باسم القسم المرسِل.</p>
+          <EmailPreview />
+        </details>
       </>
     );
   }
