@@ -38,6 +38,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <section className="card stack">
           <h2>قواعد المنصة</h2>
           <form action={settingsAction} className="stack">
+            <Field label="أقل صلاحية للجواز عند التقديم (أشهر)" name="minPassportMonths" type="number" min="0" defaultValue={s.minPassportMonths} hint="الطلب ما يُرسل لو الجواز ينتهي قبلها. 0 = بدون فحص. راجع الشرط الحالي مع المورّد." />
+            <Field label="تذكير قبل انتهاء التأشيرة (أيام)" name="visaExpiryRemindDays" type="number" min="0" defaultValue={s.visaExpiryRemindDays} hint="رسالة للعميل (واتساب/بريد حسب اختياره). 0 = بدون تذكير." />
             <Field label="مهلة تعديل الطلب المُرجع (أيام)" name="returnDeadlineDays" type="number" min="1" defaultValue={s.returnDeadlineDays} hint="بعدها يُلغى الطلب تلقائياً ويرجع المبلغ كاملاً." />
             <label className="nk-check"><input type="checkbox" name="directCancelBeforeSupplier" defaultChecked={s.directCancelBeforeSupplier} /> العميل يلغي مباشرة قبل التحويل للمورّد (بدون اعتماد الإدارة)</label>
             <label className="nk-check"><input type="checkbox" name="manualDelivery" defaultChecked={s.manualDelivery} /> التسليم يدوي: التأشيرة الصادرة تنتظر مراجعة الإدارة قبل وصولها للعميل</label>

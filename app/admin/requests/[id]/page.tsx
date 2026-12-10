@@ -7,8 +7,10 @@ import { priceSourceLabel, resolvePurchasePrice } from "@/lib/pricing";
 import { PageHead } from "@/components/shell";
 import { Button, Field, FileThumb, Flash, Notice, StatusBadge, statusLabel } from "@/components/ui";
 import { PrintButton, Submit } from "@/components/client";
-import { adminSubmitDraftAction, editRequestAction, editVisaAction, extraFileAdminAction, reopenDraftAction, requestAction, transferRequestAction } from "@/app/actions/admin";
+import { adminSubmitDraftAction, clientMarkAdminAction, editRequestAction, editVisaAction, extraFileAdminAction, reopenDraftAction, requestAction, transferRequestAction } from "@/app/actions/admin";
 import { ExtraFiles } from "@/components/extra-files";
+import { DocChecks } from "@/components/doc-checks";
+import { ClientMark } from "@/components/client-mark";
 import { SearchSelect } from "@/components/search-select";
 import { VisaEditForm, VisaHistory } from "@/components/visa-panel";
 import { FileDrop, VisaDrop } from "@/components/upload";
@@ -86,6 +88,8 @@ export default async function AdminRequest({ params, searchParams }: { params: P
           <div className="kv-tile"><span className="k">أُرسل</span><span className="v">{dateTime(r.submittedAt)}</span>{r.inUmrahSystem ? <span className="s">نظام العمرة: {dateTime(r.inUmrahAt)} · {r.inUmrahByName}</span> : null}</div>
           {r.visaNumber ? <div className="kv-tile"><span className="k">التأشيرة</span><span className="v num">{r.visaNumber}</span><span className="s">{r.visaApplicationNo ?? ""}{r.visaExpiresAt ? ` · حتى ${dateOnly(r.visaExpiresAt)}` : ""}</span></div> : null}
         </div>
+        <ClientMark id={r.id} value={r.clientMark} action={clientMarkAdminAction} />
+        <DocChecks r={r} compute={["draft", "under_review", "returned", "awaiting_balance"].includes(r.status)} />
         {r.reason ? <p className="caption">آخر سبب: <strong>{r.reason}</strong>{r.returnDeadline && r.status === "returned" ? <> · مهلة التعديل {dateTime(r.returnDeadline)}</> : null}</p> : null}
         {r.status === "supplier_returned" ? <Notice tone="warning" title="المورّد أرجع الطلب">{r.reason}. صلّح البيانات بنفسك وأعد التحويل، أو أرجعه للعميل (يُلغى سعر الشراء). العميل يراه «قيد الإجراء».</Notice> : null}
         {REOPENABLE.includes(r.status) ? (

@@ -14,7 +14,9 @@ import { PrintMenu } from "@/components/print";
 import { SendMenu } from "@/components/send-menu";
 import { WatchBell } from "@/components/watch-bell";
 import { activeChannels, getIntegrations } from "@/lib/integrations";
-import { extraFileAction, reopenDraftAction, requestCancelAction, updateRequestAction } from "@/app/actions/portal";
+import { DocChecks } from "@/components/doc-checks";
+import { ClientMark } from "@/components/client-mark";
+import { clientMarkAction, extraFileAction, reopenDraftAction, requestCancelAction, updateRequestAction } from "@/app/actions/portal";
 import { ExtraFiles } from "@/components/extra-files";
 import { statusLabel } from "@/components/ui";
 
@@ -56,6 +58,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
         <Button href="/portal/requests" variant="ghost">كل الطلبات</Button>
       </PageHead>
       <Flash sp={sp} />
+      <section className="card"><ClientMark id={r.id} value={r.clientMark} action={clientMarkAction} /></section>
 
       <section className="card">
         <div className="card-head">
@@ -68,6 +71,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
             <div style={{ marginTop: 6 }}>{r.returnedFields.map((f) => <span key={f} className="chip" style={{ marginInlineEnd: 6 }}>{RETURNABLE_FIELDS[f]}</span>)}</div>
           </Notice>
         ) : null}
+        {editable ? <DocChecks r={r} compute /> : null}
         {r.status === "awaiting_balance" ? <Notice tone="warning" title="بانتظار شحن الرصيد">رصيدك بـ {r.currency} لا يكفي لسعر الطلب ({money(r.salePrice, r.currency)}). <Link href={`/portal/topup?currency=${r.currency}`}>اشحن الرصيد</Link> والطلب يكمل تلقائياً بعد الاعتماد.</Notice> : null}
         {r.inUmrahSystem && r.status !== "approved" && r.status !== "rejected" ? <Notice tone="info" title="طلبك قُدِّم رسمياً">دخل الطلب نظام العمرة. من الآن لا يمكن إلغاؤه، وإذا رُفض لا يُسترجع المبلغ.</Notice> : null}
         {REOPENABLE.includes(r.status) && can(u, "submit") ? (

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { readPassport } from "@/lib/mrz";
+import { saveMeta } from "@/lib/doc-checks";
 
 /** POST { fileId } ← يقرأ بيانات الجواز من ملف رفعه المستخدم نفسه */
 export async function POST(req: Request) {
@@ -16,6 +17,7 @@ export async function POST(req: Request) {
   const nats = await db.nationality.findMany({ select: { code: true, nameAr: true } });
   const r = await readPassport(Buffer.from(f.data), f.mime, Object.fromEntries(nats.map((n) => [n.code, n.nameAr])));
   if (!r) return NextResponse.json({ status: "offline" });
+  await saveMeta(f.id, { passport: r }).catch(() => {});
   if (!Object.keys(r.fields).length) return NextResponse.json({ status: "not_found" });
   return NextResponse.json({ status: "ok", ...r });
 }

@@ -7,7 +7,7 @@ import { db } from "./db";
  * والأحداث المتاحة للعملاء. الأسرار (مفتاح API وكلمة مرور البريد) تبقى في الخادم ولا تُرسل للمتصفح.
  */
 
-export type WhatsappCfg = { enabled: boolean; url: string; apiKey: string; instance: string };
+export type WhatsappCfg = { enabled: boolean; url: string; apiKey: string; instance: string; preset?: boolean };
 export type EmailCfg = { enabled: boolean; host: string; port: number; secure: boolean; user: string; pass: string; fromEmail: string; fromName: string; replyTo: string; senders: string[] };
 
 /** عناوين nuskak.com: صندوق support والباقي أسماء إضافية عليه (يرسل منها ويستلم في نفس الوارد) */
@@ -19,7 +19,7 @@ export const MAILBOXES = [
   { email: "visas@nuskak.com", label: "التأشيرات" },
   { email: "partners@nuskak.com", label: "الوكلاء والشراكات" },
 ];
-export type WebhookCfg = { enabled: boolean; url: string; secret: string };
+export type WebhookCfg = { enabled: boolean; url: string; secret: string; preset?: boolean };
 /** mode: all = كل حدث على كل القنوات · custom = حسب الجدول (matrix: الحدث ← القنوات) */
 export type NotifyMode = "all" | "custom";
 export type NotifyCfg = { events: Record<string, boolean>; attachVisa: boolean; mode?: NotifyMode; matrix?: Record<string, Channel[]> };
@@ -41,6 +41,7 @@ export const ADMIN_EVENTS = [
   { key: "extra_file", label: "عميل أو مورّد رفع ملفاً إضافياً", hint: "على طلب تأشيرة", def: true },
   { key: "agent_link", label: "وكيل فتح رابط التفعيل أو فعّل حسابه", hint: "أول ما يضغط الرابط في الإيميل، ولما يختار كلمة المرور", def: true },
   { key: "agent_login", label: "وكيل سجّل دخول", hint: "تنبيه واحد كل 30 دقيقة لكل مستخدم كحد أقصى", def: true },
+  { key: "privacy", label: "تغيير إعداد الحذف التلقائي للمستندات", hint: "تفعيل أو إيقاف أو تعديل المدة", def: true },
   { key: "cancel_dropped", label: "طلب إلغاء سقط", hint: "الطلب دخل نظام العمرة قبل القرار", def: true },
 ] as const;
 export const ADMIN_CHANNELS: { key: AdminChannel; label: string }[] = [
@@ -65,6 +66,7 @@ export const EVENTS = [
   { key: "rejected", label: "رُفض الطلب", hint: "مع السبب", final: true, def: true },
   { key: "cancelled", label: "أُلغي الطلب", hint: "", final: true, def: true },
   { key: "discount", label: "خصم على السعر", hint: "لما الإدارة تخفّض سعر الطلب", final: false, def: false },
+  { key: "visa_expiry", label: "تذكير: التأشيرة قربت تنتهي", hint: "قبل انتهاء التأشيرة بعدد أيام من الإعدادات العامة", final: true, def: true },
 ] as const;
 export type EventKey = (typeof EVENTS)[number]["key"];
 
@@ -106,10 +108,11 @@ const DEFAULTS = {
   } as EmailCfg,
   "int.webhook": { enabled: false, url: "", secret: "" } as WebhookCfg,
   "int.notify": { events: Object.fromEntries(EVENTS.map((e) => [e.key, e.def])), attachVisa: true } as NotifyCfg,
+  "int.templates": {} as Record<string, string>,
   "int.admin": { email: "", whatsapp: "", channels: ["email", "whatsapp"], events: Object.fromEntries(ADMIN_EVENTS.map((e) => [e.key, e.def])) } as AdminAlertCfg,
 };
 type Key = keyof typeof DEFAULTS;
-export type Integrations = { whatsapp: WhatsappCfg; email: EmailCfg; webhook: WebhookCfg; notify: NotifyCfg; admin: AdminAlertCfg };
+export type Integrations = { whatsapp: WhatsappCfg; email: EmailCfg; webhook: WebhookCfg; notify: NotifyCfg; admin: AdminAlertCfg; templates: Record<string, string> };
 
 type Reader = { setting: { findMany: typeof db.setting.findMany } } | Prisma.TransactionClient;
 
@@ -123,7 +126,13 @@ export async function getIntegrations(tx: Reader = db): Promise<Integrations> {
   notify.events = { ...DEFAULTS["int.notify"].events, ...notify.events };
   const admin = get("int.admin");
   admin.events = { ...DEFAULTS["int.admin"].events, ...admin.events };
-  return { whatsapp: get("int.whatsapp"), email: get("int.email"), webhook: get("int.webhook"), notify, admin };
+  // جاهز من النشر: Evolution داخلي و n8n — لو الإدارة ما أدخلت قيماً بنفسها
+  const whatsapp = get("int.whatsapp");
+  const envWa = { url: process.env.EVOLUTION_URL ?? "", apiKey: process.env.EVOLUTION_API_KEY ?? "" };
+  if (!whatsapp.url && !whatsapp.apiKey && envWa.url && envWa.apiKey) Object.assign(whatsapp, envWa, { preset: true });
+  const webhook = get("int.webhook");
+  if (!webhook.url && process.env.N8N_WEBHOOK_URL) Object.assign(webhook, { url: process.env.N8N_WEBHOOK_URL, secret: webhook.secret || process.env.N8N_WEBHOOK_SECRET || "", preset: true });
+  return { whatsapp, email: get("int.email"), webhook, notify, admin, templates: get("int.templates") };
 }
 
 export async function saveIntegration<K extends Key>(key: K, value: (typeof DEFAULTS)[K]) {

@@ -108,6 +108,12 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
         </div>
       </section>
 
+      {mode !== "returned" ? (
+        <section className="card stack">
+          <Field label="علامة العميل (اختياري)" name="clientMark" defaultValue={r?.clientMark ?? ""} placeholder="مثلاً: عميل أحمد — رحلة رمضان" hint="لك أنت فقط: تساعدك تتذكر التأشيرة تبع منو من عملائك. تظهر في قائمة الطلبات وتقدر تبحث بها." />
+        </section>
+      ) : null}
+
       {mode === "returned" ? (
         <div className="row">
           <Submit size="lg" name="intent" value="resubmit">أعد الإرسال</Submit>

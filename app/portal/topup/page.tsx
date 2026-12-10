@@ -101,11 +101,19 @@ export default async function TopUp({ searchParams }: { searchParams: Promise<Re
             <h2>4. ارفع الإشعار</h2>
             {pay === "SDG" ? (
               <ConfirmGate label="تأكدت من المبلغ بالجنيه مع قسم الحسابات">
+                <div className="grid g2" style={{ marginBottom: 12 }}>
+                  <Field label="رقم العملية / المرجع" name="transferRef" ltr placeholder="مثلاً: 2512100345" hint="موجود في الإشعار. يسرّع المطابقة ويمنع تكرار نفس التحويل." autoComplete="off" />
+                  <Field label="اسم المحوِّل (اختياري)" name="payerName" hint="لو التحويل من حساب باسم شخص آخر." autoComplete="off" />
+                </div>
                 <FileDrop name="receipt" kind="receipt" label="صورة إشعار التحويل" required hint="لقطة شاشة أو صورة الإشعار، أو PDF. تُضغط تلقائياً." />
                 <div><Submit size="lg">ارفع الإشعار</Submit></div>
               </ConfirmGate>
             ) : (
               <>
+                <div className="grid g2" style={{ marginBottom: 12 }}>
+                  <Field label="رقم العملية / المرجع" name="transferRef" ltr placeholder="مثلاً: 2512100345" hint="موجود في الإشعار. يسرّع المطابقة ويمنع تكرار نفس التحويل." autoComplete="off" />
+                  <Field label="اسم المحوِّل (اختياري)" name="payerName" hint="لو التحويل من حساب باسم شخص آخر." autoComplete="off" />
+                </div>
                 <FileDrop name="receipt" kind="receipt" label="صورة إشعار التحويل" required hint="لقطة شاشة أو صورة الإشعار، أو PDF. تُضغط تلقائياً." />
                 <div><Submit size="lg">ارفع الإشعار</Submit></div>
               </>

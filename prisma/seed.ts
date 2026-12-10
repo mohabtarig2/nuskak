@@ -42,6 +42,37 @@ async function main() {
     }
   }
 
+  // توحيد سعر البيع للوكلاء (مرة لكل قيمة): سعر افتراضي واحد لكل الجنسيات المفعّلة، وتعطيل أسعار القروبات والأسعار الخاصة بالريال
+  const unify = Number(process.env.UNIFY_AGENCY_PRICE || 0);
+  if (unify > 0) {
+    const key = "oneoff.unifyAgencyPrice";
+    const done = await db.setting.findUnique({ where: { key } });
+    if (done?.value === unify) console.log(`= السعر الموحّد ${unify} مطبّق من قبل`);
+    else {
+      const nats = await db.nationality.findMany({ where: { enabled: true } });
+      const off = await db.salePrice.updateMany({ where: { currency: "SAR", active: true, scope: { in: ["GROUP", "AGENT"] } }, data: { active: false } });
+      for (const n of nats) {
+        await db.salePrice.create({ data: { scope: "DEFAULT", nationality: n.code, currency: "SAR", amount: unify, effectiveFrom: new Date(), createdBy: "توحيد الأسعار" } });
+      }
+      await db.setting.upsert({ where: { key }, create: { key, value: unify }, update: { value: unify } });
+      console.log(`✓ سعر الوكلاء موحّد: ${unify} ريال لـ ${nats.length} جنسية (أُوقف ${off.count} سعر قروب/خاص)`);
+    }
+  }
+
+  // حساب الاستلام الحقيقي (من بيئة النشر — لا يُكتب في الكود): يُضاف مرة، وتُوقف حسابات الريال الأخرى
+  const iban = (process.env.RECV_IBAN ?? "").replace(/\s+/g, " ").trim();
+  if (iban && process.env.RECV_HOLDER) {
+    const compact = iban.replace(/\s/g, "");
+    const all = await db.receivingAccount.findMany({ where: { currency: "SAR" } });
+    let acc = all.find((a) => (a.iban ?? "").replace(/\s/g, "") === compact);
+    if (!acc) {
+      acc = await db.receivingAccount.create({ data: { type: "حساب بنكي", currency: "SAR", bankName: process.env.RECV_BANK || "مصرف الراجحي", holderName: process.env.RECV_HOLDER, accountNumber: process.env.RECV_ACCOUNT || null, iban, note: process.env.RECV_SWIFT ? `SWIFT: ${process.env.RECV_SWIFT}` : null } });
+      console.log(`✓ أُضيف حساب الاستلام: ${acc.bankName}`);
+    }
+    const others = await db.receivingAccount.updateMany({ where: { currency: "SAR", active: true, id: { not: acc.id } }, data: { active: false } });
+    if (others.count) console.log(`✓ أُوقف ${others.count} حساب استلام ريال آخر`);
+  }
+
   let existing = await db.user.findUnique({ where: { email } });
   // تغيير بريد المشرف: يُعاد تسمية المشرف القديم (نفس كلمة المرور والسجل) بدل إنشاء مشرف جديد
   const from = process.env.ADMIN_RENAME_FROM?.toLowerCase();

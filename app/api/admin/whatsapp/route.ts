@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
-import { getIntegrations } from "@/lib/integrations";
+import { getIntegrations, saveIntegration } from "@/lib/integrations";
 import { ChannelError, waConnect, waLogout, waSend, waState } from "@/lib/channels";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,10 @@ export async function GET() {
   const { whatsapp } = await getIntegrations();
   if (!whatsapp.url || !whatsapp.apiKey) return NextResponse.json({ state: "unset" });
   try {
-    return NextResponse.json(await waState(whatsapp));
+    const st = await waState(whatsapp);
+    // الخادم الجاهز: أول ما يرتبط الرقم يتفعّل الإرسال
+    if (st.state === "open" && whatsapp.preset && !whatsapp.enabled) await saveIntegration("int.whatsapp", { enabled: true, url: "", apiKey: "", instance: whatsapp.instance });
+    return NextResponse.json(st);
   } catch (e) {
     return fail(e);
   }

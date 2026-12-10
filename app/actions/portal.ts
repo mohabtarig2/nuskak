@@ -1,10 +1,12 @@
 "use server";
 import { Prisma } from "@prisma/client";
+import { duplicateProblem } from "@/lib/reconcile";
+import { fileMeta } from "@/lib/doc-checks";
 import { db } from "@/lib/db";
 import { actorName, can, hashPassword, randomPassword, requireCustomer } from "@/lib/auth";
 import { addExtraFile, customerRequestCancel, customerResubmit, passportChecks, reopenAsDraft, RETURNABLE_FIELDS, RuleError, submitRequest } from "@/lib/requests";
 import { saveUpload, takeFile } from "@/lib/files";
-import { readApplicant, readElig, sources } from "@/lib/applicant";
+import { readApplicant, readElig, sources, toLatinDigits } from "@/lib/applicant";
 import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
 import { accessNote, sendAccessEmail } from "@/lib/password-reset";
@@ -98,6 +100,17 @@ export async function extraFileAction(fd: FormData) {
   });
 }
 
+/** علامة العميل على الطلب (لمن التأشيرة من عملاء الوكالة) */
+export async function clientMarkAction(fd: FormData) {
+  const u = await requireCustomer("track");
+  const id = str(fd.get("id"));
+  await run(`/portal/requests/${id}`, async () => {
+    await ownRequest(u, id);
+    await db.visaRequest.update({ where: { id }, data: { clientMark: str(fd.get("clientMark")).slice(0, 80) || null } });
+    return "حُفظت العلامة.";
+  });
+}
+
 /** فتح طلب ملغي/مرفوض كمسودة جديدة بنفس البيانات */
 export async function reopenDraftAction(fd: FormData) {
   const u = await requireCustomer("submit");
@@ -148,12 +161,17 @@ export async function topupAction(fd: FormData) {
       throw new RuleError("حوّل بنفس عملة المحفظة، أو اختر الدفع بالجنيه.");
     }
     const receiptFileId = (await takeFile(fd, "receipt", { owner: u.account.id, label: "إشعار التحويل", pdf: true, required: true }))!;
+    const transferRef = toLatinDigits(str(fd.get("transferRef"))).replace(/\s+/g, "").toUpperCase().slice(0, 60) || null;
+    const dup = await duplicateProblem(receiptFileId, transferRef);
+    if (dup) throw new RuleError(dup);
     await db.topUp.create({
       data: {
         accountId: u.account.id, currency, amount, payCurrency: pay, payAmount, rateUsed, rateLockedUntil, sdgConfirmedAt,
-        receivingAccountId: recv.id, receiptFileId, createdByName: actorName(u),
+        receivingAccountId: recv.id, receiptFileId, createdByName: actorName(u), transferRef, payerName: str(fd.get("payerName")).slice(0, 120) || null,
       },
     });
+    // قراءة الإيصال مسبقاً (للمطابقة في صفحة الاعتماد) — بدون انتظار
+    fileMeta(receiptFileId, "receipt", true).catch(() => {});
     await notifyAdmin("topup_submitted", "إشعار شحن جديد (دفعية)", [
       `العميل: ${u.account.name}`, `المبلغ: ${amount} ${currency}`, ...(pay === "SDG" ? [`المحوَّل: ${payAmount} SDG بسعر ${rateUsed}`] : []),
       `حساب الاستلام: ${recv.bankName}`, `رفعه: ${actorName(u)}`,

@@ -28,8 +28,25 @@ export function eventKeyOf(action: string, to: RequestStatus | null): string | n
 
 type Req = { id: string; number: number; fullName: string; passportNo: string; nationality: string; status: RequestStatus; reason: string | null; visaNumber: string | null; visaApplicationNo: string | null; visaIssuedAt: Date | null; visaExpiresAt: Date | null; currency: string | null; salePrice: Prisma.Decimal | null; returnDeadline: Date | null };
 
-export function messageFor(key: string, r: Req, extra?: string | null) {
+/** متغيرات قوالب الرسائل (تُكتب بين أقواس معقوفة) */
+export const TEMPLATE_VARS: { key: string; hint: string }[] = [
+  { key: "الاسم", hint: "اسم المتقدم" }, { key: "الجواز", hint: "رقم الجواز" }, { key: "رقم_الطلب", hint: "NSK-…" },
+  { key: "الحدث", hint: "اسم الحدث" }, { key: "رقم_التأشيرة", hint: "" }, { key: "رقم_طلب_التأشيرة", hint: "" },
+  { key: "تنتهي", hint: "تاريخ انتهاء التأشيرة" }, { key: "السبب", hint: "سبب الإرجاع/الرفض" }, { key: "مهلة_التعديل", hint: "" }, { key: "الرابط", hint: "رابط الطلب" },
+];
+
+export function fillTemplate(tpl: string, key: string, r: Req, extra?: string | null, link?: string) {
+  const v: Record<string, string> = {
+    "الاسم": r.fullName, "الجواز": r.passportNo, "رقم_الطلب": reqNo(r.number), "الحدث": EVENT_LABEL[key] ?? key,
+    "رقم_التأشيرة": r.visaNumber ?? "", "رقم_طلب_التأشيرة": r.visaApplicationNo ?? "", "تنتهي": isoDate(r.visaExpiresAt),
+    "السبب": extra ?? r.reason ?? "", "مهلة_التعديل": isoDate(r.returnDeadline), "الرابط": link ?? "",
+  };
+  return tpl.replace(/\{([^{}\s]+)\}/g, (m, k: string) => (k in v ? v[k] : m)).replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export function messageFor(key: string, r: Req, extra?: string | null, tpl?: string | null, link?: string) {
   const label = EVENT_LABEL[key] ?? key;
+  if (tpl && tpl.trim()) return { subject: `${label} — ${r.fullName} (${reqNo(r.number)})`, text: fillTemplate(tpl, key, r, extra, link) };
   const lines = [
     `نُسُكَك | ${label}`,
     "",
@@ -42,6 +59,7 @@ export function messageFor(key: string, r: Req, extra?: string | null) {
     if (r.visaApplicationNo) lines.push(`رقم طلب التأشيرة: ${r.visaApplicationNo}`);
     if (r.visaExpiresAt) lines.push(`صالحة حتى: ${isoDate(r.visaExpiresAt)}`);
   }
+  if (key === "visa_expiry" && r.visaExpiresAt) lines.push(`تنتهي صلاحية التأشيرة: ${isoDate(r.visaExpiresAt)}`, "", "تأكد من السفر قبل هذا التاريخ.");
   if (key === "returned" && r.returnDeadline) lines.push(`عدّل الطلب قبل: ${isoDate(r.returnDeadline)}`);
   const why = ["returned", "rejected", "cancelled"].includes(key) ? extra ?? r.reason : key === "discount" ? extra : null;
   if (why) lines.push(`${key === "discount" ? "" : "السبب: "}${why}`);
@@ -67,8 +85,8 @@ export async function queueNotify(tx: Tx, requestId: string, key: string, extra?
   const cfg = await getIntegrations(tx);
   const r = await tx.visaRequest.findUnique({ where: { id: requestId }, include: { account: true } });
   if (!r) return;
-  const msg = messageFor(key, r, extra);
   const link = `${BASE()}/portal/requests/${r.id}`;
+  const msg = messageFor(key, r, extra, cfg.templates[key], link);
   const rows: Prisma.OutboxMessageCreateManyInput[] = [];
 
   if (cfg.webhook.enabled && cfg.webhook.url) {

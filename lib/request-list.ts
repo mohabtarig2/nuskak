@@ -67,7 +67,7 @@ export function adminWhere(sp: SP): Prisma.VisaRequestWhereInput {
     ...(sp.account ? { accountId: sp.account } : {}),
     ...(sp.nosupplier ? { issuedByAdmin: true, supplierId: null, supplierLater: true } : {}),
     ...(dates ? { createdAt: dates } : {}),
-    ...(q ? { OR: [...textSearch(q), { account: { name: { contains: q, mode: "insensitive" } } }] } : {}),
+    ...(q ? { OR: [...textSearch(q), { clientMark: { contains: q, mode: "insensitive" } }, { account: { name: { contains: q, mode: "insensitive" } } }] } : {}),
   };
 }
 
@@ -80,7 +80,7 @@ export function customerWhere(sp: SP, u: SessionUser & { account: Account }): Pr
     ...(can(u, "all_requests") ? {} : { createdById: u.id }),
     ...(f.statuses.length ? { status: { in: f.statuses } } : {}),
     ...(dates ? { createdAt: dates } : {}),
-    ...(q ? { OR: textSearch(q) } : {}),
+    ...(q ? { OR: [...textSearch(q), { clientMark: { contains: q, mode: "insensitive" } }] } : {}),
   };
 }
 

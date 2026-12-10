@@ -2,6 +2,8 @@ import { db } from "./db";
 
 // إعدادات يتحكم فيها الأدمن
 export const DEFAULT_SETTINGS = {
+  minPassportMonths: 6, // أقل صلاحية مقبولة للجواز عند الإرسال (0 = بدون فحص)
+  visaExpiryRemindDays: 7, // تذكير العميل قبل انتهاء التأشيرة بهذه الأيام (0 = بدون تذكير)
   returnDeadlineDays: 7, // مدة إصلاح الطلب المُرجع قبل الإلغاء التلقائي
   directCancelBeforeSupplier: false, // إلغاء مباشر بدون اعتماد قبل التحويل للمورّد
   manualDelivery: false, // «صادرة — بانتظار التسليم» قبل «مقبولة»

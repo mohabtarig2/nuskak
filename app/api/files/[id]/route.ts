@@ -23,6 +23,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
   }
   if (!ok) return new NextResponse("غير مصرّح", { status: 403 });
+  if (f.purgedAt) return new NextResponse(`حُذف هذا الملف تلقائياً حفاظاً على الخصوصية (${f.purgedAt.toISOString().slice(0, 10)}).`, { status: 410, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
   const download = new URL(req.url).searchParams.has("download");
   return new NextResponse(f.data, {

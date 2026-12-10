@@ -42,6 +42,7 @@ export async function readApplicant(fd: FormData, ownerId: string | null, allowe
     const id = await takeFile(fd, "guarantorIdFileId", { owner: ownerId, label: "صورة هوية الضامن", pdf: true, ...(moveTo ? { moveTo } : {}) });
     if (id) data.guarantorIdFileId = id;
   }
+  if (fd.has("clientMark")) data.clientMark = str(fd.get("clientMark")).slice(0, 80) || null;
   if (data.passportNo !== undefined && data.passportNo && !/^[A-Z0-9]{5,15}$/.test(String(data.passportNo))) throw new RuleError("رقم الجواز: أحرف وأرقام لاتينية فقط.");
   if (data.fullName !== undefined && data.fullName && !/^[A-Z' -]+$/.test(String(data.fullName))) throw new RuleError("الاسم الكامل بالأحرف اللاتينية كما في الجواز.");
   return data;

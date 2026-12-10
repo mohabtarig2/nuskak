@@ -16,6 +16,7 @@ from PIL import Image
 from pydantic import BaseModel
 
 from face import crop_face
+from checks import photo_check, receipt_text
 from fallback import read_fallback
 from viz import read_viz
 from visa import read_visa
@@ -148,3 +149,21 @@ def visa(req: ReadRequest):
         return {"found": False, "error": f"read_failed: {exc}"}
     fields = {k: out[k] for k in ("visa_number", "application_no", "issued_at", "expires_at") if k in out}
     return {"found": bool(fields), "fields": fields}
+
+
+@app.post("/photo_check")
+def photo(req: ReadRequest):
+    """فحص الصورة الشخصية: المقاس، الوجه، الخلفية، الوضوح."""
+    try:
+        return {"ok": True, **photo_check(base64.b64decode(req.image_base64.split(",", 1)[-1]))}
+    except Exception as exc:
+        return {"ok": False, "error": f"read_failed: {exc}"}
+
+
+@app.post("/receipt")
+def receipt(req: ReadRequest):
+    """نص إيصال التحويل والأرقام الظاهرة فيه (للمطابقة مع المبلغ)."""
+    try:
+        return {"ok": True, **receipt_text(base64.b64decode(req.image_base64.split(",", 1)[-1]), req.mime_type or "")}
+    except Exception as exc:
+        return {"ok": False, "error": f"read_failed: {exc}"}

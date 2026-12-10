@@ -1,0 +1,74 @@
+{
+  "name": "نُسُكَك — أحداث الطلبات",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "nuskak", "responseMode": "onReceived", "options": {} },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Webhook نُسُكَك",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "webhookId": "nuskak-events"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            { "value1": "={{ $json.headers['x-nuskak-secret'] }}", "operation": "equal", "value2": "PUT-NUSKAK-SECRET-HERE" }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "تحقق من المفتاح السري",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            { "name": "event", "value": "={{ $json.body.event }}" },
+            { "name": "label", "value": "={{ $json.body.label }}" },
+            { "name": "request", "value": "={{ $json.body.request ? $json.body.request.number : '' }}" },
+            { "name": "applicant", "value": "={{ $json.body.request ? $json.body.request.fullName : '' }}" },
+            { "name": "passport", "value": "={{ $json.body.request ? $json.body.request.passportNo : '' }}" },
+            { "name": "account", "value": "={{ $json.body.account ? $json.body.account.name : '' }}" },
+            { "name": "message", "value": "={{ $json.body.message }}" },
+            { "name": "link", "value": "={{ $json.body.link }}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "بيانات الحدث",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [660, 220]
+    },
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "أضف هنا: جوجل شيت / تلجرام / تنبيه للفريق",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [900, 220]
+    },
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "مفتاح غير صحيح — تجاهل",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [660, 400]
+    }
+  ],
+  "connections": {
+    "Webhook نُسُكَك": { "main": [[{ "node": "تحقق من المفتاح السري", "type": "main", "index": 0 }]] },
+    "تحقق من المفتاح السري": { "main": [[{ "node": "بيانات الحدث", "type": "main", "index": 0 }], [{ "node": "مفتاح غير صحيح — تجاهل", "type": "main", "index": 0 }]] },
+    "بيانات الحدث": { "main": [[{ "node": "أضف هنا: جوجل شيت / تلجرام / تنبيه للفريق", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Riyadh" },
+  "pinData": {}
+}

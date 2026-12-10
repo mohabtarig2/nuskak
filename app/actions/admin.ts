@@ -1,7 +1,7 @@
 "use server";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { actorName, hashPassword, randomPassword, requireAdmin } from "@/lib/auth";
+import { actorName, checkPassword, hashPassword, randomPassword, requireAdmin } from "@/lib/auth";
 import {
   adminAssignSupplier, adminDeliver, adminForward, adminIssue, setPrice, adminReject, adminReturn, cancelRequest, compensate, editVisa, processAwaiting, reopenAsDraft, resolveCancelRequest, transferRequest, askExtraFile, addExtraFile, removeExtraFile, submitRequest, RETURNABLE_FIELDS, RuleError, type VisaOcr,
 } from "@/lib/requests";
@@ -16,7 +16,9 @@ import { readApplicant, readElig, saudiMobile, sources, toLatinDigits } from "@/
 import { DEFAULT_STAFF_PERMISSIONS } from "@/lib/permissions";
 import { accessNote, sendAccessEmail } from "@/lib/password-reset";
 import { removeAccountLogo, setAccountLogo } from "@/lib/logo";
-import { notifyAccount } from "@/lib/notify";
+import { notifyAccount, notifyAdmin } from "@/lib/notify";
+import { checkOtp, issueOtp, savePrivacy } from "@/lib/privacy";
+import { mailSend } from "@/lib/channels";
 
 async function admin() {
   const u = await requireAdmin();
@@ -155,6 +157,30 @@ export async function extraFileAdminAction(fd: FormData) {
     const fileId = await saveUpload(fd.get("file"), { ownerId: r.accountId, label: "الملف", pdf: true, required: true });
     await addExtraFile(id, fileId!, str(fd.get("label")), actor, str(fd.get("slotId")) || null);
     return "رُفع الملف.";
+  });
+}
+
+/** قوالب رسائل العميل (فاضي = النص الافتراضي) */
+export async function templatesAction(fd: FormData) {
+  await admin();
+  await run("/admin/settings/messages", async () => {
+    const { saveIntegration, EVENTS } = await import("@/lib/integrations");
+    const out: Record<string, string> = {};
+    for (const e of EVENTS) {
+      const v = str(fd.get(`tpl_${e.key}`)).replace(/\r\n/g, "\n").slice(0, 1500);
+      if (v) out[e.key] = v;
+    }
+    await saveIntegration("int.templates", out);
+    return "حُفظت قوالب الرسائل.";
+  });
+}
+
+export async function clientMarkAdminAction(fd: FormData) {
+  await admin();
+  const id = str(fd.get("id"));
+  await run(`/admin/requests/${id}`, async () => {
+    await db.visaRequest.update({ where: { id }, data: { clientMark: str(fd.get("clientMark")).slice(0, 80) || null } });
+    return "حُفظت العلامة.";
   });
 }
 
@@ -574,6 +600,8 @@ export async function settingsAction(fd: FormData) {
     const n = (k: string) => Number(str(fd.get(k)));
     const patch: Partial<Settings> = {
       returnDeadlineDays: n("returnDeadlineDays") || 7,
+      ...(fd.has("minPassportMonths") ? { minPassportMonths: Math.max(0, Math.min(24, Math.round(n("minPassportMonths")) || 0)) } : {}),
+      ...(fd.has("visaExpiryRemindDays") ? { visaExpiryRemindDays: Math.max(0, Math.min(60, Math.round(n("visaExpiryRemindDays")) || 0)) } : {}),
       directCancelBeforeSupplier: fd.get("directCancelBeforeSupplier") === "on",
       manualDelivery: fd.get("manualDelivery") === "on",
       sdgLockHours: n("sdgLockHours") || 6,
@@ -679,7 +707,9 @@ export async function advancedAction(fd: FormData) {
     switch (op) {
       case "whatsapp": {
         const instance = str(fd.get("instance")).replace(/[^\w-]/g, "") || "nuskak";
-        await saveIntegration("int.whatsapp", { enabled: on("enabled"), url: url("url"), apiKey: str(fd.get("apiKey")) || c.whatsapp.apiKey, instance });
+        // الخادم الداخلي الجاهز: لا نخزن رابطه ومفتاحه (يبقيان من بيئة النشر)
+        const keep = c.whatsapp.preset && url("url") === c.whatsapp.url && !str(fd.get("apiKey"));
+        await saveIntegration("int.whatsapp", { enabled: on("enabled"), url: keep ? "" : url("url"), apiKey: keep ? "" : str(fd.get("apiKey")) || c.whatsapp.apiKey, instance });
         return "حُفظ إعداد واتساب.";
       }
       case "email": {
@@ -697,7 +727,8 @@ export async function advancedAction(fd: FormData) {
         return `أُرسلت رسالة تجربة إلى ${to}.`;
       }
       case "webhook": {
-        await saveIntegration("int.webhook", { enabled: on("enabled"), url: url("url"), secret: str(fd.get("secret")) || c.webhook.secret });
+        const keepHook = c.webhook.preset && url("url") === c.webhook.url && !str(fd.get("secret"));
+        await saveIntegration("int.webhook", { enabled: on("enabled"), url: keepHook ? "" : url("url"), secret: keepHook ? "" : str(fd.get("secret")) || c.webhook.secret });
         return "حُفظ ربط n8n.";
       }
       case "webhook_test": {
@@ -761,5 +792,36 @@ export async function broadcastAction(fd: FormData) {
       actorName: actorName(u),
     });
     return `أُرسل الإعلان لـ ${r.accounts} حساب${r.messages ? ` — ${r.messages} رسالة في طريقها` : ""}${r.skipped ? ` (${r.skipped} بدون رقم أو بريد صالح)` : ""}.`;
+  });
+}
+
+// ─── الخصوصية: الحذف التلقائي (يحتاج كلمة المرور + رمز البريد) ───
+
+export async function privacyCodeAction() {
+  const { u } = await admin();
+  await run("/admin/privacy", async () => {
+    const { getIntegrations, activeChannels } = await import("@/lib/integrations");
+    const cfg = await getIntegrations();
+    if (!activeChannels(cfg).includes("email")) throw new RuleError("فعّل البريد من الإعدادات المتقدمة أولاً — الرمز يصل على بريدك.");
+    const code = await issueOtp(u.id);
+    await mailSend(cfg.email, u.email, "رمز تأكيد إعدادات الخصوصية — نُسُكَك", [
+      `رمز التأكيد: ${code}`, "", "طُلب هذا الرمز لتغيير إعداد «الحذف التلقائي للمستندات» في نُسُكَك.", "صالح 10 دقائق. لو ما طلبته أنت، غيّر كلمة المرور فوراً.",
+    ].join("\n"), { tone: "warning" });
+    return { to: "/admin/privacy?sent=1#confirm", ok: `أرسلنا رمزاً من 6 أرقام إلى ${u.email.replace(/^(.{2}).*(@.*)$/, "$1•••$2")}.` };
+  });
+}
+
+export async function privacySaveAction(fd: FormData) {
+  const { u, actor } = await admin();
+  await run("/admin/privacy?sent=1#confirm", async () => {
+    const months = Math.round(Number(str(fd.get("months"))));
+    if (!(months >= 1 && months <= 60)) throw new RuleError("المدة بين 1 و 60 شهراً.");
+    if (!(await checkPassword(str(fd.get("password")), u.passwordHash))) throw new RuleError("كلمة المرور غير صحيحة.");
+    const bad = await checkOtp(u.id, str(fd.get("code")));
+    if (bad) throw new RuleError(bad);
+    const enabled = fd.get("enabled") === "on";
+    await savePrivacy({ enabled, months, includeVisa: fd.get("includeVisa") === "on", includeExtra: fd.get("includeExtra") === "on" }, actor.name);
+    await notifyAdmin("privacy", enabled ? "تفعيل الحذف التلقائي للمستندات" : "إيقاف الحذف التلقائي للمستندات", [`بواسطة: ${actor.name}`, `المدة: ${months} شهر`], "/admin/privacy").catch(() => {});
+    return { to: "/admin/privacy", ok: enabled ? "فُعّل الحذف التلقائي. أول تشغيل خلال ساعة." : "أُوقف الحذف التلقائي." };
   });
 }

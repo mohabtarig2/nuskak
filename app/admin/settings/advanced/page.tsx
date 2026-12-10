@@ -95,6 +95,7 @@ async function Section({ tab, c }: { tab: string; c: C }) {
     const ready = !!(c.whatsapp.url && c.whatsapp.hasKey);
     return (
       <>
+        {c.whatsapp.preset ? <p className="nk-ok-text">خادم واتساب (Evolution) شغّال على سيرفر نُسُكَك وجاهز — اضغط «اربط واتساب» وامسح الرمز من جوال الرقم. الإرسال يتفعّل تلقائياً أول ما يرتبط.</p> : null}
         <WhatsappConnect configured={ready} />
         <details className="box" open={!ready}>
           <summary>بيانات الربط</summary>
@@ -209,6 +210,7 @@ async function Section({ tab, c }: { tab: string; c: C }) {
   if (tab === "webhook") {
     return (
       <>
+        {c.webhook.preset ? <p className="nk-ok-text">رابط n8n جاهز من النشر. استورد ملف «n8n/nuskak-workflow.json» في n8n وفعّله، بعدها شغّل الإرسال هنا وجرّب.</p> : null}
         <p className="caption">كل حدث على أي طلب يُرسل لـ n8n كـ JSON (الحدث، بيانات الطلب والعميل، ونص الرسالة الجاهز) — تقدر تبني عليه أي أتمتة: تلجرام، جوجل شيت، تنبيهات للفريق…</p>
         <form action={advancedAction} className="stack">
           <Hidden op="webhook" />

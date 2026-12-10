@@ -17,7 +17,7 @@ export function AdminRequestTable({ rows, empty = "لا توجد طلبات هن
       <tbody>{rows.map((r) => (
         <tr key={r.id}>
           <td><Link className="rowlink num" href={`/admin/requests/${r.id}`}>{reqNo(r.number)}</Link></td>
-          <td><div style={{ fontWeight: 600 }} dir="ltr">{r.fullName}</div><div className="num caption">{r.passportNo} · {r.nationality}</div></td>
+          <td><div style={{ fontWeight: 600 }} dir="ltr">{r.fullName}</div><div className="num caption">{r.passportNo} · {r.nationality}</div>{r.clientMark ? <span className="nk-mark" title="علامة العميل">{r.clientMark}</span> : null}</td>
           <td><div>{r.account.name}</div><div className="caption">{r.account.kind === "PILGRIM" ? "معتمر" : "وكيل"} · {r.createdByName}</div></td>
           <td><StatusBadge audience="admin" status={r.status} supplierName={r.supplier?.name} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded} /></td>
           <td className="n"><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} /></td>

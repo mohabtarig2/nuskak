@@ -917,3 +917,34 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .nk-xf-up { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .nk-xf-up .nk-input, .nk-xf-new .nk-input[type=file] { max-width: 280px; padding: 6px; }
 .nk-xf-new { display: grid; gap: 8px; margin-top: 8px; max-width: 460px; }
+
+/* فحص المستندات */
+.nk-docchk { border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: 6px; border: 1px solid transparent; }
+.nk-docchk.is-ok { flex-direction: row; align-items: center; gap: 8px; background: var(--success-soft); color: var(--success); }
+.nk-docchk.is-warn { background: var(--warning-soft); border-color: color-mix(in srgb, var(--warning) 25%, transparent); }
+.nk-docchk.is-err { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 25%, transparent); }
+.nk-docchk ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.nk-docchk li { display: flex; gap: 6px; align-items: flex-start; font-size: 14px; }
+.nk-docchk li svg { flex: none; margin-top: 3px; }
+.nk-docchk li.is-err svg { color: var(--danger); }
+.nk-docchk li.is-warn svg { color: var(--warning); }
+
+/* علامة العميل */
+.nk-mark-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nk-mark-form .nk-input { flex: 1; min-width: 200px; max-width: 380px; height: 38px; }
+.nk-mark-label { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; font-size: 14px; }
+.nk-mark { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--info-soft); color: var(--info); font-weight: 600; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* شارة البنك */
+.nk-bankmark { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.nk-bankmark-logo { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: #fff; flex: none; }
+.nk-bankmark-logo svg { width: 22px; height: 22px; }
+
+/* مطابقة الإيصال */
+.nk-recon { list-style: none; margin: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-raised); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.nk-recon li { display: flex; gap: 6px; align-items: flex-start; }
+.nk-recon li svg { flex: none; margin-top: 3px; }
+.nk-recon .is-ok svg { color: var(--success); }
+.nk-recon .is-bad { color: var(--danger); font-weight: 600; }
+.nk-recon .is-unk svg { color: var(--ink-muted); }
+.nk-wa-preview { margin: 0; white-space: pre-wrap; font-family: inherit; font-size: 14px; line-height: 1.7; background: #E7F8E1; color: #13261b; border-radius: 12px 12px 12px 2px; padding: 12px 14px; min-height: 170px; border: 1px solid #cfe9c4; }

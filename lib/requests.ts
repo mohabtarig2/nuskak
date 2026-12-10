@@ -6,6 +6,7 @@ import { resolvePurchase, resolveSalePrice } from "./pricing";
 import { getSettings } from "./settings";
 import { reqNo } from "./format";
 import { eventKeyOf, queueNotify, notifyAdmin } from "./notify";
+import { reviewDocs } from "./doc-checks";
 
 type Tx = Prisma.TransactionClient;
 export class RuleError extends Error {}
@@ -133,6 +134,13 @@ async function tryCharge(tx: Tx, r: VisaRequest, actor: Actor) {
  * لا يُخصم أي مبلغ قبل الإجابة على أسئلة الأهلية والإقرار.
  */
 export async function submitRequest(id: string, currency: string, actor: Actor) {
+  // فحص المستندات خارج المعاملة (قد يقرأ الصور من خدمة MRZ)
+  const pre = await db.visaRequest.findUnique({ where: { id } });
+  if (pre?.status === "draft") {
+    const s = await getSettings();
+    const errs = (await reviewDocs(pre, { minPassportMonths: s.minPassportMonths, compute: true })).filter((i) => i.level === "error");
+    need(!errs.length, errs.map((e) => e.text).join(" "));
+  }
   return db.$transaction(async (tx) => {
     const r = await load(tx, id);
     need(r.status === "draft", "الطلب أُرسل من قبل.");

@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { db } from "./db";
 import { RuleError } from "./requests";
 
@@ -13,7 +14,7 @@ export async function storeFile(f: File, opts: { ownerId: string | null; label: 
   if (f.size > MAX_UPLOAD) throw new RuleError(`${opts.label}: الحجم الأقصى 8 ميجابايت.`);
   const data = Buffer.from(await f.arrayBuffer());
   return db.storedFile.create({
-    data: { name: (f.name || "file").slice(0, 200), mime: f.type, size: f.size, data, ownerId: opts.ownerId },
+    data: { name: (f.name || "file").slice(0, 200), mime: f.type, size: f.size, data, ownerId: opts.ownerId, hash: createHash("sha256").update(data).digest("hex") },
     select: { id: true, name: true, mime: true, size: true },
   });
 }

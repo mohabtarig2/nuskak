@@ -58,7 +58,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
               return (
                 <tr key={r.id}>
                   <td><Link className="rowlink num" href={`/portal/requests/${r.id}`}>{reqNo(r.number)}</Link></td>
-                  <td><div className="nk-applicant"><div><div style={{ fontWeight: 600 }} dir="ltr">{r.fullName}</div><div className="num caption">{r.passportNo}</div></div><WatchBell passportNo={r.passportNo} on={watched.has(r.passportNo)} back={back} /></div></td>
+                  <td><div className="nk-applicant"><div><div style={{ fontWeight: 600 }} dir="ltr">{r.fullName}</div><div className="num caption">{r.passportNo}</div>{r.clientMark ? <span className="nk-mark" title="علامة العميل">{r.clientMark}</span> : null}</div><WatchBell passportNo={r.passportNo} on={watched.has(r.passportNo)} back={back} /></div></td>
                   <td><StatusBadge status={r.status} reason={["returned", "rejected", "cancelled"].includes(r.status) ? r.reason : null} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded} /></td>
                   {showPrice ? <td className="n"><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} /></td> : null}
                   {showBy ? <td className="caption">{r.createdByName}</td> : null}

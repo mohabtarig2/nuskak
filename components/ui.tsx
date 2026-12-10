@@ -1,3 +1,4 @@
+import { BankMark } from "./bank-mark";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { RequestStatus } from "@prisma/client";
@@ -190,7 +191,7 @@ export function BankAccountCard(p: { id?: string; type?: string; bankName: strin
         <div className="nk-bank-brand"><Mark /><span>نُسُكَك</span></div>
         <span className="nk-bank-cur" dir="ltr">{p.currency}</span>
       </div>
-      <div className="nk-bank-bank">{p.bankName}{p.type && p.type !== "حساب بنكي" ? ` · ${p.type}` : ""}</div>
+      <div className="nk-bank-bank nk-bankmark"><BankMark name={p.bankName} iban={p.iban} type={p.type} /><span>{p.bankName}{p.type && p.type !== "حساب بنكي" ? ` · ${p.type}` : ""}</span></div>
       <Row k="اسم الحساب" v={p.accountName} />
       {p.accountNumber ? <Row k={p.type && p.type !== "حساب بنكي" ? "رقم الحساب / المحفظة" : "رقم الحساب"} v={p.accountNumber} ltr /> : null}
       {p.iban ? <Row k="IBAN" v={p.iban} ltr /> : null}

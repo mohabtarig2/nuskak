@@ -173,3 +173,30 @@ export async function cropFace(data: Buffer, mime: string): Promise<Buffer | fal
     return null;
   }
 }
+
+async function post<T>(path: string, data: Buffer, mime: string, ms = 30000): Promise<T | null> {
+  if (!URL_) return null;
+  try {
+    const res = await fetch(`${URL_}${path}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image_base64: data.toString("base64"), mime_type: mime }), signal: AbortSignal.timeout(ms),
+    });
+    if (!res.ok) return null;
+    const r = (await res.json()) as T & { ok?: boolean };
+    return r.ok === false ? null : r;
+  } catch {
+    return null;
+  }
+}
+
+export type PhotoCheck = { width: number; height: number; faces: number; face_ratio: number; bg_brightness: number; bg_uniformity: number; sharpness: number };
+/** فحص الصورة الشخصية. null = الخدمة غير متاحة أو الملف ليس صورة */
+export async function checkPhoto(data: Buffer, mime: string) {
+  if (!mime.startsWith("image/")) return null;
+  return post<PhotoCheck>("/photo_check", data, mime);
+}
+
+/** نص إيصال التحويل والأرقام الظاهرة فيه */
+export async function readReceipt(data: Buffer, mime: string) {
+  return post<{ text: string; numbers: number[] }>("/receipt", data, mime, 45000);
+}

@@ -182,7 +182,12 @@ model StoredFile {
   size       Int
   data       Bytes
   ownerId    String?  // accountId صاحب الملف (للتحقق من الصلاحية)
+  meta       Json?    // نتائج الفحص الآلي (قراءة الجواز، فحص الصورة، نص الإيصال) — تُحسب مرة
+  hash       String?  // sha256 للمحتوى (كشف الإيصال المكرر)
+  purgedAt   DateTime? // حُذف المحتوى تلقائياً (الخصوصية)
   createdAt  DateTime @default(now())
+
+  @@index([hash])
 }
 
 // ─── الجنسيات والأسعار والقروبات ─────────────────────
@@ -301,6 +306,8 @@ model VisaRequest {
   guarantorIdFileId String?
   guarantorIdNo     String?
   guarantorPhone    String?   // الجوال المربوط بالإقامة (أبشر)
+  clientMark       String?       // علامة حرة من الوكالة: لمن هذه التأشيرة من عملائها
+  expiryRemindedAt DateTime?     // أُرسل تذكير قرب انتهاء التأشيرة
   fieldSources     Json?         // { fullName: "manual" | "ocr" | "whatsapp", ... }
 
   // الأهلية والإقرار (القسم 2)
@@ -360,6 +367,7 @@ model VisaRequest {
   @@index([passportNo])
   @@index([status])
   @@index([supplierId, status])
+  @@index([clientMark])
 }
 
 /** ملفات إضافية للطلب: مطلوبة (fileId فاضي) أو مرفوعة */
@@ -474,12 +482,16 @@ model TopUp {
   receivingAccountId String
   receivingAccount   ReceivingAccount @relation(fields: [receivingAccountId], references: [id])
   receiptFileId      String
+  transferRef        String?      // رقم العملية في الإيصال (يكتبه العميل)
+  payerName          String?      // اسم المحوِّل
   status             TopUpStatus  @default(PENDING)
   reviewReason       String?
   reviewedByName     String?
   reviewedAt         DateTime?
   createdByName      String
   createdAt          DateTime     @default(now())
+
+  @@index([transferRef])
 }
 
 // حسابات الاستلام (للأدمن): بنكي، بنكك، فوري، أوكاش...

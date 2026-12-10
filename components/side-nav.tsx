@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   BadgeDollarSign, BellRing, Building2, ChartColumn, ChevronDown, CircleUser, ClipboardCheck, Coins, FilePlus2, Files, FileText, HandCoins, History, Inbox,
-  Landmark, Layers, LayoutDashboard, Menu, ReceiptText, Settings, SlidersHorizontal, Tags, UserCog, UserPlus, Users, Wallet, X, type LucideIcon,
+  Landmark, Layers, LayoutDashboard, Menu, MessageSquareText, ReceiptText, ShieldCheck, Settings, SlidersHorizontal, Tags, UserCog, UserPlus, Users, Wallet, X, type LucideIcon,
 } from "lucide-react";
 
 /** أسماء الأيقونات (نصوص، حتى تمر من الخادم للمتصفح) */
@@ -13,7 +13,7 @@ export const ICONS = {
   wallet: Wallet, topup: HandCoins, statement: ReceiptText, reports: ChartColumn, bank: Landmark,
   customers: Users, join: UserPlus, groups: Layers, suppliers: Building2,
   pricing: Tags, prices: BadgeDollarSign, rates: Coins,
-  staff: UserCog, account: CircleUser, settings: Settings, advanced: SlidersHorizontal, bell: BellRing,
+  staff: UserCog, account: CircleUser, settings: Settings, advanced: SlidersHorizontal, bell: BellRing, message: MessageSquareText, shield: ShieldCheck,
 } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 
