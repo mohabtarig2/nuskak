@@ -1,4 +1,5 @@
 "use client";
+import { ThemeToggle } from "./theme-toggle";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
@@ -119,6 +120,7 @@ export function UserBar({ who, sub, items: initial, unread: initialUnread, menu,
             const I = m.icon ? ICON[m.icon] : CircleUser;
             return <Link key={m.href} role="menuitem" href={m.href} className="nk-pop-item" onClick={() => user.setOpen(false)}><I size={17} aria-hidden />{m.label}</Link>;
           })}
+          <ThemeToggle />
           <form action={logoutAction}><button role="menuitem" className="nk-pop-item is-danger"><LogOut size={17} aria-hidden />تسجيل الخروج</button></form>
         </div>, document.body,
       ) : null}
