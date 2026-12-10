@@ -93,7 +93,7 @@ export async function supplierPriceAction(fd: FormData) {
     if (!Number.isFinite(amount) || amount <= 0) throw new RuleError("أدخل سعراً صحيحاً أكبر من صفر.");
     if (from < today) throw new RuleError("تاريخ السريان لا يكون في الماضي.");
     const effectiveFrom = from < new Date() ? new Date() : from;
-    const prev = await db.purchasePrice.findFirst({ where: { supplierId: u.account.id, nationality, currency: "SAR", effectiveFrom: { lte: new Date() } }, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }] });
+    const prev = await db.purchasePrice.findFirst({ where: { supplierId: u.account.id, nationality, currency: "SAR", active: true, effectiveFrom: { lte: new Date() } }, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }] });
     await db.purchasePrice.create({ data: { supplierId: u.account.id, nationality, currency: "SAR", amount: amount.toFixed(2), effectiveFrom, createdBy: actorName(u), source: "supplier" } });
     const natName = (await db.nationality.findUnique({ where: { code: nationality } }))?.nameAr ?? nationality;
     await notifyAdmin("supplier_price", `${u.account.name} سعّر ${natName}: ${amount.toFixed(2)} SAR`, [

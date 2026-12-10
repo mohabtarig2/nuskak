@@ -26,6 +26,7 @@ export default async function SupplierPrices({ searchParams }: { searchParams: P
   const current = new Map<string, (typeof rows)[number]>();
   const upcoming = new Map<string, (typeof rows)[number]>();
   for (const r of rows) {
+    if (!r.active) continue;
     if (r.effectiveFrom <= now) { if (!current.has(r.nationality)) current.set(r.nationality, r); }
     else upcoming.set(r.nationality, r);
   }

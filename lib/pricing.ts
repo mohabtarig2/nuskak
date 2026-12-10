@@ -9,7 +9,7 @@ const now = () => new Date();
  * المعتمر له سعر مستقل.
  */
 export async function resolveSalePrice(account: Pick<Account, "id" | "kind">, nationality: string, currency: string) {
-  const base = { nationality, currency, effectiveFrom: { lte: now() } };
+  const base = { nationality, currency, active: true, effectiveFrom: { lte: now() } };
   const order = { effectiveFrom: "desc" as const };
   if (account.kind === "PILGRIM") {
     const p = await db.salePrice.findFirst({ where: { ...base, scope: "PILGRIM" }, orderBy: order });
@@ -37,7 +37,7 @@ export async function resolvePurchasePrice(supplierId: string, nationality: stri
 /** سعر الشراء الساري ومن سعّره (آخر سعر يسري، سواء أدخلته الإدارة أو المورّد) */
 export async function resolvePurchase(supplierId: string, nationality: string, currency = "SAR") {
   const p = await db.purchasePrice.findFirst({
-    where: { supplierId, nationality, currency, effectiveFrom: { lte: now() } },
+    where: { supplierId, nationality, currency, active: true, effectiveFrom: { lte: now() } },
     orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
   });
   return p ? { amount: Number(p.amount), source: p.source } : null;
@@ -48,7 +48,7 @@ export const priceSourceLabel = (s?: string | null) => (s === "supplier" ? "مس
 
 /** أزواج (جنسية، عملة) التي يسعّرها قروب */
 async function groupPairs(groupId: string) {
-  const rows = await db.salePrice.findMany({ where: { groupId, scope: "GROUP" }, select: { nationality: true, currency: true }, distinct: ["nationality", "currency"] });
+  const rows = await db.salePrice.findMany({ where: { groupId, scope: "GROUP", active: true }, select: { nationality: true, currency: true }, distinct: ["nationality", "currency"] });
   return new Set(rows.map((r) => `${r.nationality}|${r.currency}`));
 }
 
@@ -79,7 +79,7 @@ export async function priceEditConflicts(groupId: string, nationality: string, c
   const out: string[] = [];
   for (const m of members) {
     const clash = await db.salePrice.findFirst({
-      where: { scope: "GROUP", nationality, currency, groupId: { not: groupId }, group: { members: { some: { accountId: m.accountId } } } },
+      where: { scope: "GROUP", nationality, currency, active: true, groupId: { not: groupId }, group: { members: { some: { accountId: m.accountId } } } },
       include: { group: true },
     });
     if (clash) out.push(`${m.account.name} (قروب ${clash.group?.name})`);
@@ -89,7 +89,7 @@ export async function priceEditConflicts(groupId: string, nationality: string, c
 
 /** تنبيه: سعر بيع أقل من آخر سعر شراء لنفس الجنسية */
 export async function underpricedAlerts() {
-  const sales = await db.salePrice.findMany({ where: { effectiveFrom: { lte: now() } }, orderBy: { effectiveFrom: "desc" }, include: { group: true, account: true } });
+  const sales = await db.salePrice.findMany({ where: { active: true, effectiveFrom: { lte: now() } }, orderBy: { effectiveFrom: "desc" }, include: { group: true, account: true } });
   const latest = new Map<string, (typeof sales)[number]>();
   for (const s of sales) {
     const k = `${s.scope}|${s.groupId ?? ""}|${s.accountId ?? ""}|${s.nationality}|${s.currency}`;
@@ -97,7 +97,7 @@ export async function underpricedAlerts() {
   }
   const alerts: string[] = [];
   for (const s of latest.values()) {
-    const p = await db.purchasePrice.findFirst({ where: { nationality: s.nationality, currency: s.currency, effectiveFrom: { lte: now() } }, orderBy: { effectiveFrom: "desc" } });
+    const p = await db.purchasePrice.findFirst({ where: { nationality: s.nationality, currency: s.currency, active: true, effectiveFrom: { lte: now() } }, orderBy: { effectiveFrom: "desc" } });
     if (p && Number(s.amount) < Number(p.amount)) {
       const who = s.scope === "GROUP" ? `قروب «${s.group?.name}»` : s.scope === "AGENT" ? `الوكيل ${s.account?.name}` : s.scope === "PILGRIM" ? "سعر المعتمر" : "السعر الافتراضي";
       alerts.push(`${who} — ${s.nationality} بـ ${s.currency}: ${Number(s.amount)} أقل من الشراء ${Number(p.amount)}`);

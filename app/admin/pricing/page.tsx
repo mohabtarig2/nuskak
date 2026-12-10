@@ -8,7 +8,7 @@ import { Submit } from "@/components/client";
 import { priceAction, priceEditAction } from "@/app/actions/admin";
 import { priceSourceLabel } from "@/lib/pricing";
 
-function EditPrice({ target, id, amount, from }: { target: "sale" | "supplier"; id: string; amount: string; from: Date }) {
+function EditPrice({ target, id, amount, from, active }: { target: "sale" | "supplier"; id: string; amount: string; from: Date; active: boolean }) {
   return (
     <details className="nk-pedit">
       <summary>تعديل</summary>
@@ -19,8 +19,10 @@ function EditPrice({ target, id, amount, from }: { target: "sale" | "supplier"; 
         <Submit size="sm">احفظ التعديل</Submit>
       </form>
       <form action={priceEditAction}>
-        <input type="hidden" name="target" value={target} /><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value="delete" />
-        <Submit size="sm" variant="ghost" confirm="تحذف السعر دا؟ الطلبات المُرسلة ما بتتأثر.">احذف السعر</Submit>
+        <input type="hidden" name="target" value={target} /><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={active ? "disable" : "enable"} />
+        {active
+          ? <Submit size="sm" variant="ghost" confirm="تعطّل السعر دا؟ بيفضل محفوظ وما بيدخل في تسعير الطلبات الجديدة.">عطّل السعر</Submit>
+          : <Submit size="sm" variant="secondary">فعّل السعر</Submit>}
       </form>
     </details>
   );
@@ -73,14 +75,14 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
               <div className="tbl-wrap"><table className="tbl">
                 <thead><tr><th>النوع</th><th>لمن</th><th>الجنسية</th><th>السعر</th><th>يسري من</th><th>بواسطة</th><th></th></tr></thead>
                 <tbody>{sales.map((p) => (
-                  <tr key={p.id} style={{ opacity: p.effectiveFrom > now ? 0.7 : 1 }}>
-                    <td>{SCOPE[p.scope]}</td>
+                  <tr key={p.id} style={{ opacity: !p.active ? 0.5 : p.effectiveFrom > now ? 0.7 : 1 }}>
+                    <td>{SCOPE[p.scope]}{!p.active ? <span className="nk-badge nk-badge-neutral" style={{ marginInlineStart: 6 }}>معطّل</span> : null}</td>
                     <td>{p.group ? <Link href={`/admin/groups/${p.groupId}`}>{p.group.name}</Link> : p.account ? <Link href={`/admin/accounts/${p.accountId}`}>{p.account.name}</Link> : "—"}</td>
                     <td>{p.nationality}</td>
                     <td className="num">{money(p.amount, p.currency)}</td>
                     <td className="caption">{dateOnly(p.effectiveFrom)}{p.effectiveFrom > now ? " (قادم)" : ""}</td>
                     <td className="caption">{p.createdBy}</td>
-                    <td><EditPrice target="sale" id={p.id} amount={p.amount.toString()} from={p.effectiveFrom} /></td>
+                    <td><EditPrice target="sale" id={p.id} amount={p.amount.toString()} from={p.effectiveFrom} active={p.active} /></td>
                   </tr>))}
                 </tbody></table></div>
             ) : <Empty>لا توجد أسعار بيع.</Empty>}
@@ -105,7 +107,7 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
               <div className="tbl-wrap"><table className="tbl">
                 <thead><tr><th>المورّد</th><th>الجنسية</th><th>السعر</th><th>يسري من</th><th>المصدر</th><th>بواسطة</th><th></th></tr></thead>
                 <tbody>{buys.map((p) => (
-                  <tr key={p.id}><td><Link href={`/admin/suppliers/${p.supplierId}`}>{p.supplier.name}</Link></td><td>{p.nationality}</td><td className="num">{money(p.amount, p.currency)}</td><td className="caption">{dateOnly(p.effectiveFrom)}</td><td><span className={`nk-src nk-src-${p.source === "supplier" ? "sup" : "adm"}`}>{priceSourceLabel(p.source)}</span></td><td className="caption">{p.createdBy}</td><td><EditPrice target="supplier" id={p.id} amount={p.amount.toString()} from={p.effectiveFrom} /></td></tr>
+                  <tr key={p.id} style={{ opacity: p.active ? 1 : 0.5 }}><td><Link href={`/admin/suppliers/${p.supplierId}`}>{p.supplier.name}</Link>{!p.active ? <span className="nk-badge nk-badge-neutral" style={{ marginInlineStart: 6 }}>معطّل</span> : null}</td><td>{p.nationality}</td><td className="num">{money(p.amount, p.currency)}</td><td className="caption">{dateOnly(p.effectiveFrom)}</td><td><span className={`nk-src nk-src-${p.source === "supplier" ? "sup" : "adm"}`}>{priceSourceLabel(p.source)}</span></td><td className="caption">{p.createdBy}</td><td><EditPrice target="supplier" id={p.id} amount={p.amount.toString()} from={p.effectiveFrom} active={p.active} /></td></tr>
                 ))}</tbody></table></div>
             ) : <Empty>لا توجد أسعار شراء.</Empty>}
           </section>

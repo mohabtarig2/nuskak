@@ -422,10 +422,11 @@ export async function priceEditAction(fd: FormData) {
   await run(`/admin/pricing?t=${target}`, async () => {
     if (!id) throw new RuleError("السعر غير موجود.");
     const by = `${actor.name} (تعديل)`;
-    if (op === "delete") {
-      if (target === "supplier") await db.purchasePrice.delete({ where: { id } });
-      else await db.salePrice.delete({ where: { id } });
-      return "حُذف السعر.";
+    if (op === "disable" || op === "enable") {
+      const active = op === "enable";
+      if (target === "supplier") await db.purchasePrice.update({ where: { id }, data: { active } });
+      else await db.salePrice.update({ where: { id }, data: { active } });
+      return active ? "فُعّل السعر ورجع يدخل في التسعير." : "عُطّل السعر. بيفضل محفوظ وتقدر ترجّعه متين ما عايز.";
     }
     const amount = num(fd.get("amount"));
     if (!(Number(amount) > 0)) throw new RuleError("اكتب سعراً صحيحاً أكبر من صفر.");
@@ -499,7 +500,7 @@ export async function nationalityAction(fd: FormData) {
       const n = await db.nationality.findUniqueOrThrow({ where: { code } });
       if (!n.enabled) {
         // لا تظهر للعملاء قبل ما يكون لها سعر شراء وسعر بيع
-        const [buy, sell] = await Promise.all([db.purchasePrice.count({ where: { nationality: code } }), db.salePrice.count({ where: { nationality: code } })]);
+        const [buy, sell] = await Promise.all([db.purchasePrice.count({ where: { nationality: code, active: true } }), db.salePrice.count({ where: { nationality: code, active: true } })]);
         if (!buy || !sell) throw new RuleError("أضف سعر شراء وسعر بيع لهذه الجنسية قبل تفعيلها.");
       }
       await db.nationality.update({ where: { code }, data: { enabled: !n.enabled } });
