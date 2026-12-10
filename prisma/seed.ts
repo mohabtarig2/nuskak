@@ -16,6 +16,32 @@ const NATIONALITIES: [string, string][] = [
 async function main() {
   const email = (process.env.ADMIN_EMAIL ?? "admin@nuskak.com").toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
+  // حذف حساب تجريبي بالكامل (مرة واحدة): يرفض لو عنده أي طلبات
+  const purge = process.env.PURGE_ACCOUNT_ID;
+  if (purge) {
+    const acc = await db.account.findUnique({ where: { id: purge }, include: { _count: { select: { requests: true, supplierJobs: true } } } });
+    if (!acc) console.log(`= الحساب المطلوب حذفه غير موجود: ${purge}`);
+    else if (acc._count.requests || acc._count.supplierJobs) console.log(`✗ لم يُحذف ${acc.name}: عنده طلبات`);
+    else {
+      await db.$transaction([
+        db.ledgerEntry.deleteMany({ where: { accountId: purge } }),
+        db.topUp.deleteMany({ where: { accountId: purge } }),
+        db.bankDetail.deleteMany({ where: { accountId: purge } }),
+        db.groupMember.deleteMany({ where: { accountId: purge } }),
+        db.salePrice.deleteMany({ where: { accountId: purge } }),
+        db.purchasePrice.deleteMany({ where: { supplierId: purge } }),
+        db.notification.deleteMany({ where: { accountId: purge } }),
+        db.accountEvent.deleteMany({ where: { accountId: purge } }),
+        db.watchedPassport.deleteMany({ where: { accountId: purge } }),
+        db.activity.deleteMany({ where: { accountId: purge } }),
+        db.user.deleteMany({ where: { accountId: purge } }),
+        db.storedFile.deleteMany({ where: { ownerId: purge } }),
+        db.account.delete({ where: { id: purge } }),
+      ]);
+      console.log(`✓ حُذف الحساب التجريبي: ${acc.name}`);
+    }
+  }
+
   let existing = await db.user.findUnique({ where: { email } });
   // تغيير بريد المشرف: يُعاد تسمية المشرف القديم (نفس كلمة المرور والسجل) بدل إنشاء مشرف جديد
   const from = process.env.ADMIN_RENAME_FROM?.toLowerCase();
