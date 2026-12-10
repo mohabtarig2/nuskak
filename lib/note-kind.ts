@@ -5,7 +5,7 @@
  */
 export type NoteType =
   | "announcement" | "issued" | "rejected" | "returned" | "new_request" | "processing"
-  | "cancel" | "money_in" | "payment" | "price" | "join" | "visa_update" | "general";
+  | "cancel" | "money_in" | "payment" | "price" | "join" | "visa_update" | "link" | "login" | "general";
 
 export const NOTE_TYPES: Record<NoteType, { label: string }> = {
   announcement: { label: "إعلان" },
@@ -20,6 +20,8 @@ export const NOTE_TYPES: Record<NoteType, { label: string }> = {
   price: { label: "أسعار" },
   join: { label: "انضمام" },
   visa_update: { label: "تحديث بيانات" },
+  link: { label: "رابط التفعيل" },
+  login: { label: "دخول" },
   general: { label: "إشعار" },
 };
 
@@ -37,6 +39,8 @@ const BY_KEY: Record<string, NoteType> = {
   topup_submitted: "payment",
   topup_approved: "money_in",
   topup_rejected: "rejected",
+  agent_link: "link",
+  agent_login: "login",
 };
 
 const RULES: [RegExp, NoteType][] = [
@@ -48,6 +52,8 @@ const RULES: [RegExp, NoteType][] = [
   [/شحن|دفعية/, "payment"],
   [/سعر|سعّر|الجنيه/, "price"],
   [/انضمام/, "join"],
+  [/رابط التفعيل|فعّل حسابه/, "link"],
+  [/سجّل دخول/, "login"],
   [/تحديث بيانات/, "visa_update"],
   [/قيد الإجراء|قُدِّم رسمياً|أُسندت/, "processing"],
   [/طلب جديد|أُعيد إرسال|مسودة/, "new_request"],

@@ -91,6 +91,24 @@ model User {
 
   sessions     Session[]
   resets       PasswordReset[]
+  activities   Activity[]
+}
+
+/** نشاط المستخدمين: فتح رابط التفعيل، التفعيل، الدخول */
+model Activity {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId String?
+  type      String   // link_opened | activated | password_reset | login | login_google | login_failed
+  detail    String?
+  ip        String?
+  device    String?
+  createdAt DateTime @default(now())
+
+  @@index([accountId, createdAt])
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }
 
 /** رابط استعادة كلمة المرور: يُخزَّن هاش الرمز فقط، صالح ساعة ولمرة واحدة */

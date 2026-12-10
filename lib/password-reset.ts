@@ -52,6 +52,12 @@ export async function findValidReset(token: string) {
   return r;
 }
 
+/** فتح رابط (للتتبع): يرجع حالة الرابط حتى لو منتهي أو مستخدم */
+export async function peekReset(token: string) {
+  if (!token || token.length < 20) return null;
+  return db.passwordReset.findUnique({ where: { id: tokenHash(token) } });
+}
+
 /** يعيّن كلمة المرور، يبطل كل روابط الاستعادة، ويُخرج كل الجلسات المفتوحة */
 export async function consumeReset(id: string, userId: string, passwordHash: string) {
   await db.$transaction(async (tx) => {

@@ -6,9 +6,10 @@ import { RuleError } from "@/lib/requests";
 import { run } from "@/lib/run";
 import { takeFile } from "@/lib/files";
 import { str } from "@/lib/format";
-import { consumeReset, findValidReset, requestPasswordReset } from "@/lib/password-reset";
+import { consumeReset, findValidReset, peekReset, requestPasswordReset } from "@/lib/password-reset";
 import { joinClosed, registerClosed } from "@/lib/settings";
 import { joinAck, notifyAdmin } from "@/lib/notify";
+import { logActivity } from "@/lib/activity";
 
 export async function logoutAction() {
   await destroySession();
@@ -21,9 +22,13 @@ export async function loginAction(fd: FormData) {
   const next = str(fd.get("next"));
   await run("/login", async () => {
     const u = await db.user.findUnique({ where: { email }, include: { account: true } });
-    if (!u || !(await checkPassword(password, u.passwordHash))) throw new RuleError("البريد أو كلمة المرور غير صحيحة.");
+    if (!u || !(await checkPassword(password, u.passwordHash))) {
+      if (u) await logActivity(u.id, "login_failed");
+      throw new RuleError("البريد أو كلمة المرور غير صحيحة.");
+    }
     if (!u.active || (u.account && !u.account.active)) throw new RuleError("هذا الحساب معطّل. تواصل مع نُسُكَك.");
     await createSession(u.id);
+    await logActivity(u.id, "login");
     return { to: next.startsWith("/") && !next.startsWith("//") ? next : homeFor(u) };
   });
 }
@@ -125,6 +130,17 @@ export async function resetAction(fd: FormData) {
     } catch {
       throw new RuleError("الرابط منتهي أو مستخدم من قبل. اطلب رابطاً جديداً.");
     }
+    await logActivity(r.userId, welcome ? "activated" : "password_reset");
     return { to: "/login", ok: welcome ? "فُعّل حسابك. ادخل الآن بالبريد وكلمة المرور الجديدة." : "تم تعيين كلمة المرور الجديدة. ادخل بها الآن." };
   });
+}
+
+/** يُستدعى من المتصفح لما صفحة الرابط تفتح فعلاً (فاحصات البريد ما بتشغّل JS) — مرة واحدة لكل رابط */
+export async function trackLinkOpenAction(token: string) {
+  const r = await peekReset(str(token));
+  if (!r) return;
+  const seen = await db.activity.findFirst({ where: { userId: r.userId, type: "link_opened", createdAt: { gte: r.createdAt } } });
+  if (seen) return;
+  const detail = r.usedAt ? "الرابط مستخدم من قبل" : r.expiresAt < new Date() ? "الرابط كان منتهي الصلاحية" : null;
+  await logActivity(r.userId, "link_opened", detail);
 }

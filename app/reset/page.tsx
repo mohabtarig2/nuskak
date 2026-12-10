@@ -4,6 +4,7 @@ import { Field, Flash, Notice } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { resetAction } from "@/app/actions/auth";
 import { findValidReset } from "@/lib/password-reset";
+import { TrackLink } from "@/components/track-link";
 
 export const metadata = { title: "تعيين كلمة مرور جديدة", referrer: "no-referrer" };
 
@@ -19,6 +20,7 @@ export default async function Reset({ searchParams }: { searchParams: Promise<Re
         {r ? <p className="muted" dir="ltr" style={{ textAlign: "right" }}>{r.user.email}</p> : null}
       </div>
       <Flash sp={sp} />
+      <TrackLink token={token} />
       {r ? (
         <form action={resetAction} className="stack-6">
           <input type="hidden" name="token" value={token} />

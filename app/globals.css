@@ -903,3 +903,8 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .nk-nt-general      { --c: #6B7280; --bg: #F1F2F4; }
 .nk-bell-item .nk-nt { margin-top: 1px; }
 .nk-toast.nk-toast-typed { border-inline-start: 4px solid var(--c); }
+.nk-nt-link  { --c: #0369A1; --bg: #DCEFFB; }
+.nk-nt-login { --c: #3F6212; --bg: #E7F2D3; }
+.nk-steps { display: flex; flex-wrap: wrap; gap: 4px; }
+.nk-step { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #F1F2F4; color: #8A8F98; white-space: nowrap; }
+.nk-step.is-done { background: #DCF5E3; color: #15803D; font-weight: 700; }

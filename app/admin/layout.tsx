@@ -21,6 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       { href: "/admin/join", label: "طلبات الانضمام", icon: "join", count: joins },
       { href: "/admin/groups", label: "قروبات التسعير", icon: "groups" },
       { href: "/admin/users", label: "حالات المستخدمين", icon: "account" },
+      { href: "/admin/activity", label: "نشاط الوكلاء", icon: "history" },
     ] },
     { href: "/admin/suppliers", label: "الموردون", icon: "suppliers" },
     { label: "الحسابات", icon: "wallet", items: [

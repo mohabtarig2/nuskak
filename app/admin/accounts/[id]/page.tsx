@@ -51,6 +51,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
     <>
       <PageHead title={a.name} sub={`${kindLabel} · منذ ${dateOnly(a.createdAt)}`}>
         {a.email ? <Button href={`mailto:${a.email}`} variant="secondary">راسل بالإيميل</Button> : null}
+        {a.kind === "AGENCY" ? <Button href={`/admin/activity?account=${a.id}`} variant="secondary">النشاط</Button> : null}
         <Button href={supplier ? "/admin/suppliers" : a.kind === "PILGRIM" ? "/admin/accounts?k=pilgrim" : "/admin/accounts"} variant="ghost">الرجوع</Button>
       </PageHead>
       <Flash sp={sp} />

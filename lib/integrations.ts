@@ -38,6 +38,8 @@ export const ADMIN_EVENTS = [
   { key: "supplier_returned", label: "المورّد أرجع أو رفض طلباً", hint: "", def: true },
   { key: "visa_ready", label: "تأشيرة صادرة بانتظار التسليم", hint: "لو التسليم يدوي", def: true },
   { key: "no_price", label: "طلب بدون سعر بيع", hint: "عميل حاول يرسل وما في سعر لحسابه", def: true },
+  { key: "agent_link", label: "وكيل فتح رابط التفعيل أو فعّل حسابه", hint: "أول ما يضغط الرابط في الإيميل، ولما يختار كلمة المرور", def: true },
+  { key: "agent_login", label: "وكيل سجّل دخول", hint: "تنبيه واحد كل 30 دقيقة لكل مستخدم كحد أقصى", def: true },
   { key: "cancel_dropped", label: "طلب إلغاء سقط", hint: "الطلب دخل نظام العمرة قبل القرار", def: true },
 ] as const;
 export const ADMIN_CHANNELS: { key: AdminChannel; label: string }[] = [

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { createSession, homeFor } from "@/lib/auth";
+import { logActivity } from "@/lib/activity";
 import { registerClosed } from "@/lib/settings";
 
 const base = () => process.env.APP_PUBLIC_URL ?? "http://localhost:3000";
@@ -42,6 +43,7 @@ export async function GET(req: Request) {
   }
   if (!user.active || (user.account && !user.account.active)) return NextResponse.redirect(new URL("/login?error=" + encodeURIComponent("هذا الحساب معطّل."), base()));
   await createSession(user.id);
+  await logActivity(user.id, "login_google");
   const dest = user.account?.kind === "PILGRIM" && !user.phone ? "/portal/phone" : homeFor(user);
   return NextResponse.redirect(new URL(dest, base()));
 }
