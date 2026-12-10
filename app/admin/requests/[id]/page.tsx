@@ -2,12 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { dateOnly, dateTime, isoDate, money, reqNo } from "@/lib/format";
-import { FINAL, PRE_SUPPLIER, RETURNABLE_FIELDS, RETURN_REASONS } from "@/lib/requests";
+import { FINAL, PRE_SUPPLIER, REOPENABLE, RETURNABLE_FIELDS, RETURN_REASONS } from "@/lib/requests";
 import { priceSourceLabel, resolvePurchasePrice } from "@/lib/pricing";
 import { PageHead } from "@/components/shell";
 import { Button, Field, FileThumb, Flash, Notice, StatusBadge, statusLabel } from "@/components/ui";
 import { PrintButton, Submit } from "@/components/client";
-import { editRequestAction, editVisaAction, requestAction } from "@/app/actions/admin";
+import { editRequestAction, editVisaAction, reopenDraftAction, requestAction } from "@/app/actions/admin";
 import { VisaEditForm, VisaHistory } from "@/components/visa-panel";
 import { FileDrop, VisaDrop } from "@/components/upload";
 import { PriceHistory, PriceTag } from "@/components/price";
@@ -19,7 +19,7 @@ import { ImageViewer } from "@/components/viewer";
 const ACTIONS: Record<string, string> = {
   submitted: "أُرسل الطلب", charged: "خُصم المبلغ", forwarded: "حُوّل للمورّد", returned: "أُرجع للعميل", resubmitted: "أعاد العميل الإرسال",
   in_umrah: "أُدخل في نظام العمرة", issued: "صدرت التأشيرة", delivered: "سُلّمت للعميل", rejected: "رُفض", cancelled: "أُلغي",
-  cancel_requested: "طلب العميل الإلغاء", cancel_declined: "رُفض طلب الإلغاء", supplier_returned: "أرجعه المورّد", edited: "عدّلت الإدارة البيانات", visa_edited: "عُدّلت بيانات التأشيرة",
+  cancel_requested: "طلب العميل الإلغاء", cancel_declined: "رُفض طلب الإلغاء", reopened: "فُتح كمسودة جديدة", reopened_from: "مسودة منسوخة من طلب سابق", supplier_returned: "أرجعه المورّد", edited: "عدّلت الإدارة البيانات", visa_edited: "عُدّلت بيانات التأشيرة",
   admin_issued: "أصدرت الإدارة التأشيرة", supplier_assigned: "إسناد التأشيرة لشركة", sale_price: "عُدّل سعر البيع", purchase_price: "عُدّل سعر الشراء",
 };
 
@@ -84,6 +84,15 @@ export default async function AdminRequest({ params, searchParams }: { params: P
         </div>
         {r.reason ? <p className="caption">آخر سبب: <strong>{r.reason}</strong>{r.returnDeadline && r.status === "returned" ? <> · مهلة التعديل {dateTime(r.returnDeadline)}</> : null}</p> : null}
         {r.status === "supplier_returned" ? <Notice tone="warning" title="المورّد أرجع الطلب">{r.reason}. صلّح البيانات بنفسك وأعد التحويل، أو أرجعه للعميل (يُلغى سعر الشراء). العميل يراه «قيد الإجراء».</Notice> : null}
+        {REOPENABLE.includes(r.status) ? (
+          <Notice tone="info" title="فتح الطلب كمسودة">
+            ينشئ مسودة جديدة باسم العميل بنفس البيانات والمرفقات، ويُبلَّغ العميل ليراجعها ويرسلها. هذا الطلب يبقى في السجل كما هو.
+            <form action={reopenDraftAction} style={{ marginTop: 8 }}>
+              <input type="hidden" name="id" value={r.id} />
+              <Submit variant="primary" size="sm" confirm="تفتح مسودة جديدة بنفس بيانات هذا الطلب؟">افتح كمسودة</Submit>
+            </form>
+          </Notice>
+        ) : null}
         {r.cancelRequested ? <Notice tone="warning" title="العميل طلب الإلغاء">السبب: {r.cancelReason} · {dateTime(r.cancelRequestedAt)}{r.supplierId ? " — الطلب عند المورّد: تأكد منه قبل الاعتماد." : ""}</Notice> : null}
         {r.status === "rejected" && r.supplierId && !r.inUmrahSystem ? <Notice tone="info" title="رفض مورّد قبل نظام العمرة">لا يوجد استرجاع تلقائي. قرّر هل يستحق العميل تعويضاً (قسم «المالية»).</Notice> : null}
       </section>

@@ -305,6 +305,36 @@ export async function sweepExpiredReturns() {
   }
 }
 
+/**
+ * فتح طلب ملغي/مرفوض كمسودة جديدة بنفس بيانات المتقدم والمرفقات.
+ * الطلب القديم يبقى كما هو (سجلّ ومحاسبة واسترجاع)، والجديد مسودة برقم جديد
+ * — والإقرار يُعاد من العميل عند الإرسال.
+ */
+export const REOPENABLE: RequestStatus[] = ["cancelled", "rejected"];
+export async function reopenAsDraft(id: string, actor: Actor) {
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    need(REOPENABLE.includes(r.status), "يمكن فتح الطلبات الملغية أو المرفوضة فقط كمسودة.");
+    const dup = await tx.visaRequest.findFirst({ where: { accountId: r.accountId, passportNo: r.passportNo, status: "draft" }, select: { number: true } });
+    need(!dup, `توجد مسودة بنفس رقم الجواز: ${dup ? reqNo(dup.number) : ""}.`);
+    const n = await tx.visaRequest.create({
+      data: {
+        accountId: r.accountId, createdById: r.createdById, createdByName: r.createdByName,
+        passportFileId: r.passportFileId, photoFileId: r.photoFileId,
+        fullName: r.fullName, passportNo: r.passportNo, nationality: r.nationality,
+        birthDate: r.birthDate, gender: r.gender, birthPlace: r.birthPlace,
+        passportIssuedAt: r.passportIssuedAt, passportExpiry: r.passportExpiry,
+        issuer: r.issuer, occupation: r.occupation, maritalStatus: r.maritalStatus,
+        email: r.email, phone: r.phone, fieldSources: r.fieldSources ?? undefined,
+      },
+    });
+    await event(tx, r, null, "reopened", actor, `فُتح كمسودة جديدة ${reqNo(n.number)}`);
+    await event(tx, { ...n, status: r.status }, "draft", "reopened_from", actor, `من الطلب ${reqNo(r.number)}`);
+    if (actor.kind === "admin") await notify(tx, r.accountId, `جُهّزت مسودة ${reqNo(n.number)} من الطلب ${reqNo(r.number)}`, "راجع البيانات ثم أرسل الطلب.", `/portal/requests/${n.id}`);
+    return n;
+  });
+}
+
 // ─── العميل ───────────────────────────────────────
 
 export async function customerResubmit(id: string, actor: Actor) {

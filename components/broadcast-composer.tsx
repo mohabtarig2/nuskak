@@ -1,7 +1,6 @@
 "use client";
-import { askConfirm } from "./confirm-dialog";
-import { useState } from "react";
-import { Bell, Building2, Mail, MessageCircle, Send, User, UserRound, Users } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowRight, Bell, Building2, Eye, Mail, Megaphone, MessageCircle, Send, User, UserRound, Users } from "lucide-react";
 import { SearchSelect } from "./search-select";
 
 type Opt = { value: string; label: string };
@@ -31,7 +30,42 @@ export function BroadcastComposer({ counts, accounts, active, senders, defaultSe
   const name = aud === "pilgrims" ? "محمد أحمد" : "وكالة النور";
   const fill = (t: string) => t.replace(/\{\s*(?:الاسم|name)\s*\}/gi, name);
   const n = aud === "account" ? 1 : counts[aud] ?? 0;
+  const [review, setReview] = useState(false);
+  const [sending, setSending] = useState(false);
+  const dlg = useRef<HTMLDialogElement>(null);
+  const sendBtn = useRef<HTMLButtonElement>(null);
   const toggle = (k: string) => setChs((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
+
+  const previews = (big: boolean) => (
+    <>
+        {chs.includes("whatsapp") ? (
+          <div className="nk-review-col">{big ? <span className="caption"><MessageCircle size={15} aria-hidden />واتساب</span> : null}<div className="nk-pv-wa">
+            <div className="nk-pv-wa-bubble">
+              <b>{fill(title) || "العنوان"}</b>
+              <p>{fill(body) || "نص الرسالة يظهر هنا…"}</p>
+              {link ? <span className="nk-pv-link ltr">{link}</span> : null}
+              <span className="nk-pv-time num">12:30</span>
+            </div>
+          </div></div>
+        ) : null}
+        {chs.includes("email") ? (
+          <div className="nk-review-col">{big ? <span className="caption"><Mail size={15} aria-hidden />البريد</span> : null}<div className="nk-pv-mail">
+            <div className="nk-pv-mail-head">نُسُكَك <i /></div>
+            <div className="nk-pv-mail-body">
+              <b>{fill(title) || "العنوان"}</b>
+              <p>{fill(body) || "نص الرسالة يظهر هنا…"}</p>
+              {link ? <span className="nk-pv-btn">افتح في نُسُكَك</span> : null}
+            </div>
+          </div></div>
+        ) : null}
+        {chs.includes("inapp") ? (
+          <div className="nk-review-col">{big ? <span className="caption"><Bell size={15} aria-hidden />داخل المنصة</span> : null}<div className="nk-pv-inapp">
+            <Megaphone size={16} aria-hidden />
+            <div><span className="nk-bc-ann-label">إعلان</span><br /><b>{fill(title) || "العنوان"}</b><p className="caption">{fill(body) || "نص الرسالة…"}</p></div>
+          </div></div>
+        ) : null}
+    </>
+  );
 
   return (
     <div className="nk-bc">
@@ -90,52 +124,59 @@ export function BroadcastComposer({ counts, accounts, active, senders, defaultSe
         </fieldset>
 
         <div className="row" style={{ gap: 10 }}>
-          <button className="nk-btn nk-btn-primary" disabled={!chs.length}
+          {/* الخطوة 1: معاينة الشكل النهائي — الإرسال لا يتم إلا بعد التأكيد في النافذة */}
+          <button type="button" className="nk-btn nk-btn-primary" disabled={!chs.length}
             onClick={(e) => {
-              const btn = e.currentTarget;
-              if (btn.dataset.confirmed === "1") return;
-              e.preventDefault();
-              void askConfirm(`إرسال الإشعار لـ ${n} حساب؟ ما بنقدر نسحبه بعد الإرسال.`, { ok: "أرسل", danger: false }).then((yes) => {
-                if (!yes || !btn.form) return;
-                btn.dataset.confirmed = "1";
-                btn.form.requestSubmit(btn); // يفحص الحقول بنفسه إلا لو الزر formNoValidate
-                delete btn.dataset.confirmed;
-              });
+              const form = e.currentTarget.form;
+              if (form && !form.reportValidity()) return;
+              setReview(true);
+              requestAnimationFrame(() => dlg.current?.showModal());
             }}>
-            <Send size={16} aria-hidden />أرسل لـ <span className="num">{n}</span> حساب
+            <Eye size={16} aria-hidden />معاينة الإعلان
           </button>
+          <span className="caption">بتشوف شكله النهائي في كل قناة قبل ما يتأكد الإرسال.</span>
         </div>
+
+        {/* الخطوة 2: المراجعة والتأكيد */}
+        <dialog ref={dlg} className="nk-review" dir="rtl" aria-labelledby="nk-review-t"
+          onCancel={(e) => { if (sending) e.preventDefault(); else setReview(false); }}
+          onClose={() => setReview(false)}>
+          {review ? (
+            <div className="nk-review-box">
+              <div className="nk-review-head">
+                <h3 id="nk-review-t"><Megaphone size={18} aria-hidden style={{ verticalAlign: -3, marginInlineEnd: 6 }} />هكذا بيظهر الإعلان</h3>
+                <span className="caption">راجع الشكل النهائي. بعد التأكيد يُرسل فوراً وما بنقدر نسحبه.</span>
+                <div className="nk-review-meta">
+                  <span className="chip on">إلى: {AUD.find((a) => a.key === aud)?.label}{" · "}<span className="num">{n}</span>{" حساب"}</span>
+                  {chs.map((c) => <span key={c} className="chip">{CH.find((x) => x.key === c)?.label}</span>)}
+                  {link ? <span className="chip ltr">{link}</span> : null}
+                </div>
+              </div>
+              <div className="nk-review-body">{previews(true)}</div>
+              <div className="nk-review-foot">
+                <button ref={sendBtn} type="button" className="nk-btn nk-btn-primary" disabled={sending}
+                  onClick={() => {
+                    const form = dlg.current?.closest("form");
+                    if (!form) return;
+                    setSending(true);
+                    form.requestSubmit();
+                  }}>
+                  <Send size={16} aria-hidden />{sending ? "جاري الإرسال…" : <>تأكيد الإرسال لـ{" "}<span className="num">{n}</span>{" "}حساب</>}
+                </button>
+                <button type="button" className="nk-btn nk-btn-secondary" disabled={sending} onClick={() => dlg.current?.close()}>
+                  <ArrowRight size={16} aria-hidden />رجوع للتعديل
+                </button>
+                <span className="caption">الاسم في المعاينة مثال: يتبدّل باسم كل حساب.</span>
+              </div>
+            </div>
+          ) : null}
+        </dialog>
       </div>
 
       {/* المعاينة */}
       <aside className="nk-bc-preview" aria-label="معاينة">
         <span className="caption">معاينة</span>
-        {chs.includes("whatsapp") ? (
-          <div className="nk-pv-wa">
-            <div className="nk-pv-wa-bubble">
-              <b>{fill(title) || "العنوان"}</b>
-              <p>{fill(body) || "نص الرسالة يظهر هنا…"}</p>
-              {link ? <span className="nk-pv-link ltr">{link}</span> : null}
-              <span className="nk-pv-time num">12:30</span>
-            </div>
-          </div>
-        ) : null}
-        {chs.includes("email") ? (
-          <div className="nk-pv-mail">
-            <div className="nk-pv-mail-head">نُسُكَك <i /></div>
-            <div className="nk-pv-mail-body">
-              <b>{fill(title) || "العنوان"}</b>
-              <p>{fill(body) || "نص الرسالة يظهر هنا…"}</p>
-              {link ? <span className="nk-pv-btn">افتح في نُسُكَك</span> : null}
-            </div>
-          </div>
-        ) : null}
-        {chs.includes("inapp") ? (
-          <div className="nk-pv-inapp">
-            <Bell size={16} aria-hidden />
-            <div><b>{fill(title) || "العنوان"}</b><p className="caption">{fill(body) || "نص الرسالة…"}</p></div>
-          </div>
-        ) : null}
+        {previews(false)}
         {!chs.length ? <p className="caption">اختر طريقة إرسال.</p> : null}
       </aside>
     </div>

@@ -66,7 +66,7 @@ export async function sendBroadcast(input: {
   for (const a of accounts) {
     const t = fill(title, a.name);
     const b = fill(body, a.name);
-    if (channels.includes("inapp")) notes.push({ accountId: a.id, title: t, body: b, link: link?.startsWith("/") ? link : null });
+    if (channels.includes("inapp")) notes.push({ accountId: a.id, kind: "announcement", title: t, body: b, link: link?.startsWith("/") ? link : null });
     if (channels.includes("email")) {
       const to = a.notifyEmail || a.email || a.users[0]?.email;
       if (to) out.push({ channel: "email", recipient: to, subject: t, body: b, event: "custom", manual: false, actorName: input.actorName, accountId: a.id, broadcastId: bc.id, fromEmail });

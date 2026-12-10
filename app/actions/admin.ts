@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { actorName, hashPassword, randomPassword, requireAdmin } from "@/lib/auth";
 import {
-  adminAssignSupplier, adminDeliver, adminForward, adminIssue, setPrice, adminReject, adminReturn, cancelRequest, compensate, editVisa, processAwaiting, resolveCancelRequest, RETURNABLE_FIELDS, RuleError, type VisaOcr,
+  adminAssignSupplier, adminDeliver, adminForward, adminIssue, setPrice, adminReject, adminReturn, cancelRequest, compensate, editVisa, processAwaiting, reopenAsDraft, resolveCancelRequest, RETURNABLE_FIELDS, RuleError, type VisaOcr,
 } from "@/lib/requests";
 import { addEntry } from "@/lib/wallet";
 import { membershipConflict, priceEditConflicts } from "@/lib/pricing";
@@ -87,6 +87,16 @@ export async function requestAction(fd: FormData) {
       default:
         throw new RuleError("إجراء غير معروف.");
     }
+  });
+}
+
+/** فتح طلب ملغي/مرفوض كمسودة جديدة باسم العميل بنفس البيانات */
+export async function reopenDraftAction(fd: FormData) {
+  const { actor } = await admin();
+  const id = str(fd.get("id"));
+  await run(`/admin/requests/${id}`, async () => {
+    const n = await reopenAsDraft(id, actor);
+    return { to: `/admin/requests/${n.id}`, ok: "فُتحت مسودة جديدة بنفس البيانات وأُبلغ العميل." };
   });
 }
 
@@ -669,6 +679,6 @@ export async function broadcastAction(fd: FormData) {
       fromEmail: str(fd.get("fromEmail")) || null,
       actorName: actorName(u),
     });
-    return `أُرسل الإشعار لـ ${r.accounts} حساب${r.messages ? ` — ${r.messages} رسالة في طريقها` : ""}${r.skipped ? ` (${r.skipped} بدون رقم أو بريد صالح)` : ""}.`;
+    return `أُرسل الإعلان لـ ${r.accounts} حساب${r.messages ? ` — ${r.messages} رسالة في طريقها` : ""}${r.skipped ? ` (${r.skipped} بدون رقم أو بريد صالح)` : ""}.`;
   });
 }

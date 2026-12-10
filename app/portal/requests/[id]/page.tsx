@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { can, requireCustomer } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dateOnly, dateTime, money, reqNo } from "@/lib/format";
-import { customerEvents, FINAL, RETURNABLE_FIELDS } from "@/lib/requests";
+import { customerEvents, FINAL, REOPENABLE, RETURNABLE_FIELDS } from "@/lib/requests";
 import { resolveSalePrice } from "@/lib/pricing";
 import { PageHead } from "@/components/shell";
 import { Button, Field, FileThumb, Flash, Notice, StatusBadge } from "@/components/ui";
@@ -14,13 +14,13 @@ import { PrintMenu } from "@/components/print";
 import { SendMenu } from "@/components/send-menu";
 import { WatchBell } from "@/components/watch-bell";
 import { activeChannels, getIntegrations } from "@/lib/integrations";
-import { requestCancelAction, updateRequestAction } from "@/app/actions/portal";
+import { reopenDraftAction, requestCancelAction, updateRequestAction } from "@/app/actions/portal";
 import { statusLabel } from "@/components/ui";
 
 const ACTIONS: Record<string, string> = {
   submitted: "أُرسل الطلب", charged: "اكتمل الرصيد وخُصم المبلغ", forwarded: "قيد الإجراء", returned: "أُرجع للتعديل", resubmitted: "أُعيد الإرسال",
   in_umrah: "قُدِّم رسمياً", issued: "صدرت التأشيرة", visa_edited: "حُدّثت بيانات التأشيرة", delivered: "سُلّمت التأشيرة", rejected: "رُفض الطلب", cancelled: "أُلغي الطلب",
-  cancel_requested: "طُلب الإلغاء", cancel_declined: "رُفض طلب الإلغاء",
+  cancel_requested: "طُلب الإلغاء", cancel_declined: "رُفض طلب الإلغاء", reopened: "فُتح كمسودة جديدة", reopened_from: "مسودة منسوخة من طلب سابق",
 };
 
 export default async function RequestDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -69,6 +69,15 @@ export default async function RequestDetail({ params, searchParams }: { params: 
         ) : null}
         {r.status === "awaiting_balance" ? <Notice tone="warning" title="بانتظار شحن الرصيد">رصيدك بـ {r.currency} لا يكفي لسعر الطلب ({money(r.salePrice, r.currency)}). <Link href={`/portal/topup?currency=${r.currency}`}>اشحن الرصيد</Link> والطلب يكمل تلقائياً بعد الاعتماد.</Notice> : null}
         {r.inUmrahSystem && r.status !== "approved" && r.status !== "rejected" ? <Notice tone="info" title="طلبك قُدِّم رسمياً">دخل الطلب نظام العمرة. من الآن لا يمكن إلغاؤه، وإذا رُفض لا يُسترجع المبلغ.</Notice> : null}
+        {REOPENABLE.includes(r.status) && can(u, "submit") ? (
+          <Notice tone="info" title="تبغى تقدّم الطلب من جديد؟">
+            افتحه كمسودة جديدة بنفس البيانات والمرفقات بدل ما تعبّيها من الأول. الطلب الحالي يبقى في السجل كما هو.
+            <form action={reopenDraftAction} style={{ marginTop: 8 }}>
+              <input type="hidden" name="id" value={r.id} />
+              <Submit variant="primary" size="sm" confirm="تفتح مسودة جديدة بنفس بيانات هذا الطلب؟">افتح كمسودة</Submit>
+            </form>
+          </Notice>
+        ) : null}
         {r.cancelRequested ? <Notice tone="warning" title="طلب الإلغاء بانتظار قرار نُسُكَك">السبب: {r.cancelReason}</Notice> : null}
         {r.cancelResponse && !r.cancelRequested ? <Notice tone="info" title="رد نُسُكَك على طلب الإلغاء">{r.cancelResponse}</Notice> : null}
         {r.status === "approved" ? (

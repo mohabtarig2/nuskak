@@ -8,7 +8,7 @@ import { Flash } from "@/components/ui";
 import { BroadcastComposer } from "@/components/broadcast-composer";
 import { broadcastAction } from "@/app/actions/admin";
 
-export const metadata = { title: "الإشعارات" };
+export const metadata = { title: "الإعلانات" };
 
 const CH: Record<string, string> = { inapp: "داخل المنصة", email: "بريد", whatsapp: "واتساب" };
 
@@ -33,7 +33,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHead title="الإشعارات" sub="إشعار مخصص للوكلاء أو المعتمرين: داخل المنصة، بالبريد، أو واتساب" />
+      <PageHead title="الإعلانات" sub="قناة إعلانات للوكلاء والمعتمرين: داخل المنصة، بالبريد، أو واتساب — تراجع الشكل النهائي وتأكد قبل الإرسال" />
       <Flash sp={sp} />
       <form action={broadcastAction} className="card">
         <BroadcastComposer
@@ -46,7 +46,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
       </form>
 
       <section className="card">
-        <h2>المُرسلة</h2>
+        <h2>الإعلانات المُرسلة</h2>
         {history.length ? (
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th>الوقت</th><th>العنوان</th><th>إلى</th><th>الطرق</th><th>الحالة</th><th>بواسطة</th></tr></thead>
@@ -71,7 +71,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
               );
             })}</tbody>
           </table></div>
-        ) : <p className="caption">ما أرسلت أي إشعار بعد.</p>}
+        ) : <p className="caption">ما أرسلت أي إعلان بعد.</p>}
       </section>
     </>
   );

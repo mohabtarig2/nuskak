@@ -858,3 +858,27 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .nk-pw-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--ink-muted); cursor: pointer; }
 .nk-pw-btn:hover { background: rgba(20,35,28,.06); color: var(--ink); }
 .nk-pw-btn:focus-visible { outline: 2px solid var(--gold-text); outline-offset: 1px; }
+
+/* صفحة الإشعارات المنفردة */
+.nk-inbox-day { font-size: 13px; color: var(--muted, #6b7280); margin: 14px 4px 6px; font-weight: 600; }
+.nk-inbox section:first-child .nk-inbox-day { margin-top: 0; }
+.nk-inbox-list { max-height: none; overflow: visible; border: 1px solid #EEE6D6; border-radius: 12px; }
+.nk-inbox-list li { align-items: center; }
+.nk-inbox-body { font-size: 13.5px; color: #4b5563; white-space: pre-line; }
+.nk-inbox-toggle { margin-inline-end: 10px; flex: none; }
+.nk-bell-av-ann { display: grid; place-items: center; background: var(--gold-soft); color: var(--gold-text); }
+.nk-ann-chip { font-size: 11px; padding: 1px 8px; margin-inline-end: 6px; background: var(--gold-soft); color: var(--gold-text); vertical-align: 1px; }
+
+/* مراجعة الإعلان قبل الإرسال */
+.nk-review { border: 0; padding: 0; background: transparent; width: min(880px, calc(100vw - 24px)); max-height: calc(100vh - 32px); }
+.nk-review::backdrop { background: rgba(14, 24, 19, .5); backdrop-filter: blur(2px); }
+.nk-review-box { background: var(--paper, #FBF7EF); border-radius: 18px; box-shadow: 0 24px 60px rgba(20,35,28,.3); display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+.nk-review-head { padding: 18px 22px 12px; border-bottom: 1px solid var(--line); }
+.nk-review-head h3 { margin: 0 0 4px; font-size: 19px; }
+.nk-review-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.nk-review-body { padding: 16px 22px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; align-items: start; }
+.nk-review-col > .caption { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-weight: 700; }
+.nk-review-foot { padding: 14px 22px; border-top: 1px solid var(--line); display: flex; gap: 10px; justify-content: flex-start; flex-wrap: wrap; align-items: center; }
+.nk-review-foot .caption { margin-inline-start: auto; }
+.nk-bc-ann-label { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--gold-text); background: var(--gold-soft); border-radius: 999px; padding: 1px 8px; margin-bottom: 4px; }
+.nk-inbox-tabs .chip { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; padding: 4px 12px; }

@@ -13,14 +13,17 @@ export type { NavEntry, NavGroup, NavItem } from "./side-nav";
 const homeOf = (nav: NavEntry[]) => { const f = nav[0]; return f && "href" in f ? f.href : "/"; };
 
 /** accountId: null = إشعارات الإدارة */
-export async function Shell({ nav, who, sub, children, accountId, menu = [] }: { nav: NavEntry[]; who: string; sub?: string; children: ReactNode; accountId: string | null; menu?: MenuLink[] }) {
+export async function Shell({ nav: rawNav, who, sub, children, accountId, menu = [], inboxHref }: { nav: NavEntry[]; who: string; sub?: string; children: ReactNode; accountId: string | null; menu?: MenuLink[]; inboxHref?: string }) {
   const [rows, unread] = await Promise.all([
     db.notification.findMany({ where: { accountId }, orderBy: { createdAt: "desc" }, take: 15 }),
     db.notification.count({ where: { accountId, read: false } }),
   ]);
+  // عدد غير المقروء على رابط صفحة الإشعارات في القائمة
+  const withCount = <T extends { href: string }>(i: T) => (i.href === inboxHref ? { ...i, count: unread } : i);
+  const nav = rawNav.map((e) => ("items" in e ? { ...e, items: e.items.map(withCount) } : withCount(e)));
   const from = accountId === null ? await noteSources(rows) : {};
-  const items = rows.map((n) => ({ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt.toISOString(), from: from[n.id] ?? null }));
-  const bar = { who, sub, items, unread, menu, allHref: homeOf(nav), liveSince: new Date().toISOString() };
+  const items = rows.map((n) => ({ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt.toISOString(), from: from[n.id] ?? null, kind: n.kind }));
+  const bar = { who, sub, items, unread, menu, allHref: inboxHref ?? homeOf(nav), liveSince: new Date().toISOString() };
   return (
     <div className="shell">
       <aside className="side">

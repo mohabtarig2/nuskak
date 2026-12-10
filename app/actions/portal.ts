@@ -2,7 +2,7 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { actorName, can, hashPassword, randomPassword, requireCustomer } from "@/lib/auth";
-import { customerRequestCancel, customerResubmit, passportChecks, RETURNABLE_FIELDS, RuleError, submitRequest } from "@/lib/requests";
+import { customerRequestCancel, customerResubmit, passportChecks, reopenAsDraft, RETURNABLE_FIELDS, RuleError, submitRequest } from "@/lib/requests";
 import { takeFile } from "@/lib/files";
 import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
@@ -130,6 +130,18 @@ export async function requestCancelAction(fd: FormData) {
     const r = await customerRequestCancel(id, str(fd.get("reason")), await actor(u));
     if (r === "deleted") return { to: "/portal/requests", ok: "حُذفت المسودة." };
     return r === "cancelled" ? "أُلغي الطلب ورجع المبلغ لمحفظتك." : "أُرسل طلب الإلغاء للإدارة.";
+  });
+}
+
+/** فتح طلب ملغي/مرفوض كمسودة جديدة بنفس البيانات */
+export async function reopenDraftAction(fd: FormData) {
+  const u = await requireCustomer("submit");
+  const id = str(fd.get("id"));
+  await run(`/portal/requests/${id}`, async () => {
+    await ownRequest(u, id);
+    if (u.account.kind === "PILGRIM") { const closed = await pilgrimsClosed(); if (closed) throw new RuleError(closed); }
+    const n = await reopenAsDraft(id, await actor(u));
+    return { to: `/portal/requests/${n.id}`, ok: "فُتحت مسودة جديدة بنفس البيانات — راجعها ثم أرسل." };
   });
 }
 

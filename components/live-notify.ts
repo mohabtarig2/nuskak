@@ -3,7 +3,7 @@
  * اتصال واحد مشترك للإشعارات اللحظية (حتى لو في أكثر من شريط مستخدم في الصفحة)
  * + نغمة التنبيه + بطاقة منبثقة + تنبيه سطح المكتب + العدد في عنوان التبويب.
  */
-export type LiveItem = { id: string; title: string; body: string | null; link: string | null; read: boolean; createdAt: string; unread: number; from?: { name: string; logo: string | null } | null };
+export type LiveItem = { id: string; title: string; body: string | null; link: string | null; read: boolean; createdAt: string; unread: number; from?: { name: string; logo: string | null } | null; kind?: string | null };
 type Listener = (n: LiveItem) => void;
 
 const listeners = new Set<Listener>();
