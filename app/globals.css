@@ -19,23 +19,6 @@
   --shadow-card: 0 1px 2px rgba(20,35,28,.06), 0 4px 16px rgba(20,35,28,.06);
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --surface: #0F1A15; --surface-raised: #14231C; --surface-field: #1B2E25;
-    --line: #2C4036; --line-strong: #7D8F85;
-    --ink: #F3EBDD; --ink-muted: #C9BFAE;
-    --brand: #F3EBDD; --on-brand: #14231C;
-    --gold: #D9A852; --gold-text: #D9A852; --gold-soft: #332B1A;
-    --success: #7FD0A0; --success-soft: #163525;
-    --warning: #EBC063; --warning-soft: #3A2F12;
-    --danger: #F4978E; --danger-soft: #43201C;
-    --info: #9CC3EA; --info-soft: #1A3046;
-    --focus: #D9A852;
-    --nav: #0B1410;
-    --shadow-card: 0 1px 2px rgba(0,0,0,.4);
-    color-scheme: dark;
-  }
-}
 
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; }
