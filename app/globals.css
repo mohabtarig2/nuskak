@@ -821,3 +821,12 @@ span.nk-pref { cursor: default; }
 .nk-pedit[open] { min-width: 200px; }
 .nk-pedit[open] > summary { margin-bottom: 8px; }
 .nk-pedit form + form { margin-top: 6px; }
+.nk-avatar { display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 10px; object-fit: contain; background: #fff; border: 1px solid var(--line); vertical-align: middle; }
+.nk-avatar-txt { background: var(--gold-soft); color: var(--gold-text); font-weight: 700; border-color: transparent; }
+.nk-logo-box { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.nk-toast-row { display: flex; gap: 10px; align-items: flex-start; }
+.nk-toast-row > img, .nk-toast-row > .nk-toast-av { width: 34px; height: 34px; border-radius: 9px; flex: none; object-fit: contain; background: #fff; }
+.nk-toast-av { display: inline-flex; align-items: center; justify-content: center; background: #D9A852 !important; color: #14231C; font-weight: 700; font-size: 13px; }
+.nk-toast-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.nk-bell-av { width: 30px; height: 30px; border-radius: 8px; flex: none; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+.nk-bell-av-txt { display: inline-flex; align-items: center; justify-content: center; background: var(--gold-soft); color: var(--gold-text); font-weight: 700; font-size: 12px; border-color: transparent; }

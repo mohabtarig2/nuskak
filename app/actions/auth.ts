@@ -8,6 +8,7 @@ import { takeFile } from "@/lib/files";
 import { str } from "@/lib/format";
 import { consumeReset, findValidReset, requestPasswordReset } from "@/lib/password-reset";
 import { joinClosed, registerClosed } from "@/lib/settings";
+import { joinAck, notifyAdmin } from "@/lib/notify";
 
 export async function logoutAction() {
   await destroySession();
@@ -83,7 +84,14 @@ export async function joinAction(fd: FormData) {
         monthlyVolume: get("monthlyVolume"), currency: get("currency"), source: get("source") || null, idFileId, crFileId, licenseFileId,
       },
     });
-    await db.notification.create({ data: { title: "طلب انضمام جديد", body: `${get("name")} — ${type === "COMPANY" ? "شركة" : "فري لانسر"}`, link: "/admin/join" } });
+    const j = await db.joinRequest.findFirst({ where: { email: get("email").toLowerCase() }, orderBy: { createdAt: "desc" }, select: { id: true } });
+    await notifyAdmin("join_request", `طلب انضمام جديد: ${get("name")}`, [
+      `الوكالة: ${get("name")} (${type === "COMPANY" ? "شركة" : "فري لانسر"})`,
+      ...(get("contactName") ? [`المسؤول: ${get("contactName")}`] : []),
+      `البريد: ${get("email").toLowerCase()}`, `الهاتف: ${get("phone")}`, `الدولة / المدينة: ${get("country")} — ${get("city")}`,
+      `الحجم الشهري: ${get("monthlyVolume")} · العملة: ${get("currency")}`,
+    ], j ? `/admin/join?id=${j.id}` : "/admin/join").catch((e) => console.error("[join-notify]", e));
+    await joinAck(get("email").toLowerCase(), get("contactName") || get("name")).catch((e) => console.error("[join-ack]", e));
     return { to: "/join/done" };
   });
 }

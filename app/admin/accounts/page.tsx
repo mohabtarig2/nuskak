@@ -2,7 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { dateOnly, money } from "@/lib/format";
 import { PageHead } from "@/components/shell";
-import { Button, Empty, Flash } from "@/components/ui";
+import { Avatar, Button, Empty, Flash } from "@/components/ui";
 
 export default async function Accounts({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
@@ -37,7 +37,7 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
             <thead><tr><th>الاسم</th>{kind === "AGENCY" ? <><th>النوع</th><th>القروب</th></> : null}<th>الطلبات</th><th>الرصيد</th><th>الحالة</th><th>منذ</th></tr></thead>
             <tbody>{rows.map((a) => (
               <tr key={a.id}>
-                <td><Link className="rowlink" href={`/admin/accounts/${a.id}`}>{a.name}</Link><div className="caption ltr">{a.email} {a.phone}</div></td>
+                <td><div className="row" style={{ gap: 10, flexWrap: "nowrap" }}><Avatar name={a.name} logo={a.logoFileId ? `/api/files/${a.logoFileId}` : null} size={34} /><div><Link className="rowlink" href={`/admin/accounts/${a.id}`}>{a.name}</Link><div className="caption ltr">{a.email ? <a href={`mailto:${a.email}`} title="راسل بالإيميل">{a.email}</a> : null} {a.phone}</div></div></div></td>
                 {kind === "AGENCY" ? <><td className="caption">{a.agencyType === "COMPANY" ? "شركة" : "فري لانسر"} · {a._count.users} مستخدم</td><td className="caption">{a.groups.map((g) => g.group.name).join("، ") || "—"}</td></> : null}
                 <td className="num">{a._count.requests}</td>
                 <td className="num caption">{balOf(a.id)}</td>

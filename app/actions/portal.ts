@@ -8,6 +8,7 @@ import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
 import { accessNote, sendAccessEmail } from "@/lib/password-reset";
 import { getSettings, pilgrimsClosed } from "@/lib/settings";
+import { removeAccountLogo, setAccountLogo } from "@/lib/logo";
 import { currentRate, readLock } from "@/lib/rates";
 import { ALL_PERMISSIONS, type Permission } from "@/lib/permissions";
 
@@ -175,7 +176,7 @@ export async function topupAction(fd: FormData) {
         receivingAccountId: recv.id, receiptFileId, createdByName: actorName(u),
       },
     });
-    await db.notification.create({ data: { title: "إشعار شحن جديد", body: `${u.account.name} — ${amount} ${currency}${pay === "SDG" ? ` (${payAmount} SDG)` : ""}`, link: "/admin/topups" } });
+    await db.notification.create({ data: { title: "إشعار شحن جديد", body: `${u.account.name} — ${amount} ${currency}${pay === "SDG" ? ` (${payAmount} SDG)` : ""}`, link: `/admin/topups?account=${u.account.id}` } });
     return { to: "/portal/wallet", ok: "رُفع الإشعار. يزيد رصيدك بعد اعتماد الإدارة." };
   });
 }
@@ -237,6 +238,17 @@ export async function updateStaffAction(fd: FormData) {
     }
     await db.user.update({ where: { id }, data: { permissions: readPerms(fd, u) } });
     return "حُفظت الصلاحيات.";
+  });
+}
+
+/** الوكيل (الحساب الرئيسي) يرفع شعار وكالته */
+export async function logoAction(fd: FormData) {
+  const u = await requireCustomer();
+  await run("/portal/account", async () => {
+    if (u.account.kind !== "AGENCY" || !u.isOwner) throw new RuleError("الحساب الرئيسي للوكالة فقط يغيّر الشعار.");
+    if (str(fd.get("op")) === "remove") { await removeAccountLogo(u.account.id); return "حُذف الشعار."; }
+    await setAccountLogo(u.account.id, fd.get("logoFile"));
+    return "حُفظ شعار وكالتك.";
   });
 }
 

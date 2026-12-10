@@ -213,3 +213,11 @@ export function FileThumb({ id, label, mime }: { id?: string | null; label: stri
     </a>
   );
 }
+
+/** شعار الحساب، أو أول حرفين من اسمه لو ما عنده شعار */
+export function Avatar({ name, logo, size = 32 }: { name: string; logo?: string | null; size?: number }) {
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("");
+  return logo
+    ? <img className="nk-avatar" src={logo} alt={name} width={size} height={size} style={{ width: size, height: size }} />
+    : <span className="nk-avatar nk-avatar-txt" style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }} aria-label={name}>{initials}</span>;
+}

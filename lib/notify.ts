@@ -4,7 +4,7 @@ import { db } from "./db";
 import { reqNo, isoDate } from "./format";
 import { ChannelError, hookSend, mailSend, waNumber, waSend, type Attachment } from "./channels";
 import type { MailTone } from "./email-template";
-import { activeChannels, EVENT_LABEL, FINAL_EVENTS, getIntegrations, type Channel, type Integrations } from "./integrations";
+import { activeChannels, ADMIN_EVENTS, EVENT_LABEL, FINAL_EVENTS, getIntegrations, type Channel, type Integrations } from "./integrations";
 
 type Tx = Prisma.TransactionClient;
 
@@ -123,7 +123,7 @@ const MAX_TRIES = 4;
 export async function notifyAdmin(key: string, title: string, lines: string[], link: string) {
   await db.notification.create({ data: { accountId: null, title, body: lines.join(" · "), link } });
   const cfg = await getIntegrations();
-  if (!cfg.admin.events[key]) return;
+  if (!(cfg.admin.events[key] ?? ADMIN_EVENTS.find((e) => e.key === key)?.def)) return;
   const on = activeChannels(cfg);
   const rows: Prisma.OutboxMessageCreateManyInput[] = [];
   const event = `admin_${key}`;
@@ -243,4 +243,17 @@ export async function sendManual(opts: { requestId: string; channel: Channel; to
     data: { channel: opts.channel, recipient: opts.to, event: key, manual: true, actorName: opts.actorName, requestId: r.id, accountId: opts.accountId, subject: msg.subject, body: msg.text, attachVisa: opts.withVisa && r.status === "approved" },
   });
   return sendOne(m);
+}
+
+/** رسالة تأكيد لمن سجّل بيانات وكالته: استلمنا طلبك وحنتواصل معك */
+export async function joinAck(email: string, name: string) {
+  const cfg = await getIntegrations();
+  if (!activeChannels(cfg).includes("email")) return;
+  await db.outboxMessage.create({
+    data: {
+      channel: "email", recipient: email, event: "custom", subject: "استلمنا بيانات وكالتك — نُسُكَك",
+      body: [`أهلاً ${name}،`, "", "شكراً لتسجيل بيانات وكالتك في نُسُكَك. فريقنا حيراجع البيانات ويتواصل معك قريباً للاتفاق على الأسعار وطريقة العمل.", "", "بعد الاتفاق بننشئ حسابك ويصلك رابط تفعيله على هذا البريد."].join("\n"),
+    },
+  });
+  kickOutbox();
 }

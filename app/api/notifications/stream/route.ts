@@ -1,5 +1,6 @@
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { noteSources } from "@/lib/logo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -46,8 +47,9 @@ export async function GET(req: Request) {
           if (!rows.length) return;
           since = rows[rows.length - 1].createdAt;
           const unread = await db.notification.count({ where: { accountId, read: false } });
+          const from = accountId === null ? await noteSources(rows) : {};
           for (const n of rows) {
-            send(`id: ${n.createdAt.toISOString()}\nevent: notification\ndata: ${JSON.stringify({ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt.toISOString(), unread })}\n\n`);
+            send(`id: ${n.createdAt.toISOString()}\nevent: notification\ndata: ${JSON.stringify({ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt.toISOString(), unread, from: from[n.id] ?? null })}\n\n`);
           }
         } catch (e) {
           console.error("[notify-stream]", e instanceof Error ? e.message : e);

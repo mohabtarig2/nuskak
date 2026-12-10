@@ -26,8 +26,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         </div>
         <p className="caption">عند الإيقاف: يتقفل تسجيل المعتمرين الجدد (بالبريد أو Google)، وما يقدر أي معتمر يقدّم أو يرسل طلباً جديداً. الطلبات المُرسلة قبل الإيقاف تكمل عادي، والمعتمر يقدر يدخل ويتابع ويعدّل الطلبات المُرجعة. الوكلاء والموردون ما بيتأثروا.</p>
         <form action={pilgrimsAction} className="stack">
+          <Field label="عند فتح nuskak.com" name="homeMode" defaultValue={s.homeMode} options={[{ value: "login", label: "حوّل مباشرة لصفحة تسجيل الدخول" }, { value: "landing", label: "اعرض الصفحة التعريفية" }]} />
           <label className="nk-check"><input type="checkbox" name="registerOpen" defaultChecked={s.registerOpen} /> تسجيل المعتمرين الجدد مفتوح (صفحة «أنشئ حسابك» والدخول بـ Google لأول مرة)</label>
-          <label className="nk-check"><input type="checkbox" name="joinOpen" defaultChecked={s.joinOpen} /> طلبات انضمام الوكلاء مفتوحة (صفحة «طلب انضمام»)</label>
+          <label className="nk-check"><input type="checkbox" name="joinOpen" defaultChecked={s.joinOpen} /> نموذج «سجّل بيانات وكالتك» مفتوح (تجيك بياناتهم وتنشئ حساباتهم يدوياً)</label>
           <label className="nk-check"><input type="checkbox" name="pilgrimsOpen" defaultChecked={s.pilgrimsOpen} /> المعتمرون يقدروا يقدّموا طلبات جديدة</label>
           <Field label="الرسالة التي تظهر للمعتمر عند الإيقاف" name="pilgrimsClosedMsg" defaultValue={s.pilgrimsClosedMsg} />
           <div><Submit>احفظ</Submit></div>

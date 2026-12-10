@@ -3,7 +3,7 @@
  * اتصال واحد مشترك للإشعارات اللحظية (حتى لو في أكثر من شريط مستخدم في الصفحة)
  * + نغمة التنبيه + بطاقة منبثقة + تنبيه سطح المكتب + العدد في عنوان التبويب.
  */
-export type LiveItem = { id: string; title: string; body: string | null; link: string | null; read: boolean; createdAt: string; unread: number };
+export type LiveItem = { id: string; title: string; body: string | null; link: string | null; read: boolean; createdAt: string; unread: number; from?: { name: string; logo: string | null } | null };
 type Listener = (n: LiveItem) => void;
 
 const listeners = new Set<Listener>();
@@ -67,14 +67,25 @@ function toast(n: LiveItem) {
   const el = document.createElement(n.link ? "a" : "div");
   el.className = "nk-toast";
   if (n.link) (el as HTMLAnchorElement).href = n.link;
+  const row = document.createElement("div");
+  row.className = "nk-toast-row";
+  if (n.from) {
+    if (n.from.logo) { const img = document.createElement("img"); img.src = n.from.logo; img.alt = n.from.name; row.appendChild(img); }
+    else { const av = document.createElement("span"); av.className = "nk-toast-av"; av.textContent = n.from.name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join(""); row.appendChild(av); }
+  }
+  const txt = document.createElement("div");
+  txt.className = "nk-toast-txt";
   const b = document.createElement("b");
   b.textContent = n.title;
-  el.appendChild(b);
+  txt.appendChild(b);
+  if (n.from) { const who = document.createElement("small"); who.textContent = n.from.name; who.style.opacity = ".75"; txt.appendChild(who); }
   if (n.body) {
     const s = document.createElement("span");
     s.textContent = n.body.length > 140 ? n.body.slice(0, 140) + "…" : n.body;
-    el.appendChild(s);
+    txt.appendChild(s);
   }
+  row.appendChild(txt);
+  el.appendChild(row);
   box.appendChild(el);
   requestAnimationFrame(() => el.classList.add("in"));
   setTimeout(() => { el.classList.remove("in"); setTimeout(() => el.remove(), 400); }, 6500);
@@ -84,7 +95,7 @@ function toast(n: LiveItem) {
 // ── تنبيه سطح المكتب (لو التبويب في الخلفية وسُمح بذلك) ──
 function desktop(n: LiveItem) {
   if (!("Notification" in window) || Notification.permission !== "granted" || !document.hidden) return;
-  const x = new Notification(n.title, { body: n.body ?? undefined, icon: "/logo.png", tag: n.id, lang: "ar", dir: "rtl" });
+  const x = new Notification(n.title, { body: n.body ?? undefined, icon: n.from?.logo ?? "/logo.png", tag: n.id, lang: "ar", dir: "rtl" });
   x.onclick = () => { window.focus(); if (n.link) location.href = n.link; x.close(); };
 }
 export const desktopState = () => (typeof window === "undefined" || !("Notification" in window) ? "unsupported" : Notification.permission);

@@ -41,6 +41,7 @@ model Account {
   city           String?
   active         Boolean      @default(true)
   disabledReason String?
+  logoFileId     String?      // شعار الوكيل: يظهر بجانب إشعاراته وفي القوائم
   // المورّد
   supplierLink   SupplierLink @default(PORTAL)
   apiConfig      String?      // بيانات الربط (تُحفظ مشفّرة لاحقاً) — للأدمن فقط

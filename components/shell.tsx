@@ -5,6 +5,7 @@ import { Mark } from "./ui";
 import { SideNav, type NavEntry } from "./side-nav";
 import { logoutAction } from "@/app/actions/auth";
 import { db } from "@/lib/db";
+import { noteSources } from "@/lib/logo";
 import { UserBar, type MenuLink } from "./user-bar";
 
 export type { NavEntry, NavGroup, NavItem } from "./side-nav";
@@ -17,7 +18,8 @@ export async function Shell({ nav, who, sub, children, accountId, menu = [] }: {
     db.notification.findMany({ where: { accountId }, orderBy: { createdAt: "desc" }, take: 15 }),
     db.notification.count({ where: { accountId, read: false } }),
   ]);
-  const items = rows.map((n) => ({ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt.toISOString() }));
+  const from = accountId === null ? await noteSources(rows) : {};
+  const items = rows.map((n) => ({ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt.toISOString(), from: from[n.id] ?? null }));
   const bar = { who, sub, items, unread, menu, allHref: homeOf(nav), liveSince: new Date().toISOString() };
   return (
     <div className="shell">

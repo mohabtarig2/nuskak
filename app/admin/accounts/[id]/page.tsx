@@ -6,7 +6,7 @@ import { dateOnly, dateTime, isoDate, money } from "@/lib/format";
 import { balances } from "@/lib/wallet";
 import { PERMISSIONS } from "@/lib/permissions";
 import { PageHead } from "@/components/shell";
-import { Button, Empty, Field, Flash, Notice, WalletBalance } from "@/components/ui";
+import { Button, Empty, Field, Flash, Notice, WalletBalance, Avatar } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { LedgerTable } from "@/components/ledger";
 import { AdminRequestTable, REQ_INCLUDE } from "@/components/admin";
@@ -50,6 +50,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
   return (
     <>
       <PageHead title={a.name} sub={`${kindLabel} · منذ ${dateOnly(a.createdAt)}`}>
+        {a.email ? <Button href={`mailto:${a.email}`} variant="secondary">راسل بالإيميل</Button> : null}
         <Button href={supplier ? "/admin/suppliers" : a.kind === "PILGRIM" ? "/admin/accounts?k=pilgrim" : "/admin/accounts"} variant="ghost">الرجوع</Button>
       </PageHead>
       <Flash sp={sp} />
@@ -171,6 +172,22 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                 <Field label="يسري من" name="effectiveFrom" type="date" defaultValue={isoDate(new Date())} />
                 <div><Submit variant="secondary" size="sm">احفظ السعر الخاص</Submit></div>
               </form>
+            </section>
+          ) : null}
+
+          {!supplier ? (
+            <section className="card stack">
+              <h2>الشعار</h2>
+              <div className="nk-logo-box">
+                <Avatar name={a.name} logo={a.logoFileId ? `/api/files/${a.logoFileId}` : null} size={64} />
+                <span className="caption">يظهر بجانب إشعارات هذا الحساب عندك، عشان تفرّق بين الوكلاء بسرعة.</span>
+              </div>
+              <form action={accountAction} className="stack-6">
+                <Op id={a.id} op="logo" back={back} />
+                <input type="file" name="logoFile" accept="image/png,image/jpeg,image/webp" required className="nk-input" />
+                <div className="row"><Submit size="sm" variant="secondary">{a.logoFileId ? "غيّر الشعار" : "ارفع الشعار"}</Submit></div>
+              </form>
+              {a.logoFileId ? <form action={accountAction}><Op id={a.id} op="logo_remove" back={back} /><Submit size="sm" variant="ghost" confirm="تحذف الشعار؟">احذف الشعار</Submit></form> : null}
             </section>
           ) : null}
 

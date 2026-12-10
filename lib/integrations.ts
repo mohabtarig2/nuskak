@@ -26,6 +26,7 @@ export type AdminAlertCfg = { email: string; whatsapp: string; channels: string[
 
 /** أحداث تهم الإدارة (تُضاف هنا مستقبلاً) */
 export const ADMIN_EVENTS = [
+  { key: "join_request", label: "وكالة سجّلت بياناتها (طلب انضمام)", hint: "لما وكالة تملا نموذج «سجّل بيانات وكالتك»", def: true },
   { key: "supplier_price", label: "مورّد سعّر أو عدّل سعراً", hint: "لما المورّد يضيف أو يغيّر سعر شراء من بوابته", def: true },
 ] as const;
 

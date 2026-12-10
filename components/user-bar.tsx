@@ -8,7 +8,7 @@ import { askDesktop, desktopState, setSound, setTabCount, soundOn, subscribe } f
 import { setNotificationRead } from "@/app/actions/notifications";
 import { logoutAction } from "@/app/actions/auth";
 
-export type BellItem = { id: string; title: string; body: string | null; link: string | null; read: boolean; createdAt: string };
+export type BellItem = { id: string; title: string; body: string | null; link: string | null; read: boolean; createdAt: string; from?: { name: string; logo: string | null } | null };
 export type MenuLink = { href: string; label: string; icon?: "account" | "settings" | "bell" };
 
 const ICON = { account: CircleUser, settings: Settings, bell: Bell };
@@ -74,7 +74,7 @@ export function UserBar({ who, sub, items: initial, unread: initialUnread, menu,
 
   // إشعارات لحظية: تُضاف للقائمة فوراً مع رنّة وتحديث بيانات الصفحة
   useEffect(() => subscribe((n) => {
-    setItems((p) => (p.some((x) => x.id === n.id) ? p : [{ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt }, ...p].slice(0, 30)));
+    setItems((p) => (p.some((x) => x.id === n.id) ? p : [{ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt, from: n.from ?? null }, ...p].slice(0, 30)));
     setUnread(n.unread);
     setRing(true);
     setTimeout(() => setRing(false), 1200);
@@ -147,6 +147,9 @@ export function UserBar({ who, sub, items: initial, unread: initialUnread, menu,
                 <li key={n.id} className={n.read ? "" : "is-new"}>
                   <button type="button" className="nk-bell-item" onClick={() => openItem(n)}>
                     <span className="nk-bell-dot" aria-hidden />
+                    {n.from ? (n.from.logo
+                      ? <img className="nk-bell-av" src={n.from.logo} alt={n.from.name} title={n.from.name} />
+                      : <span className="nk-bell-av nk-bell-av-txt" title={n.from.name}>{n.from.name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("")}</span>) : null}
                     <span className="nk-bell-text">
                       <b>{n.title}</b>
                       {n.body ? <span className="nk-bell-body">{n.body}</span> : null}

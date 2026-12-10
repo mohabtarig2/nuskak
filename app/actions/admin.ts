@@ -14,6 +14,7 @@ import { run } from "@/lib/run";
 import { takeFile } from "@/lib/files";
 import { DEFAULT_STAFF_PERMISSIONS } from "@/lib/permissions";
 import { accessNote, sendAccessEmail } from "@/lib/password-reset";
+import { removeAccountLogo, setAccountLogo } from "@/lib/logo";
 
 async function admin() {
   const u = await requireAdmin();
@@ -282,6 +283,14 @@ export async function accountAction(fd: FormData) {
         await log("supplier_link", link);
         return "حُفظت طريقة الربط. الطلبات القائمة تكمل بالطريقة اللي بدأت بيها.";
       }
+      case "logo": {
+        await setAccountLogo(id, fd.get("logoFile"));
+        return "حُفظ الشعار.";
+      }
+      case "logo_remove": {
+        await removeAccountLogo(id);
+        return "حُذف الشعار.";
+      }
       case "info": {
         await db.account.update({ where: { id }, data: { name: str(fd.get("name")) || acc.name, phone: str(fd.get("phone")) || null, email: str(fd.get("email")) || null, city: str(fd.get("city")) || null, country: str(fd.get("country")) || null } });
         return "حُفظت البيانات.";
@@ -311,6 +320,8 @@ export async function createAccountAction(fd: FormData) {
         kind, name, email, phone: str(fd.get("phone")) || null, contactName: str(fd.get("contactName")) || null,
         country: str(fd.get("country")) || null, city: str(fd.get("city")) || null,
         agencyType: kind === "AGENCY" ? (str(fd.get("agencyType")) === "COMPANY" ? "COMPANY" : "FREELANCER") : null,
+        // الوكيل الجديد تصله إشعارات طلباته بالبريد من أول يوم (يقدر يغيّرها من إعدادات الإشعارات)
+        ...(kind === "AGENCY" ? { notifyScope: "all" as const, notifyLevel: "every" as const, notifyChannels: ["email"], notifyEmail: email } : {}),
         users: { create: { email, name: userName, phone: str(fd.get("phone")) || null, isOwner: true, passwordHash: await hashPassword(pw) } },
       },
     });
@@ -487,7 +498,7 @@ export async function pilgrimsAction(fd: FormData) {
   await run("/admin/settings", async () => {
     const open = fd.get("pilgrimsOpen") === "on";
     const msg = str(fd.get("pilgrimsClosedMsg")).slice(0, 300);
-    await setSettings({ pilgrimsOpen: open, registerOpen: fd.get("registerOpen") === "on", joinOpen: fd.get("joinOpen") === "on", ...(msg ? { pilgrimsClosedMsg: msg } : {}) });
+    await setSettings({ pilgrimsOpen: open, registerOpen: fd.get("registerOpen") === "on", joinOpen: fd.get("joinOpen") === "on", homeMode: str(fd.get("homeMode")) === "landing" ? "landing" : "login", ...(msg ? { pilgrimsClosedMsg: msg } : {}) });
     return "حُفظت إعدادات التسجيل والاستقبال.";
   });
 }
