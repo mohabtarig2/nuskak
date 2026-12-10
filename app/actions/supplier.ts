@@ -1,9 +1,9 @@
 "use server";
 import { db } from "@/lib/db";
 import { actorName, checkPassword, hashPassword, requireSupplier } from "@/lib/auth";
-import { editVisa, RuleError, supplierIssue, supplierMarkUmrah, supplierReject, supplierReturn, type VisaOcr } from "@/lib/requests";
+import { addExtraFile, editVisa, RuleError, supplierIssue, supplierMarkUmrah, supplierReject, supplierReturn, type VisaOcr } from "@/lib/requests";
 import { parseDate, str } from "@/lib/format";
-import { takeFile } from "@/lib/files";
+import { saveUpload, takeFile } from "@/lib/files";
 import { run } from "@/lib/run";
 import { notifyAdmin } from "@/lib/notify";
 
@@ -106,5 +106,18 @@ export async function supplierPriceAction(fd: FormData) {
       "الطلبات المُسندة قبل تاريخ السريان تبقى بسعرها.",
     ], "/admin/pricing?t=supplier");
     return "حُفظ السعر. يُطبَّق على الطلبات التي تُسند لكم من تاريخ السريان.";
+  });
+}
+
+/** المورّد يرفع ملفاً إضافياً على طلب محوّل له */
+export async function supplierExtraFileAction(fd: FormData) {
+  const u = await requireSupplier();
+  const id = str(fd.get("id"));
+  await run(`/supplier/requests/${id}`, async () => {
+    const r = await db.visaRequest.findFirst({ where: { id, supplierId: u.account.id } });
+    if (!r) throw new RuleError("الطلب غير موجود.");
+    const fileId = await saveUpload(fd.get("file"), { ownerId: r.accountId, label: "الملف", pdf: true, required: true });
+    await addExtraFile(id, fileId!, str(fd.get("label")), { name: actorName(u), kind: "supplier" });
+    return "رُفع الملف.";
   });
 }

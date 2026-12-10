@@ -7,7 +7,9 @@ import { priceSourceLabel, resolvePurchasePrice } from "@/lib/pricing";
 import { PageHead } from "@/components/shell";
 import { Button, Field, FileThumb, Flash, Notice, StatusBadge, statusLabel } from "@/components/ui";
 import { PrintButton, Submit } from "@/components/client";
-import { editRequestAction, editVisaAction, reopenDraftAction, requestAction } from "@/app/actions/admin";
+import { adminSubmitDraftAction, editRequestAction, editVisaAction, extraFileAdminAction, reopenDraftAction, requestAction, transferRequestAction } from "@/app/actions/admin";
+import { ExtraFiles } from "@/components/extra-files";
+import { SearchSelect } from "@/components/search-select";
 import { VisaEditForm, VisaHistory } from "@/components/visa-panel";
 import { FileDrop, VisaDrop } from "@/components/upload";
 import { PriceHistory, PriceTag } from "@/components/price";
@@ -19,7 +21,7 @@ import { ImageViewer } from "@/components/viewer";
 const ACTIONS: Record<string, string> = {
   submitted: "أُرسل الطلب", charged: "خُصم المبلغ", forwarded: "حُوّل للمورّد", returned: "أُرجع للعميل", resubmitted: "أعاد العميل الإرسال",
   in_umrah: "أُدخل في نظام العمرة", issued: "صدرت التأشيرة", delivered: "سُلّمت للعميل", rejected: "رُفض", cancelled: "أُلغي",
-  cancel_requested: "طلب العميل الإلغاء", cancel_declined: "رُفض طلب الإلغاء", reopened: "فُتح كمسودة جديدة", reopened_from: "مسودة منسوخة من طلب سابق", supplier_returned: "أرجعه المورّد", edited: "عدّلت الإدارة البيانات", visa_edited: "عُدّلت بيانات التأشيرة",
+  cancel_requested: "طلب العميل الإلغاء", cancel_declined: "رُفض طلب الإلغاء", reopened: "فُتح كمسودة جديدة", transferred: "نُقل لحساب آخر", file_requested: "طُلب ملف إضافي", file_added: "أُضيف ملف", file_removed: "حُذف ملف", reopened_from: "مسودة منسوخة من طلب سابق", supplier_returned: "أرجعه المورّد", edited: "عدّلت الإدارة البيانات", visa_edited: "عُدّلت بيانات التأشيرة",
   admin_issued: "أصدرت الإدارة التأشيرة", supplier_assigned: "إسناد التأشيرة لشركة", sale_price: "عُدّل سعر البيع", purchase_price: "عُدّل سعر الشراء",
 };
 
@@ -34,13 +36,15 @@ export default async function AdminRequest({ params, searchParams }: { params: P
     include: { events: { orderBy: { createdAt: "asc" } }, account: true, supplier: true },
   });
   if (!r) notFound();
-  const [nat, files, suppliers, ledger, visaEdits, priceEdits] = await Promise.all([
+  const [nat, files, suppliers, ledger, visaEdits, priceEdits, extraFiles, owners] = await Promise.all([
     db.nationality.findUnique({ where: { code: r.nationality } }),
     db.storedFile.findMany({ where: { id: { in: [r.passportFileId, r.photoFileId, r.visaFileId].filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
     db.account.findMany({ where: { kind: "SUPPLIER", active: true }, orderBy: { name: "asc" } }),
     db.ledgerEntry.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" }, include: { account: { select: { name: true } } } }),
     db.visaEdit.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } }),
     db.priceEdit.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } }),
+    db.requestFile.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } }),
+    db.account.findMany({ where: { kind: { in: ["AGENCY", "PILGRIM"] }, active: true, id: { not: r.accountId } }, select: { id: true, name: true, kind: true }, orderBy: [{ kind: "asc" }, { name: "asc" }] }),
   ]);
   const mime = (fid?: string | null) => files.find((f) => f.id === fid)?.mime;
   const supplierPrices = await Promise.all(suppliers.map(async (s) => ({ ...s, price: await resolvePurchasePrice(s.id, r.nationality, "SAR") })));
@@ -90,6 +94,16 @@ export default async function AdminRequest({ params, searchParams }: { params: P
             <form action={reopenDraftAction} style={{ marginTop: 8 }}>
               <input type="hidden" name="id" value={r.id} />
               <Submit variant="primary" size="sm" confirm="تفتح مسودة جديدة بنفس بيانات هذا الطلب؟">افتح كمسودة</Submit>
+            </form>
+          </Notice>
+        ) : null}
+        {r.status === "draft" ? (
+          <Notice tone="info" title="مسودة — ما أُرسلت بعد">
+            تقدر ترسلها بنفسك: يُثبَّت سعر {r.account.name} ويُخصم من رصيده (لو ما كفى، يبقى بانتظار الشحن).
+            <form action={adminSubmitDraftAction} className="row" style={{ marginTop: 8, gap: 8 }}>
+              <input type="hidden" name="id" value={r.id} />
+              <select className="nk-input" name="currency" defaultValue={r.currency ?? "SAR"} style={{ maxWidth: 120 }} aria-label="العملة"><option>SAR</option><option>AED</option></select>
+              <Submit size="sm" confirm={`ترسل الطلب ويُخصم من رصيد ${r.account.name}؟`}>أرسل الطلب</Submit>
             </form>
           </Notice>
         ) : null}
@@ -301,6 +315,18 @@ export default async function AdminRequest({ params, searchParams }: { params: P
             <div><Submit variant="secondary" confirm="تضيف التعويض لمحفظة العميل؟">أضف التعويض</Submit></div>
           </form>
         </details>
+        {r.status !== "cancelled" && r.status !== "rejected" ? (
+          <details className="box">
+            <summary>انقل الطلب لوكالة أخرى</summary>
+            <form action={transferRequestAction} className="stack">
+              <input type="hidden" name="id" value={r.id} />
+              <SearchSelect id="transfer-to" name="toAccountId" required placeholder="ابحث باسم الوكالة أو المعتمر"
+                options={owners.map((a) => ({ value: a.id, label: `${a.name} — ${a.kind === "AGENCY" ? "وكالة" : "معتمر"}` }))} />
+              <p className="caption">{r.charged && !r.refunded ? `المبلغ (${money(r.salePrice, r.currency)}) يرجع لـ ${r.account.name}، ويُخصم من الحساب الجديد بسعره — لازم رصيده يكفي.` : "الطلب ما اتخصم مبلغه بعد: ينتقل بدون حركة مالية ويتسعّر للحساب الجديد."} الملفات تنتقل معه، والحسابين يوصلهم إشعار.</p>
+              <div><Submit variant="secondary" confirm="تنقل الطلب للحساب الجديد؟">انقل الطلب</Submit></div>
+            </form>
+          </details>
+        ) : null}
           </section>
         <section className="card stack">
           <h2>السجل الكامل</h2>
@@ -327,6 +353,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
         </div>
       </div>
 
+      <ExtraFiles id={r.id} rows={extraFiles} action={extraFileAdminAction} who="admin" open={r.status !== "cancelled"} />
     </>
   );
 }

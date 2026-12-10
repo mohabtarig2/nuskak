@@ -14,13 +14,14 @@ import { PrintMenu } from "@/components/print";
 import { SendMenu } from "@/components/send-menu";
 import { WatchBell } from "@/components/watch-bell";
 import { activeChannels, getIntegrations } from "@/lib/integrations";
-import { reopenDraftAction, requestCancelAction, updateRequestAction } from "@/app/actions/portal";
+import { extraFileAction, reopenDraftAction, requestCancelAction, updateRequestAction } from "@/app/actions/portal";
+import { ExtraFiles } from "@/components/extra-files";
 import { statusLabel } from "@/components/ui";
 
 const ACTIONS: Record<string, string> = {
   submitted: "أُرسل الطلب", charged: "اكتمل الرصيد وخُصم المبلغ", forwarded: "قيد الإجراء", returned: "أُرجع للتعديل", resubmitted: "أُعيد الإرسال",
   in_umrah: "قُدِّم رسمياً", issued: "صدرت التأشيرة", visa_edited: "حُدّثت بيانات التأشيرة", delivered: "سُلّمت التأشيرة", rejected: "رُفض الطلب", cancelled: "أُلغي الطلب",
-  cancel_requested: "طُلب الإلغاء", cancel_declined: "رُفض طلب الإلغاء", reopened: "فُتح كمسودة جديدة", reopened_from: "مسودة منسوخة من طلب سابق",
+  cancel_requested: "طُلب الإلغاء", cancel_declined: "رُفض طلب الإلغاء", reopened: "فُتح كمسودة جديدة", reopened_from: "مسودة منسوخة من طلب سابق", file_requested: "طُلب ملف إضافي", file_added: "أُضيف ملف",
 };
 
 export default async function RequestDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -28,7 +29,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
   const u = await requireCustomer("track");
   const r = await db.visaRequest.findFirst({
     where: { id, accountId: u.account.id, ...(can(u, "all_requests") ? {} : { createdById: u.id }) },
-    include: { events: { orderBy: { createdAt: "asc" } } },
+    include: { events: { orderBy: { createdAt: "asc" } }, extraFiles: { orderBy: { createdAt: "asc" } } },
   });
   if (!r) notFound();
   const nat = await db.nationality.findMany();
@@ -133,6 +134,8 @@ export default async function RequestDetail({ params, searchParams }: { params: 
           </section>
         </div>
       )}
+
+      {r.status !== "draft" && (r.extraFiles.length || r.status !== "cancelled") ? <ExtraFiles id={r.id} rows={r.extraFiles} action={extraFileAction} who="customer" open={r.status !== "cancelled"} /> : null}
 
       {canCancel && can(u, "track") ? (
         <details className="box">

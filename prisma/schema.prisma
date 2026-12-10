@@ -348,6 +348,7 @@ model VisaRequest {
   updatedAt        DateTime      @updatedAt
 
   events           StatusEvent[]
+  extraFiles       RequestFile[]
   visaEdits        VisaEdit[]
   priceEdits       PriceEdit[]
 
@@ -355,6 +356,23 @@ model VisaRequest {
   @@index([passportNo])
   @@index([status])
   @@index([supplierId, status])
+}
+
+/** ملفات إضافية للطلب: مطلوبة (fileId فاضي) أو مرفوعة */
+model RequestFile {
+  id          String      @id @default(cuid())
+  requestId   String
+  request     VisaRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  label       String
+  note        String?
+  fileId      String?
+  requestedBy String?     // اسم من طلب الملف (الإدارة)
+  uploadedBy  String?
+  uploaderKind String?    // admin | customer | supplier
+  uploadedAt  DateTime?
+  createdAt   DateTime    @default(now())
+
+  @@index([requestId])
 }
 
 model StatusEvent {

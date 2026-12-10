@@ -2,8 +2,9 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { actorName, can, hashPassword, randomPassword, requireCustomer } from "@/lib/auth";
-import { customerRequestCancel, customerResubmit, passportChecks, reopenAsDraft, RETURNABLE_FIELDS, RuleError, submitRequest } from "@/lib/requests";
-import { takeFile } from "@/lib/files";
+import { addExtraFile, customerRequestCancel, customerResubmit, passportChecks, reopenAsDraft, RETURNABLE_FIELDS, RuleError, submitRequest } from "@/lib/requests";
+import { saveUpload, takeFile } from "@/lib/files";
+import { readApplicant, readElig, sources } from "@/lib/applicant";
 import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
 import { accessNote, sendAccessEmail } from "@/lib/password-reset";
@@ -14,55 +15,6 @@ import { currentRate, readLock } from "@/lib/rates";
 import { ALL_PERMISSIONS, type Permission } from "@/lib/permissions";
 
 const actor = async (u: Awaited<ReturnType<typeof requireCustomer>>) => ({ name: actorName(u), kind: "customer" as const });
-
-/** يقرأ بيانات المتقدم من الفورم. allowed = الحقول المسموح تعديلها (عند الإرجاع) */
-async function readApplicant(fd: FormData, ownerId: string, allowed?: string[]) {
-  const ok = (k: string) => !allowed || allowed.includes(k);
-  const data: Prisma.VisaRequestUpdateInput = {};
-  const text = (k: "fullName" | "passportNo" | "birthPlace" | "issuer" | "occupation" | "maritalStatus" | "email" | "phone" | "gender") => {
-    if (!ok(k) || !fd.has(k)) return;
-    let v = str(fd.get(k));
-    if (k === "fullName") v = v.toUpperCase().replace(/\s+/g, " ");
-    if (k === "passportNo") v = v.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (k === "email") v = v.toLowerCase();
-    (data as Record<string, unknown>)[k] = v;
-  };
-  (["fullName", "passportNo", "birthPlace", "issuer", "occupation", "maritalStatus", "email", "phone", "gender"] as const).forEach(text);
-  for (const k of ["birthDate", "passportIssuedAt", "passportExpiry"] as const) if (ok(k) && fd.has(k)) (data as Record<string, unknown>)[k] = parseDate(fd.get(k));
-  if (!allowed && fd.has("nationality")) data.nationality = str(fd.get("nationality"));
-  if (ok("passportFileId")) {
-    const id = await takeFile(fd, "passportFileId", { owner: ownerId, label: "صورة صفحة الجواز", pdf: true });
-    if (id) data.passportFileId = id;
-  }
-  if (ok("photoFileId")) {
-    const id = await takeFile(fd, "photoFileId", { owner: ownerId, label: "الصورة الشخصية" });
-    if (id) data.photoFileId = id;
-  }
-  if (data.passportNo !== undefined && data.passportNo && !/^[A-Z0-9]{5,15}$/.test(String(data.passportNo))) throw new RuleError("رقم الجواز: أحرف وأرقام لاتينية فقط.");
-  if (data.fullName !== undefined && data.fullName && !/^[A-Z' -]+$/.test(String(data.fullName))) throw new RuleError("الاسم الكامل بالأحرف اللاتينية كما في الجواز.");
-  return data;
-}
-
-/** مصدر البيانات: ocr للحقول المقروءة من الجواز (وأكّدها المستخدم)، manual للباقي */
-function sources(fd: FormData, prev?: unknown, changed?: string[]) {
-  const out: Record<string, string> = { ...((prev as Record<string, string>) ?? {}) };
-  const ocr = fd.get("ocr_confirm") === "true" ? str(fd.get("ocrFields")).split(",").filter(Boolean) : [];
-  for (const k of changed ?? Object.keys(RETURNABLE_FIELDS).concat("nationality")) out[k] = ocr.includes(k) ? "ocr" : "manual";
-  for (const k of ocr) out[k] = "ocr";
-  return out;
-}
-
-function readElig(fd: FormData, u: Awaited<ReturnType<typeof requireCustomer>>) {
-  const b = (k: string) => (fd.get(k) === "true" ? true : fd.get(k) === "false" ? false : null);
-  return {
-    eligDeported: b("elig_deported"),
-    eligActiveVisa: b("elig_activeVisa"),
-    eligAck: fd.get("elig_ack") === "true",
-    eligAt: new Date(),
-    eligByName: u.name,
-    eligAgencyName: u.account.kind === "AGENCY" ? u.account.name : null,
-  };
-}
 
 /** إنشاء طلب جديد: مسودة، أو إرسال مباشر */
 export async function createRequestAction(fd: FormData) {
@@ -77,7 +29,7 @@ export async function createRequestAction(fd: FormData) {
         ...(data as Prisma.VisaRequestUncheckedCreateInput),
         accountId: u.account.id, createdById: u.id, createdByName: u.name,
         fieldSources: sources(fd),
-        ...readElig(fd, u),
+        ...readElig(fd, u.name, u.account.kind === "AGENCY" ? u.account.name : null),
       },
     });
     if (intent !== "submit") return { to: `/portal/requests/${r.id}`, ok: "حُفظت المسودة." };
@@ -107,7 +59,7 @@ export async function updateRequestAction(fd: FormData) {
     const r = await ownRequest(u, id);
     if (r.status !== "draft" && r.status !== "returned") throw new RuleError("لا يمكن تعديل الطلب في حالته الحالية.");
     const data = await readApplicant(fd, u.account.id, r.status === "returned" ? r.returnedFields : undefined);
-    const extra = r.status === "draft" ? readElig(fd, u) : {};
+    const extra = r.status === "draft" ? readElig(fd, u.name, u.account.kind === "AGENCY" ? u.account.name : null) : {};
     await db.visaRequest.update({ where: { id }, data: { ...data, ...extra, fieldSources: sources(fd, r.fieldSources, Object.keys(data)) } });
     if (intent === "submit" && r.status === "draft") {
       if (u.account.kind === "PILGRIM") { const closed = await pilgrimsClosed(); if (closed) throw new RuleError(closed + " (حُفظت التعديلات كمسودة)"); }
@@ -130,6 +82,19 @@ export async function requestCancelAction(fd: FormData) {
     const r = await customerRequestCancel(id, str(fd.get("reason")), await actor(u));
     if (r === "deleted") return { to: "/portal/requests", ok: "حُذفت المسودة." };
     return r === "cancelled" ? "أُلغي الطلب ورجع المبلغ لمحفظتك." : "أُرسل طلب الإلغاء للإدارة.";
+  });
+}
+
+/** العميل يرفع ملفاً إضافياً (مطلوب من الإدارة أو من عنده) */
+export async function extraFileAction(fd: FormData) {
+  const u = await requireCustomer("track");
+  const id = str(fd.get("id"));
+  await run(`/portal/requests/${id}#extra-files`, async () => {
+    const r = await ownRequest(u, id);
+    if (r.status === "cancelled") throw new RuleError("الطلب ملغي.");
+    const fileId = await saveUpload(fd.get("file"), { ownerId: u.account.id, label: "الملف", pdf: true, required: true });
+    await addExtraFile(id, fileId!, str(fd.get("label")), await actor(u), str(fd.get("slotId")) || null);
+    return "رُفع الملف ووصل لنُسُكَك.";
   });
 }
 

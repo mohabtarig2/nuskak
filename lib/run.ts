@@ -2,13 +2,14 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { RuleError } from "./requests";
 
-function withParam(url: string, k: string, v: string) {
+function withParam(full: string, k: string, v: string) {
+  const [url, hash] = full.split("#"); // المرساة (#قسم) تبقى في الآخر
   const [path, q = ""] = url.split("?");
   const p = new URLSearchParams(q);
   p.delete("ok");
   p.delete("error");
   p.set(k, v);
-  return `${path}?${p.toString()}`;
+  return `${path}?${p.toString()}${hash ? `#${hash}` : ""}`;
 }
 
 /**

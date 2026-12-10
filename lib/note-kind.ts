@@ -39,6 +39,7 @@ const BY_KEY: Record<string, NoteType> = {
   topup_submitted: "payment",
   topup_approved: "money_in",
   topup_rejected: "rejected",
+  extra_file: "visa_update",
   agent_link: "link",
   agent_login: "login",
 };
@@ -54,7 +55,8 @@ const RULES: [RegExp, NoteType][] = [
   [/انضمام/, "join"],
   [/رابط التفعيل|فعّل حسابه/, "link"],
   [/سجّل دخول/, "login"],
-  [/تحديث بيانات/, "visa_update"],
+  [/تحديث بيانات|ملف إضافي|أُضيف ملف/, "visa_update"],
+  [/نُقل الطلب|أُضيف لحسابك/, "processing"],
   [/قيد الإجراء|قُدِّم رسمياً|أُسندت/, "processing"],
   [/طلب جديد|أُعيد إرسال|مسودة/, "new_request"],
 ];

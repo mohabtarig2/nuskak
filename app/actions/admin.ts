@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { actorName, hashPassword, randomPassword, requireAdmin } from "@/lib/auth";
 import {
-  adminAssignSupplier, adminDeliver, adminForward, adminIssue, setPrice, adminReject, adminReturn, cancelRequest, compensate, editVisa, processAwaiting, reopenAsDraft, resolveCancelRequest, RETURNABLE_FIELDS, RuleError, type VisaOcr,
+  adminAssignSupplier, adminDeliver, adminForward, adminIssue, setPrice, adminReject, adminReturn, cancelRequest, compensate, editVisa, processAwaiting, reopenAsDraft, resolveCancelRequest, transferRequest, askExtraFile, addExtraFile, removeExtraFile, submitRequest, RETURNABLE_FIELDS, RuleError, type VisaOcr,
 } from "@/lib/requests";
 import { addEntry } from "@/lib/wallet";
 import { membershipConflict, priceEditConflicts } from "@/lib/pricing";
@@ -11,7 +11,8 @@ import { setSettings, type Settings } from "@/lib/settings";
 import { MARITAL } from "@/lib/options";
 import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
-import { takeFile } from "@/lib/files";
+import { saveUpload, takeFile } from "@/lib/files";
+import { readApplicant, readElig, sources } from "@/lib/applicant";
 import { DEFAULT_STAFF_PERMISSIONS } from "@/lib/permissions";
 import { accessNote, sendAccessEmail } from "@/lib/password-reset";
 import { removeAccountLogo, setAccountLogo } from "@/lib/logo";
@@ -87,6 +88,73 @@ export async function requestAction(fd: FormData) {
       default:
         throw new RuleError("إجراء غير معروف.");
     }
+  });
+}
+
+/** الإدارة تقدّم طلب تأشيرة باسم وكالة/معتمر — يُخصم من رصيد ذلك الحساب */
+export async function adminNewRequestAction(fd: FormData) {
+  const { actor } = await admin();
+  const accountId = str(fd.get("accountId"));
+  const intent = str(fd.get("intent"));
+  await run(`/admin/requests/new?account=${accountId}`, async () => {
+    const acc = await db.account.findUnique({ where: { id: accountId } });
+    if (!acc || acc.kind === "SUPPLIER") throw new RuleError("اختر الوكالة أولاً.");
+    const owner = (await db.user.findFirst({ where: { accountId, isOwner: true } })) ?? (await db.user.findFirst({ where: { accountId } }));
+    if (!owner) throw new RuleError("هذا الحساب ما عنده مستخدم.");
+    const data = await readApplicant(fd, null, undefined, acc.id);
+    if (!data.fullName || !data.passportNo || !data.nationality) throw new RuleError("الاسم ورقم الجواز والجنسية مطلوبة حتى لحفظ المسودة.");
+    const r = await db.visaRequest.create({
+      data: {
+        ...(data as Prisma.VisaRequestUncheckedCreateInput),
+        accountId: acc.id, createdById: owner.id, createdByName: actor.name,
+        fieldSources: sources(fd),
+        ...readElig(fd, actor.name, acc.kind === "AGENCY" ? acc.name : null),
+      },
+    });
+    await db.notification.create({ data: { accountId: acc.id, title: `قدّمت نُسُكَك طلب تأشيرة باسمكم: ${r.fullName}`, body: intent === "submit" ? "يُخصم من رصيدكم حسب سعركم." : "محفوظ كمسودة.", link: `/portal/requests/${r.id}` } });
+    if (intent !== "submit") return { to: `/admin/requests/${r.id}`, ok: `حُفظ كمسودة باسم ${acc.name}.` };
+    try {
+      const to = await submitRequest(r.id, str(fd.get("currency")), actor);
+      return { to: `/admin/requests/${r.id}`, ok: to === "awaiting_balance" ? `أُرسل الطلب، لكن رصيد ${acc.name} لا يكفي — بانتظار الشحن.` : `أُرسل الطلب وخُصم من رصيد ${acc.name}.` };
+    } catch (e) {
+      if (e instanceof RuleError) return { to: `/admin/requests/${r.id}?error=${encodeURIComponent(e.message + " (حُفظ كمسودة)")}` };
+      throw e;
+    }
+  });
+}
+
+/** إرسال مسودة من الإدارة (يُخصم من رصيد صاحب الطلب) */
+export async function adminSubmitDraftAction(fd: FormData) {
+  const { actor } = await admin();
+  const id = str(fd.get("id"));
+  await run(`/admin/requests/${id}`, async () => {
+    const to = await submitRequest(id, str(fd.get("currency")), actor);
+    return to === "awaiting_balance" ? "أُرسل الطلب — بانتظار شحن رصيد الحساب." : "أُرسل الطلب وخُصم من رصيد الحساب.";
+  });
+}
+
+/** نقل الطلب لحساب وكالة/معتمر آخر */
+export async function transferRequestAction(fd: FormData) {
+  const { actor } = await admin();
+  const id = str(fd.get("id"));
+  await run(`/admin/requests/${id}`, async () => {
+    const r = await transferRequest(id, str(fd.get("toAccountId")), actor);
+    return `نُقل الطلب إلى ${r.to.name}.${r.money.length ? " " + r.money.join("، ") + "." : ""}`;
+  });
+}
+
+/** ملفات إضافية: طلب ملف من العميل، رفع ملف، حذف */
+export async function extraFileAdminAction(fd: FormData) {
+  const { actor } = await admin();
+  const id = str(fd.get("id"));
+  const op = str(fd.get("op"));
+  await run(`/admin/requests/${id}#extra-files`, async () => {
+    if (op === "ask") { await askExtraFile(id, str(fd.get("label")), str(fd.get("note")), actor); return "طُلب الملف من العميل ووصله إشعار."; }
+    if (op === "remove") { await removeExtraFile(id, str(fd.get("rowId")), actor); return "حُذف الملف."; }
+    const r = await db.visaRequest.findUniqueOrThrow({ where: { id } });
+    const fileId = await saveUpload(fd.get("file"), { ownerId: r.accountId, label: "الملف", pdf: true, required: true });
+    await addExtraFile(id, fileId!, str(fd.get("label")), actor, str(fd.get("slotId")) || null);
+    return "رُفع الملف.";
   });
 }
 

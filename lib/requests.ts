@@ -335,6 +335,100 @@ export async function reopenAsDraft(id: string, actor: Actor) {
   });
 }
 
+/**
+ * نقل طلب من حساب لحساب (وكالة ← وكالة أو معتمر).
+ * لو مخصوم: يرجع المبلغ للحساب القديم ويُخصم من الجديد بسعره هو (لازم رصيده يكفي).
+ * لو بانتظار الرصيد: يُعاد تسعيره للحساب الجديد ويكمل لما رصيده يكفي.
+ * المرفقات تنتقل ملكيتها للحساب الجديد.
+ */
+export async function transferRequest(id: string, toId: string, actor: Actor) {
+  const out = await db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    need(r.accountId !== toId, "الطلب أصلاً في هذا الحساب.");
+    need(r.status !== "cancelled" && r.status !== "rejected", "لا يُنقل طلب ملغي أو مرفوض.");
+    const from = await tx.account.findUniqueOrThrow({ where: { id: r.accountId } });
+    const to = await tx.account.findUnique({ where: { id: toId } });
+    need(to && to.kind !== "SUPPLIER" && to.active, "اختر وكالة أو معتمراً فعّالاً.");
+    const owner = (await tx.user.findFirst({ where: { accountId: toId, isOwner: true } })) ?? (await tx.user.findFirst({ where: { accountId: toId } }));
+    need(owner, "الحساب الجديد ما عنده مستخدم.");
+    const data: Prisma.VisaRequestUncheckedUpdateInput = {
+      accountId: toId, createdById: owner.id, createdByName: owner.name, eligAgencyName: to.kind === "AGENCY" ? to.name : null,
+    };
+    const money: string[] = [];
+    if (r.charged && !r.refunded && r.salePrice && r.currency) {
+      const price = await resolveSalePrice(to, r.nationality, r.currency);
+      need(price, `لا يوجد سعر بيع لـ ${to.name} لهذه الجنسية بعملة ${r.currency}.`);
+      await lockAccount(tx, toId);
+      const bal = await balanceOf(tx, toId, r.currency);
+      need(bal >= price.amount, `رصيد ${to.name} بـ ${r.currency} لا يكفي: ${bal} والمطلوب ${price.amount}. اشحن رصيده أولاً.`);
+      await addEntry(tx, { accountId: r.accountId, currency: r.currency, amount: r.salePrice, type: "REFUND", requestId: r.id, actorName: actor.name, note: `نقل ${reqNo(r.number)} لحساب آخر` });
+      await addEntry(tx, { accountId: toId, currency: r.currency, amount: new Prisma.Decimal(price.amount).neg(), type: "CHARGE", requestId: r.id, actorName: actor.name, note: `${reqNo(r.number)} — منقول من حساب آخر` });
+      Object.assign(data, { salePrice: new Prisma.Decimal(price.amount), salePriceSource: price.source, originalSalePrice: null });
+      money.push(`رجع ${Number(r.salePrice)} ${r.currency} لـ ${from.name}`, `خُصم ${price.amount} ${r.currency} من ${to.name}`);
+    } else if (r.status === "awaiting_balance" && r.currency) {
+      const price = await resolveSalePrice(to, r.nationality, r.currency);
+      need(price, `لا يوجد سعر بيع لـ ${to.name} لهذه الجنسية بعملة ${r.currency}.`);
+      Object.assign(data, { salePrice: new Prisma.Decimal(price.amount), salePriceSource: price.source, originalSalePrice: null });
+    }
+    await tx.visaRequest.update({ where: { id }, data });
+    const extra = await tx.requestFile.findMany({ where: { requestId: id, fileId: { not: null } }, select: { fileId: true } });
+    const files = [r.passportFileId, r.photoFileId, r.visaFileId, ...extra.map((x) => x.fileId)].filter((x): x is string => !!x);
+    if (files.length) await tx.storedFile.updateMany({ where: { id: { in: files }, ownerId: r.accountId }, data: { ownerId: toId } });
+    await event(tx, r, null, "transferred", actor, [`من ${from.name} إلى ${to.name}`, ...money].join(" · "), true);
+    await notify(tx, r.accountId, `نُقل الطلب ${reqNo(r.number)} من حسابك`, money.length ? `رجع ${Number(r.salePrice)} ${r.currency} لمحفظتك.` : r.fullName, "/portal/requests");
+    await notify(tx, toId, `أُضيف لحسابك الطلب ${reqNo(r.number)}`, r.fullName, `/portal/requests/${r.id}`);
+    return { to, money, awaiting: r.status === "awaiting_balance" };
+  });
+  if (out.awaiting) await processAwaiting(toId);
+  return out;
+}
+
+// ─── ملفات إضافية ─────────────────────────────────
+
+/** الإدارة تطلب ملفاً إضافياً من العميل (يظهر عنده بانتظار الرفع) */
+export async function askExtraFile(id: string, label: string, note: string, actor: Actor) {
+  need(label.trim(), "اكتب اسم الملف المطلوب.");
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    await tx.requestFile.create({ data: { requestId: id, label: label.trim(), note: note.trim() || null, requestedBy: actor.name } });
+    await event(tx, r, null, "file_requested", actor, label.trim());
+    await notify(tx, r.accountId, `مطلوب ملف إضافي لطلب ${reqNo(r.number)}`, `${label.trim()}${note.trim() ? ` — ${note.trim()}` : ""}`, `/portal/requests/${r.id}#extra-files`);
+  });
+}
+
+/** رفع ملف إضافي: يكمّل ملفاً مطلوباً (slotId) أو يضيف ملفاً جديداً */
+export async function addExtraFile(id: string, fileId: string, label: string, actor: Actor, slotId?: string | null) {
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    let name = label.trim();
+    if (slotId) {
+      const slot = await tx.requestFile.findFirst({ where: { id: slotId, requestId: id } });
+      need(slot, "الملف المطلوب غير موجود.");
+      need(!slot.fileId, "رُفع هذا الملف من قبل.");
+      name = slot.label;
+      await tx.requestFile.update({ where: { id: slotId }, data: { fileId, uploadedBy: actor.name, uploaderKind: actor.kind, uploadedAt: new Date() } });
+    } else {
+      need(name, "اكتب اسم الملف.");
+      await tx.requestFile.create({ data: { requestId: id, label: name, fileId, uploadedBy: actor.name, uploaderKind: actor.kind, uploadedAt: new Date() } });
+    }
+    await event(tx, r, null, "file_added", actor, name, actor.kind === "supplier");
+    if (actor.kind !== "admin") await notifyAdmin("extra_file", `ملف إضافي في ${reqNo(r.number)}: ${name}`, [`رفعه: ${actor.name}`, `المتقدم: ${r.fullName}`], `/admin/requests/${r.id}#extra-files`, tx);
+    if (actor.kind !== "customer") await notify(tx, r.accountId, `أُضيف ملف لطلب ${reqNo(r.number)}`, name, `/portal/requests/${r.id}#extra-files`);
+    if (r.supplierId && actor.kind !== "supplier" && !PRE_SUPPLIER.includes(r.status)) await notify(tx, r.supplierId, `ملف إضافي في ${reqNo(r.number)}`, name, `/supplier/requests/${r.id}`);
+  });
+}
+
+export async function removeExtraFile(id: string, rowId: string, actor: Actor) {
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    const row = await tx.requestFile.findFirst({ where: { id: rowId, requestId: id } });
+    need(row, "الملف غير موجود.");
+    await tx.requestFile.delete({ where: { id: rowId } });
+    if (row.fileId) await tx.storedFile.deleteMany({ where: { id: row.fileId } });
+    await event(tx, r, null, "file_removed", actor, row.label, true);
+  });
+}
+
 // ─── العميل ───────────────────────────────────────
 
 export async function customerResubmit(id: string, actor: Actor) {

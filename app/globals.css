@@ -908,3 +908,12 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .nk-steps { display: flex; flex-wrap: wrap; gap: 4px; }
 .nk-step { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #F1F2F4; color: #8A8F98; white-space: nowrap; }
 .nk-step.is-done { background: #DCF5E3; color: #15803D; font-weight: 700; }
+
+/* ملفات إضافية للطلب */
+.nk-xf { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.nk-xf > div:first-child { flex: 1; min-width: 180px; }
+.nk-xf-pending { background: #FFF7E8; border-color: #F1D9A8; }
+.nk-xf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nk-xf-up { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.nk-xf-up .nk-input, .nk-xf-new .nk-input[type=file] { max-width: 280px; padding: 6px; }
+.nk-xf-new { display: grid; gap: 8px; margin-top: 8px; max-width: 460px; }

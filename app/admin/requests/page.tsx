@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { sweepExpiredReturns } from "@/lib/requests";
 import { adminWhere, LIST_INCLUDE, ORDER, pageOf, type SP } from "@/lib/request-list";
 import { PageHead } from "@/components/shell";
-import { Flash, STATUS_KEYS, statusLabel } from "@/components/ui";
+import { Button, Flash, STATUS_KEYS, statusLabel } from "@/components/ui";
 import { AdminRequestTable } from "@/components/admin";
 import { DateRange, ExportBar, Pager, visaMimes, withParams } from "@/components/list-tools";
 
@@ -28,7 +28,9 @@ export default async function AllRequests({ searchParams }: { searchParams: Prom
   const tab = (patch: SP) => withParams("/admin/requests", { ...sp, p: undefined, ok: undefined, error: undefined, status: undefined, nosupplier: undefined }, patch);
   return (
     <>
-      <PageHead title="كل الطلبات" sub="ابحث بالاسم أو الجواز أو رقم التأشيرة أو بالتاريخ، ونزّل النتيجة Excel أو PDF" />
+      <PageHead title="كل الطلبات" sub="ابحث بالاسم أو الجواز أو رقم التأشيرة أو بالتاريخ، ونزّل النتيجة Excel أو PDF">
+        <Button href="/admin/requests/new" variant="primary">قدّم طلباً باسم وكالة</Button>
+      </PageHead>
       <Flash sp={sp} />
       <nav className="tabs" aria-label="فلترة حسب الحالة">
         <Link href={tab({})} aria-current={!status && !sp.nosupplier ? "page" : undefined}>الكل</Link>

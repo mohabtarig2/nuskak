@@ -1,0 +1,55 @@
+import "server-only";
+import { Prisma } from "@prisma/client";
+import { RETURNABLE_FIELDS, RuleError } from "./requests";
+import { takeFile } from "./files";
+import { parseDate, str } from "./format";
+
+/** يقرأ بيانات المتقدم من الفورم. allowed = الحقول المسموح تعديلها (عند الإرجاع) */
+export async function readApplicant(fd: FormData, ownerId: string | null, allowed?: string[], moveTo?: string) {
+  const ok = (k: string) => !allowed || allowed.includes(k);
+  const data: Prisma.VisaRequestUpdateInput = {};
+  const text = (k: "fullName" | "passportNo" | "birthPlace" | "issuer" | "occupation" | "maritalStatus" | "email" | "phone" | "gender") => {
+    if (!ok(k) || !fd.has(k)) return;
+    let v = str(fd.get(k));
+    if (k === "fullName") v = v.toUpperCase().replace(/\s+/g, " ");
+    if (k === "passportNo") v = v.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (k === "email") v = v.toLowerCase();
+    (data as Record<string, unknown>)[k] = v;
+  };
+  (["fullName", "passportNo", "birthPlace", "issuer", "occupation", "maritalStatus", "email", "phone", "gender"] as const).forEach(text);
+  for (const k of ["birthDate", "passportIssuedAt", "passportExpiry"] as const) if (ok(k) && fd.has(k)) (data as Record<string, unknown>)[k] = parseDate(fd.get(k));
+  if (!allowed && fd.has("nationality")) data.nationality = str(fd.get("nationality"));
+  if (ok("passportFileId")) {
+    const id = await takeFile(fd, "passportFileId", { owner: ownerId, label: "صورة صفحة الجواز", pdf: true, ...(moveTo ? { moveTo } : {}) });
+    if (id) data.passportFileId = id;
+  }
+  if (ok("photoFileId")) {
+    const id = await takeFile(fd, "photoFileId", { owner: ownerId, label: "الصورة الشخصية", ...(moveTo ? { moveTo } : {}) });
+    if (id) data.photoFileId = id;
+  }
+  if (data.passportNo !== undefined && data.passportNo && !/^[A-Z0-9]{5,15}$/.test(String(data.passportNo))) throw new RuleError("رقم الجواز: أحرف وأرقام لاتينية فقط.");
+  if (data.fullName !== undefined && data.fullName && !/^[A-Z' -]+$/.test(String(data.fullName))) throw new RuleError("الاسم الكامل بالأحرف اللاتينية كما في الجواز.");
+  return data;
+}
+
+/** مصدر البيانات: ocr للحقول المقروءة من الجواز (وأكّدها المستخدم)، manual للباقي */
+export function sources(fd: FormData, prev?: unknown, changed?: string[]) {
+  const out: Record<string, string> = { ...((prev as Record<string, string>) ?? {}) };
+  const ocr = fd.get("ocr_confirm") === "true" ? str(fd.get("ocrFields")).split(",").filter(Boolean) : [];
+  for (const k of changed ?? Object.keys(RETURNABLE_FIELDS).concat("nationality")) out[k] = ocr.includes(k) ? "ocr" : "manual";
+  for (const k of ocr) out[k] = "ocr";
+  return out;
+}
+
+export function readElig(fd: FormData, byName: string, agencyName: string | null) {
+  const b = (k: string) => (fd.get(k) === "true" ? true : fd.get(k) === "false" ? false : null);
+  return {
+    eligDeported: b("elig_deported"),
+    eligActiveVisa: b("elig_activeVisa"),
+    eligAck: fd.get("elig_ack") === "true",
+    eligAt: new Date(),
+    eligByName: byName,
+    eligAgencyName: agencyName,
+  };
+}
+

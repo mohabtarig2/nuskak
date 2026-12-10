@@ -15,7 +15,7 @@ const GENDERS = [{ value: "M", label: "ذكر" }, { value: "F", label: "أنثى
  * فورم بيانات المتقدم — الحقول بترتيب القسم 1 من قواعد المنصة.
  * عند الإرجاع: الحقول المحددة فقط قابلة للتعديل.
  */
-export function RequestForm({ action, r, mode, nationalities, prices, agencyName, defaults, contact }: {
+export function RequestForm({ action, r, mode, nationalities, prices, agencyName, defaults, contact, hidden }: {
   action: (fd: FormData) => Promise<void>;
   r?: VisaRequest | null;
   mode: Mode;
@@ -26,6 +26,8 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
   defaults?: { occupation?: string; maritalStatus?: string };
   /** واتساب وبريد الحساب: يُستعملان افتراضياً للمتقدم (يقدر يلغي ويكتب غيرهم) */
   contact?: { email: string | null; phone: string | null } | null;
+  /** حقول مخفية إضافية (مثلاً الحساب عند تقديم الإدارة باسم وكالة) */
+  hidden?: Record<string, string>;
 }) {
   const editable = (k: string) => mode !== "returned" || (r?.returnedFields ?? []).includes(k);
   const dis = (k: string) => !editable(k);
@@ -37,6 +39,7 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
   return (
     <form action={action} className="stack-6">
       {r ? <input type="hidden" name="id" value={r.id} /> : null}
+      {hidden ? Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />) : null}
 
       <section className="card stack">
         <div>

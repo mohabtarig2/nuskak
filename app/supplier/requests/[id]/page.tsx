@@ -5,7 +5,8 @@ import { dateOnly, dateTime, isoDate, money, reqNo } from "@/lib/format";
 import { PageHead } from "@/components/shell";
 import { Button, Field, FileThumb, Flash, Notice, StatusBadge } from "@/components/ui";
 import { PrintButton, Submit } from "@/components/client";
-import { supplierAction } from "@/app/actions/supplier";
+import { supplierAction, supplierExtraFileAction } from "@/app/actions/supplier";
+import { ExtraFiles } from "@/components/extra-files";
 import { VisaDrop } from "@/components/upload";
 import { VisaEditForm, VisaHistory } from "@/components/visa-panel";
 import { ImageViewer } from "@/components/viewer";
@@ -18,7 +19,7 @@ function Op({ id, op }: { id: string; op: string }) {
 export default async function SupplierRequest({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const u = await requireSupplier();
-  const r = await db.visaRequest.findFirst({ where: { id, supplierId: u.account.id } });
+  const r = await db.visaRequest.findFirst({ where: { id, supplierId: u.account.id }, include: { extraFiles: { where: { fileId: { not: null } }, orderBy: { createdAt: "asc" } } } });
   if (!r) notFound();
   const [nat, files, visaEdits] = await Promise.all([
     db.nationality.findUnique({ where: { code: r.nationality } }),
@@ -126,6 +127,7 @@ export default async function SupplierRequest({ params, searchParams }: { params
         </section>
       ) : null}
 
+      <ExtraFiles id={r.id} rows={r.extraFiles} action={supplierExtraFileAction} who="supplier" open={!["cancelled", "rejected"].includes(r.status)} />
     </>
   );
 }

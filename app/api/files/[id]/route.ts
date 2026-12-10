@@ -15,7 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (acc.kind === "SUPPLIER") {
       // المورّد يرى ملفات الطلبات المحوّلة له فقط
       ok = !!(await db.visaRequest.findFirst({
-        where: { supplierId: acc.id, OR: [{ passportFileId: id }, { photoFileId: id }, { visaFileId: id }] },
+        where: { supplierId: acc.id, OR: [{ passportFileId: id }, { photoFileId: id }, { visaFileId: id }, { extraFiles: { some: { fileId: id } } }] },
       }));
     } else if (f.ownerId === acc.id) {
       const visaOf = await db.visaRequest.findFirst({ where: { visaFileId: id } });
