@@ -1,4 +1,5 @@
 "use client";
+import { askConfirm } from "./confirm-dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Link2Off, Loader2, QrCode, RefreshCw, Send, Smartphone } from "lucide-react";
 import { BrandQR } from "./brand-qr";
@@ -67,7 +68,7 @@ export function WhatsappConnect({ configured }: { configured: boolean }) {
   }, [s, refresh, connect]);
 
   async function logout() {
-    if (!confirm("فصل رقم واتساب عن المنصة؟ الرسائل التلقائية تتوقف حتى تربط من جديد.")) return;
+    if (!(await askConfirm("فصل رقم واتساب عن المنصة؟ الرسائل التلقائية تتوقف حتى تربط من جديد.", { ok: "افصل" }))) return;
     setBusy(true);
     const d = await api({ op: "logout" });
     setBusy(false);

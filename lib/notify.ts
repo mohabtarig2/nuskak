@@ -4,7 +4,7 @@ import { db } from "./db";
 import { reqNo, isoDate } from "./format";
 import { ChannelError, hookSend, mailSend, waNumber, waSend, type Attachment } from "./channels";
 import type { MailTone } from "./email-template";
-import { activeChannels, ADMIN_EVENTS, EVENT_LABEL, FINAL_EVENTS, getIntegrations, type Channel, type Integrations } from "./integrations";
+import { activeChannels, adminChannels, customerChannels, CUSTOMER_EVENTS, EVENT_LABEL, FINAL_EVENTS, getIntegrations, type Channel, type Integrations } from "./integrations";
 
 type Tx = Prisma.TransactionClient;
 
@@ -83,14 +83,15 @@ export async function queueNotify(tx: Tx, requestId: string, key: string, extra?
   }
 
   const a = r.account;
-  const wanted = cfg.notify.events[key] && a.notifyScope !== "none" && (a.notifyLevel === "every" || FINAL_EVENTS.has(key));
+  const allowed = customerChannels(cfg.notify, key);
+  const wanted = allowed.length > 0 && a.notifyScope !== "none" && (a.notifyLevel === "every" || FINAL_EVENTS.has(key));
   const watched = wanted && a.notifyScope === "selected"
     ? !!(await tx.watchedPassport.findUnique({ where: { accountId_passportNo: { accountId: a.id, passportNo: normPassport(r.passportNo) } } }))
     : true;
   if (wanted && watched) {
     const on = activeChannels(cfg);
     for (const ch of a.notifyChannels as Channel[]) {
-      if (!on.includes(ch)) continue;
+      if (!on.includes(ch) || !allowed.includes(ch)) continue;
       // واتساب: رقم الحساب المسجّل فقط (لا نرسل من رقم المنصة لأرقام يختارها العميل)
       const to = ch === "whatsapp" ? a.phone : a.notifyEmail || a.email;
       if (!to) continue;
@@ -120,19 +121,46 @@ const MAX_TRIES = 4;
  * تنبيه للمدير: داخل المنصة دائماً، وبالبريد والواتساب حسب «تنبيهات الإدارة» في الإعدادات المتقدمة.
  * lines: أسطر "العنوان: القيمة" تظهر جدولاً في البريد.
  */
-export async function notifyAdmin(key: string, title: string, lines: string[], link: string) {
-  await db.notification.create({ data: { accountId: null, title, body: lines.join(" · "), link } });
-  const cfg = await getIntegrations();
-  if (!(cfg.admin.events[key] ?? ADMIN_EVENTS.find((e) => e.key === key)?.def)) return;
+export async function notifyAdmin(key: string, title: string, lines: string[], link: string, tx: Tx | typeof db = db) {
+  const cfg = await getIntegrations(tx);
+  const chs = adminChannels(cfg.admin, key);
+  if (chs.includes("inapp")) await tx.notification.create({ data: { accountId: null, title, body: lines.join(" · "), link } });
   const on = activeChannels(cfg);
   const rows: Prisma.OutboxMessageCreateManyInput[] = [];
   const event = `admin_${key}`;
-  if (on.includes("email") && cfg.admin.channels.includes("email") && cfg.admin.email) {
+  if (on.includes("email") && chs.includes("email") && cfg.admin.email) {
     rows.push({ channel: "email", recipient: cfg.admin.email, subject: title, body: lines.join("\n"), link, event });
   }
   const wa = waNumber(cfg.admin.whatsapp);
-  if (on.includes("whatsapp") && cfg.admin.channels.includes("whatsapp") && wa) {
+  if (on.includes("whatsapp") && chs.includes("whatsapp") && wa) {
     rows.push({ channel: "whatsapp", recipient: wa, body: `*نُسُكَك | ${title}*\n\n${lines.join("\n")}\n\n${BASE()}${link}`, event });
+  }
+  if (rows.length) {
+    await tx.outboxMessage.createMany({ data: rows });
+    kickOutbox();
+  }
+}
+
+/**
+ * حدث على حساب العميل (مثل اعتماد أو رفض الدفعية): داخل المنصة دائماً،
+ * والبريد/الواتساب حسب جدول الإدارة وقنوات العميل (وإلا البريد افتراضياً).
+ */
+export async function notifyAccount(accountId: string, key: string, title: string, lines: string[], link: string) {
+  const a = await db.account.findUnique({ where: { id: accountId } });
+  if (!a) return;
+  await db.notification.create({ data: { accountId, title, body: lines.join(" · "), link } });
+  const cfg = await getIntegrations();
+  const allowed = customerChannels(cfg.notify, key);
+  const on = activeChannels(cfg);
+  const mine = (a.notifyChannels.length ? a.notifyChannels : ["email"]) as Channel[];
+  const rows: Prisma.OutboxMessageCreateManyInput[] = [];
+  for (const ch of mine) {
+    if (!on.includes(ch) || !allowed.includes(ch)) continue;
+    const to = ch === "whatsapp" ? a.phone : a.notifyEmail || a.email;
+    if (!to) continue;
+    rows.push(ch === "whatsapp"
+      ? { channel: ch, recipient: to, event: key, accountId, body: `*نُسُكَك | ${title}*\n\n${lines.join("\n")}\n\n${BASE()}${link}` }
+      : { channel: ch, recipient: to, event: key, accountId, subject: `${title} — نُسُكَك`, body: lines.join("\n"), link });
   }
   if (rows.length) {
     await db.outboxMessage.createMany({ data: rows });
@@ -149,6 +177,12 @@ export function mailLook(m: Pick<OutboxMessage, "event" | "requestId" | "broadca
   if (m.event.startsWith("admin_")) {
     return { kicker: "تنبيه للإدارة", tone: "info" as MailTone, facts: "auto" as const, button: abs ? { label: "افتحه في لوحة الإدارة", url: abs } : null,
       footnote: "تنبيه إداري من نُسُكَك. تقدر تغيّر التنبيهات والقنوات من الإعدادات المتقدمة ← الإشعارات." };
+  }
+  if (m.event === "topup_approved" || m.event === "topup_rejected") {
+    const ok = m.event === "topup_approved";
+    return { kicker: ok ? "اعتُمد الشحن" : "رُفض إشعار الشحن", tone: (ok ? "success" : "danger") as MailTone, facts: "auto" as const,
+      button: abs ? { label: ok ? "افتح محفظتك" : "ارفع إشعاراً جديداً", url: abs } : null,
+      footnote: "وصلتك هذه الرسالة بخصوص شحن رصيد حسابك في نُسُكَك." };
   }
   if (m.broadcastId || m.event === "custom") {
     return { kicker: "إشعار من نُسُكَك", tone: "info" as MailTone, button: abs ? { label: "افتح الرابط", url: abs } : null,

@@ -9,6 +9,7 @@ import { run } from "@/lib/run";
 import { accessNote, sendAccessEmail } from "@/lib/password-reset";
 import { getSettings, pilgrimsClosed } from "@/lib/settings";
 import { removeAccountLogo, setAccountLogo } from "@/lib/logo";
+import { notifyAdmin } from "@/lib/notify";
 import { currentRate, readLock } from "@/lib/rates";
 import { ALL_PERMISSIONS, type Permission } from "@/lib/permissions";
 
@@ -176,7 +177,10 @@ export async function topupAction(fd: FormData) {
         receivingAccountId: recv.id, receiptFileId, createdByName: actorName(u),
       },
     });
-    await db.notification.create({ data: { title: "إشعار شحن جديد", body: `${u.account.name} — ${amount} ${currency}${pay === "SDG" ? ` (${payAmount} SDG)` : ""}`, link: `/admin/topups?account=${u.account.id}` } });
+    await notifyAdmin("topup_submitted", "إشعار شحن جديد (دفعية)", [
+      `العميل: ${u.account.name}`, `المبلغ: ${amount} ${currency}`, ...(pay === "SDG" ? [`المحوَّل: ${payAmount} SDG بسعر ${rateUsed}`] : []),
+      `حساب الاستلام: ${recv.bankName}`, `رفعه: ${actorName(u)}`,
+    ], `/admin/topups?account=${u.account.id}`).catch((e) => console.error("[topup-notify]", e));
     return { to: "/portal/wallet", ok: "رُفع الإشعار. يزيد رصيدك بعد اعتماد الإدارة." };
   });
 }

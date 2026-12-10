@@ -5,7 +5,7 @@ import { addEntry, balanceOf, lockAccount } from "./wallet";
 import { resolvePurchase, resolveSalePrice } from "./pricing";
 import { getSettings } from "./settings";
 import { reqNo } from "./format";
-import { eventKeyOf, queueNotify } from "./notify";
+import { eventKeyOf, queueNotify, notifyAdmin } from "./notify";
 
 type Tx = Prisma.TransactionClient;
 export class RuleError extends Error {}
@@ -143,7 +143,7 @@ export async function submitRequest(id: string, currency: string, actor: Actor) 
     const account = await tx.account.findUniqueOrThrow({ where: { id: r.accountId } });
     const price = await resolveSalePrice(account, r.nationality, currency);
     if (!price) {
-      await notify(tx, null, "طلب بدون سعر", `لا يوجد سعر بيع لـ ${account.name} — جنسية ${r.nationality} بعملة ${currency}.`, `/admin/accounts/${account.id}`);
+      await notifyAdmin("no_price", "طلب بدون سعر", [`لا يوجد سعر بيع لـ ${account.name} — جنسية ${r.nationality} بعملة ${currency}.`], `/admin/accounts/${account.id}`, tx);
       throw new RuleError(`لا يوجد سعر لهذه الجنسية بعملة ${currency}. تواصل مع نُسُكَك.`);
     }
     const fixed = await tx.visaRequest.update({
@@ -154,7 +154,7 @@ export async function submitRequest(id: string, currency: string, actor: Actor) 
     const to: RequestStatus = ok ? "under_review" : "awaiting_balance";
     await event(tx, r, to, "submitted", actor);
     await tx.visaRequest.update({ where: { id }, data: { status: to } });
-    if (ok) await notify(tx, null, `طلب جديد ${reqNo(r.number)}`, `${r.fullName} — ${account.name}`, `/admin/requests/${r.id}`);
+    if (ok) await notifyAdmin("request_submitted", `طلب جديد ${reqNo(r.number)}`, [`المتقدم: ${r.fullName}`, `العميل: ${account.name}`], `/admin/requests/${r.id}`, tx);
     return to;
   });
 }
@@ -170,7 +170,7 @@ export async function processAwaiting(accountId: string) {
       if (!ok) return false;
       await event(tx, r, "under_review", "charged", { name: "النظام", kind: "system" }, "اكتمل الرصيد");
       await tx.visaRequest.update({ where: { id: r.id }, data: { status: "under_review" } });
-      await notify(tx, null, `طلب جديد ${reqNo(r.number)}`, r.fullName, `/admin/requests/${r.id}`);
+      await notifyAdmin("request_submitted", `طلب جديد ${reqNo(r.number)}`, [`المتقدم: ${r.fullName}`], `/admin/requests/${r.id}`, tx);
       return true;
     });
     if (!done) break;
@@ -319,7 +319,7 @@ export async function customerResubmit(id: string, actor: Actor) {
     need(!check, check!);
     await tx.visaRequest.update({ where: { id }, data: { status: "under_review", returnedFields: [], returnDeadline: null } });
     await event(tx, r, "under_review", "resubmitted", actor);
-    await notify(tx, null, `أُعيد إرسال ${reqNo(r.number)}`, r.fullName, `/admin/requests/${r.id}`);
+    await notifyAdmin("request_resubmitted", `أُعيد إرسال ${reqNo(r.number)}`, [`المتقدم: ${r.fullName}`], `/admin/requests/${r.id}`, tx);
   });
 }
 
@@ -340,7 +340,7 @@ export async function customerRequestCancel(id: string, reason: string, actor: A
   await db.$transaction(async (tx) => {
     await tx.visaRequest.update({ where: { id }, data: { cancelRequested: true, cancelReason: reason, cancelRequestedAt: new Date(), cancelResponse: null } });
     await event(tx, r, null, "cancel_requested", actor, reason);
-    await notify(tx, null, `طلب إلغاء ${reqNo(r.number)}`, reason, `/admin/requests/${r.id}`);
+    await notifyAdmin("cancel_request", `طلب إلغاء ${reqNo(r.number)}`, [`المتقدم: ${r.fullName}`, `السبب: ${reason}`], `/admin/requests/${r.id}`, tx);
   });
   return "requested";
 }
@@ -362,7 +362,7 @@ export async function supplierMarkUmrah(id: string, supplierId: string, actor: A
     await tx.visaRequest.update({ where: { id }, data: { inUmrahSystem: true, inUmrahAt: new Date(), inUmrahByName: actor.name, cancelRequested: false } });
     await event(tx, r, null, "in_umrah", actor, "أُدخل في نظام العمرة");
     await notify(tx, r.accountId, `طلبك ${reqNo(r.number)} قُدِّم رسمياً`, r.fullName, `/portal/requests/${r.id}`);
-    if (r.cancelRequested) await notify(tx, null, `طلب إلغاء ${reqNo(r.number)} سقط`, "الطلب دخل نظام العمرة.", `/admin/requests/${r.id}`);
+    if (r.cancelRequested) await notifyAdmin("cancel_dropped", `طلب إلغاء ${reqNo(r.number)} سقط`, ["الطلب دخل نظام العمرة."], `/admin/requests/${r.id}`, tx);
   });
 }
 
@@ -440,7 +440,7 @@ export async function supplierIssue(id: string, supplierId: string, visa: VisaIn
     await logVisaEdits(tx, id, {}, visaSnap(visa), actor, visa.ocr);
     await event(tx, r, to, "issued", actor);
     if (to === "approved") await notify(tx, r.accountId, `تأشيرة ${reqNo(r.number)} مقبولة`, r.fullName, `/portal/requests/${r.id}`);
-    else await notify(tx, null, `تأشيرة صادرة بانتظار التسليم ${reqNo(r.number)}`, r.fullName, `/admin/requests/${r.id}`);
+    else await notifyAdmin("visa_ready", `تأشيرة صادرة بانتظار التسليم ${reqNo(r.number)}`, [`المتقدم: ${r.fullName}`], `/admin/requests/${r.id}`, tx);
   });
 }
 
@@ -456,7 +456,7 @@ export async function supplierReject(id: string, supplierId: string, reason: str
     await tx.visaRequest.update({ where: { id }, data: { status: "rejected", reason, cancelRequested: false } });
     await event(tx, r, "rejected", "rejected", actor, reason);
     await notify(tx, r.accountId, `طلبك ${reqNo(r.number)} مرفوض`, reason, `/portal/requests/${r.id}`);
-    if (!r.inUmrahSystem) await notify(tx, null, `رفض مورّد قبل نظام العمرة ${reqNo(r.number)}`, "راجع هل يستحق العميل تعويضاً.", `/admin/requests/${r.id}`);
+    if (!r.inUmrahSystem) await notifyAdmin("supplier_returned", `رفض مورّد قبل نظام العمرة ${reqNo(r.number)}`, ["راجع هل يستحق العميل تعويضاً."], `/admin/requests/${r.id}`, tx);
   });
 }
 
@@ -467,7 +467,7 @@ export async function supplierReturn(id: string, supplierId: string, reason: str
     need(r.status === "in_progress", "الطلب ليس قيد الإجراء.");
     await tx.visaRequest.update({ where: { id }, data: { status: "supplier_returned", reason } });
     await event(tx, r, "supplier_returned", "supplier_returned", actor, reason, true);
-    await notify(tx, null, `المورّد أرجع ${reqNo(r.number)}`, reason, `/admin/requests/${r.id}`);
+    await notifyAdmin("supplier_returned", `المورّد أرجع ${reqNo(r.number)}`, [`السبب: ${reason}`], `/admin/requests/${r.id}`, tx);
   });
 }
 

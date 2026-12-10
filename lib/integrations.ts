@@ -20,15 +20,31 @@ export const MAILBOXES = [
   { email: "partners@nuskak.com", label: "الوكلاء والشراكات" },
 ];
 export type WebhookCfg = { enabled: boolean; url: string; secret: string };
-export type NotifyCfg = { events: Record<string, boolean>; attachVisa: boolean };
+/** mode: all = كل حدث على كل القنوات · custom = حسب الجدول (matrix: الحدث ← القنوات) */
+export type NotifyMode = "all" | "custom";
+export type NotifyCfg = { events: Record<string, boolean>; attachVisa: boolean; mode?: NotifyMode; matrix?: Record<string, Channel[]> };
 /** تنبيهات المدير: داخل المنصة دائماً، والبريد والواتساب حسب الاختيار */
-export type AdminAlertCfg = { email: string; whatsapp: string; channels: string[]; events: Record<string, boolean> };
+export type AdminChannel = "inapp" | Channel;
+export type AdminAlertCfg = { email: string; whatsapp: string; channels: string[]; events: Record<string, boolean>; mode?: NotifyMode; matrix?: Record<string, AdminChannel[]> };
 
 /** أحداث تهم الإدارة (تُضاف هنا مستقبلاً) */
 export const ADMIN_EVENTS = [
   { key: "join_request", label: "وكالة سجّلت بياناتها (طلب انضمام)", hint: "لما وكالة تملا نموذج «سجّل بيانات وكالتك»", def: true },
   { key: "supplier_price", label: "مورّد سعّر أو عدّل سعراً", hint: "لما المورّد يضيف أو يغيّر سعر شراء من بوابته", def: true },
+  { key: "topup_submitted", label: "عميل رفع إشعار تحويل (دفعية)", hint: "يحتاج مراجعة واعتماد", def: true },
+  { key: "request_submitted", label: "طلب جديد للمراجعة", hint: "عميل أرسل طلب تأشيرة", def: true },
+  { key: "request_resubmitted", label: "أُعيد إرسال طلب بعد التعديل", hint: "", def: true },
+  { key: "cancel_request", label: "عميل طلب إلغاء", hint: "يحتاج قرارك", def: true },
+  { key: "supplier_returned", label: "المورّد أرجع أو رفض طلباً", hint: "", def: true },
+  { key: "visa_ready", label: "تأشيرة صادرة بانتظار التسليم", hint: "لو التسليم يدوي", def: true },
+  { key: "no_price", label: "طلب بدون سعر بيع", hint: "عميل حاول يرسل وما في سعر لحسابه", def: true },
+  { key: "cancel_dropped", label: "طلب إلغاء سقط", hint: "الطلب دخل نظام العمرة قبل القرار", def: true },
 ] as const;
+export const ADMIN_CHANNELS: { key: AdminChannel; label: string }[] = [
+  { key: "inapp", label: "داخل المنصة" },
+  { key: "email", label: "البريد" },
+  { key: "whatsapp", label: "واتساب" },
+];
 
 export const CHANNELS = [
   { key: "whatsapp", label: "واتساب" },
@@ -48,6 +64,34 @@ export const EVENTS = [
   { key: "discount", label: "خصم على السعر", hint: "لما الإدارة تخفّض سعر الطلب", final: false, def: false },
 ] as const;
 export type EventKey = (typeof EVENTS)[number]["key"];
+
+/** أحداث الدفع للعميل (على الحساب، مش على طلب معيّن) */
+export const PAY_EVENTS = [
+  { key: "topup_approved", label: "اعتُمد الشحن (قبول الدفعية)", hint: "رصيد العميل زاد", final: true, def: true },
+  { key: "topup_rejected", label: "رُفض إشعار الشحن", hint: "مع سبب الرفض", final: true, def: true },
+] as const;
+/** كل ما يصل للعميل: أحداث الطلب + أحداث الدفع */
+export const CUSTOMER_EVENTS = [...EVENTS, ...PAY_EVENTS];
+const ALL_CH: Channel[] = ["whatsapp", "email"];
+const ALL_ADMIN_CH: AdminChannel[] = ["inapp", "email", "whatsapp"];
+
+/** القنوات المسموحة لحدث يصل للعميل (قبل تقاطعها مع اختيار العميل وتفعيل القناة) */
+export function customerChannels(n: NotifyCfg, key: string): Channel[] {
+  if (n.mode === "all") return ALL_CH;
+  const m = n.matrix?.[key];
+  if (m) return m;
+  const def = CUSTOMER_EVENTS.find((e) => e.key === key)?.def ?? false;
+  return (n.events[key] ?? def) ? ALL_CH : [];
+}
+
+/** قنوات تنبيه الإدارة لحدث */
+export function adminChannels(a: AdminAlertCfg, key: string): AdminChannel[] {
+  if (a.mode === "all") return ALL_ADMIN_CH;
+  const m = a.matrix?.[key];
+  if (m) return m;
+  const on = a.events[key] ?? ADMIN_EVENTS.find((e) => e.key === key)?.def ?? true;
+  return on ? ["inapp", ...(a.channels as Channel[])] : ["inapp"];
+}
 export const EVENT_LABEL = Object.fromEntries(EVENTS.map((e) => [e.key, e.label])) as Record<string, string>;
 export const FINAL_EVENTS = new Set<string>(EVENTS.filter((e) => e.final).map((e) => e.key));
 

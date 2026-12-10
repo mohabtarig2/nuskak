@@ -15,6 +15,7 @@ import { takeFile } from "@/lib/files";
 import { DEFAULT_STAFF_PERMISSIONS } from "@/lib/permissions";
 import { accessNote, sendAccessEmail } from "@/lib/password-reset";
 import { removeAccountLogo, setAccountLogo } from "@/lib/logo";
+import { notifyAccount } from "@/lib/notify";
 
 async function admin() {
   const u = await requireAdmin();
@@ -150,18 +151,21 @@ export async function topupReviewAction(fd: FormData) {
         const reason = str(fd.get("reason"));
         if (!reason) throw new RuleError("سبب الرفض إلزامي.");
         await tx.topUp.update({ where: { id }, data: { status: "REJECTED", reviewReason: reason, reviewedByName: actor.name, reviewedAt: new Date() } });
-        await tx.notification.create({ data: { accountId: t.accountId, title: "رُفض إشعار الشحن", body: reason, link: "/portal/wallet" } });
-        return null;
+        return { t, approved: false as const, reason, credited: 0 };
       }
       // الأدمن يقدر يعدّل المبلغ المعتمد (مثلاً بعد انتهاء تثبيت سعر الجنيه)
       const credited = fd.get("amount") ? num(fd.get("amount")) : Number(t.amount);
       await tx.topUp.update({ where: { id }, data: { status: "APPROVED", amount: credited, reviewedByName: actor.name, reviewedAt: new Date(), reviewReason: str(fd.get("note")) || null } });
       const note = t.payCurrency === "SDG" ? `${Number(t.payAmount)} SDG بسعر ${Number(t.rateUsed)} — ${t.receivingAccount.bankName}` : t.receivingAccount.bankName;
       await addEntry(tx, { accountId: t.accountId, currency: t.currency, amount: credited, type: "TOPUP", topupId: t.id, actorName: actor.name, note });
-      await tx.notification.create({ data: { accountId: t.accountId, title: "اعتُمد الشحن", body: `أُضيف ${credited} ${t.currency} لمحفظتك.`, link: "/portal/wallet" } });
-      return t;
+      return { t, approved: true as const, reason: "", credited };
     });
-    if (t) await processAwaiting(t.accountId);
+    if (t.approved) {
+      await processAwaiting(t.t.accountId);
+      await notifyAccount(t.t.accountId, "topup_approved", "اعتُمد الشحن", [`المبلغ المضاف: ${t.credited} ${t.t.currency}`, `حساب الاستلام: ${t.t.receivingAccount.bankName}`, "رصيدك محدّث، والطلبات المنتظرة للرصيد بتكمل تلقائياً."], "/portal/wallet").catch((e) => console.error("[topup-notify]", e));
+    } else {
+      await notifyAccount(t.t.accountId, "topup_rejected", "رُفض إشعار الشحن", [`المبلغ: ${Number(t.t.amount)} ${t.t.currency}`, `السبب: ${t.reason}`, "تقدر ترفع إشعاراً جديداً من صفحة الشحن."], "/portal/wallet").catch((e) => console.error("[topup-notify]", e));
+    }
     return approve ? "اعتُمد الشحن وزاد الرصيد." : "رُفض الإشعار.";
   });
 }
@@ -569,11 +573,11 @@ const ADV = "/admin/settings/advanced";
 
 export async function advancedAction(fd: FormData) {
   const { u } = await admin();
-  const { getIntegrations, saveIntegration, EVENTS, ADMIN_EVENTS } = await import("@/lib/integrations");
+  const { getIntegrations, saveIntegration, ADMIN_EVENTS, ADMIN_CHANNELS, CHANNELS, CUSTOMER_EVENTS } = await import("@/lib/integrations");
   const { mailSend, hookSend } = await import("@/lib/channels");
   const op = str(fd.get("op"));
   const on = (k: string) => fd.get(k) === "on";
-  const tab = op === "outbox_retry" ? "log" : op.split("_")[0];
+  const tab = op === "outbox_retry" ? "log" : op === "admin_alerts" ? "notify" : op.split("_")[0];
   await run(`${ADV}?tab=${tab}`, async () => {
     const c = await getIntegrations();
     const url = (k: string) => {
@@ -610,8 +614,14 @@ export async function advancedAction(fd: FormData) {
         return "وصل n8n حدث التجربة ✓";
       }
       case "notify": {
-        await saveIntegration("int.notify", { events: Object.fromEntries(EVENTS.map((e) => [e.key, on(`ev_${e.key}`)])), attachVisa: on("attachVisa") });
-        return "حُفظت الأحداث المتاحة للعملاء.";
+        const matrix = Object.fromEntries(CUSTOMER_EVENTS.map((e) => [e.key, CHANNELS.map((ch) => ch.key).filter((ch) => on(`cm_${e.key}_${ch}`))]));
+        await saveIntegration("int.notify", {
+          mode: str(fd.get("mode")) === "all" ? "all" : "custom", matrix,
+          // events: الأحداث اللي يقدر العميل يشترك فيها (حدث بدون أي قناة = مقفول)
+          events: Object.fromEntries(CUSTOMER_EVENTS.map((e) => [e.key, matrix[e.key].length > 0])),
+          attachVisa: on("attachVisa"),
+        });
+        return "حُفظت إشعارات العملاء.";
       }
       case "admin_alerts": {
         const email = str(fd.get("email")).toLowerCase();
@@ -621,8 +631,10 @@ export async function advancedAction(fd: FormData) {
         if (whatsapp && !waNumber(whatsapp)) throw new RuleError("رقم واتساب المدير غير صحيح. اكتبه مع رمز الدولة، مثل +249912345678.");
         await saveIntegration("int.admin", {
           email, whatsapp: whatsapp ? `+${waNumber(whatsapp)}` : "",
-          channels: ["email", "whatsapp"].filter((k) => on(`ch_${k}`)),
-          events: Object.fromEntries(ADMIN_EVENTS.map((e) => [e.key, on(`aev_${e.key}`)])),
+          mode: str(fd.get("mode")) === "all" ? "all" : "custom",
+          matrix: Object.fromEntries(ADMIN_EVENTS.map((e) => [e.key, ADMIN_CHANNELS.map((ch) => ch.key).filter((ch) => on(`am_${e.key}_${ch}`))])),
+          channels: ["email", "whatsapp"].filter((k) => ADMIN_EVENTS.some((e) => on(`am_${e.key}_${k}`))),
+          events: Object.fromEntries(ADMIN_EVENTS.map((e) => [e.key, ADMIN_CHANNELS.some((ch) => on(`am_${e.key}_${ch.key}`))])),
         });
         return "حُفظت تنبيهات الإدارة.";
       }

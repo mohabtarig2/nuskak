@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useFormStatus } from "react-dom";
 import { useState, type ReactNode } from "react";
+import { askConfirm } from "./confirm-dialog";
 
 export function NavLink({ href, children, exact }: { href: string; children: ReactNode; exact?: boolean }) {
   const path = usePathname();
@@ -21,10 +22,10 @@ export function Submit({ children, variant = "primary", size = "md", confirm, bl
     <button type="submit" name={name} value={value} disabled={pending || disabled} formNoValidate={noValidate} aria-busy={pending || undefined}
       className={`nk-btn nk-btn-${variant} nk-btn-${size}${block ? " nk-btn-block" : ""}`}
       onClick={(e) => {
-        if (confirm && !window.confirm(confirm)) { e.preventDefault(); return; }
+        const btn = e.currentTarget;
         // قيمة الزر المضغوط (intent=submit / draft) لا تصل للسيرفر أحياناً مع server actions،
         // فيتحفظ الطلب مسودة بدل الإرسال. نكتبها في حقل مخفي داخل الفورم لتصل دائماً.
-        const form = e.currentTarget.form;
+        const form = btn.form;
         if (form && name) {
           let hidden = form.querySelector<HTMLInputElement>(`input[type=hidden][data-submitter="${name}"]`);
           if (!hidden) {
@@ -35,6 +36,17 @@ export function Submit({ children, variant = "primary", size = "md", confirm, bl
             form.appendChild(hidden);
           }
           hidden.value = value ?? "";
+        }
+        if (confirm && btn.dataset.confirmed !== "1") {
+          // نوقف الإرسال، نسأل في نافذة التأكيد، ولو وافق نعيد الإرسال بنفس الزر
+          e.preventDefault();
+          void askConfirm(confirm).then((yes) => {
+            if (!yes || !btn.form) return;
+            btn.dataset.confirmed = "1";
+            btn.form.requestSubmit(btn); // يفحص الحقول بنفسه إلا لو الزر formNoValidate
+            delete btn.dataset.confirmed;
+          });
+          return;
         }
       }}>
       {pending ? <><span className="spin" aria-hidden /> جارٍ الحفظ…</> : children}

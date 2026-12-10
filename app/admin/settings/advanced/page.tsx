@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Bell, ChevronLeft, History, Mail, MessageCircle, Webhook, type LucideIcon } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { ADMIN_EVENTS, EVENTS, getIntegrations, MAILBOXES, publicView } from "@/lib/integrations";
+import { ADMIN_CHANNELS, ADMIN_EVENTS, adminChannels, CHANNELS, CUSTOMER_EVENTS, customerChannels, getIntegrations, MAILBOXES, publicView } from "@/lib/integrations";
 import { dateTime } from "@/lib/format";
 import { PageHead } from "@/components/shell";
 import { Field, Flash } from "@/components/ui";
@@ -19,6 +19,15 @@ const ST: Record<string, { label: string; cls: string }> = {
   sent: { label: "أُرسلت", cls: "chip chip-success" },
   failed: { label: "فشلت", cls: "chip chip-danger" },
 };
+
+function ModeSwitch({ name, value }: { name: string; value: string }) {
+  return (
+    <div className="nk-mode" role="radiogroup" aria-label="طريقة الإرسال">
+      <label><input type="radio" name={name} value="all" defaultChecked={value === "all"} /><span><b>الكل</b><small>كل حدث على كل القنوات</small></span></label>
+      <label><input type="radio" name={name} value="custom" defaultChecked={value !== "all"} /><span><b>تخصيص</b><small>حسب الجدول تحت</small></span></label>
+    </div>
+  );
+}
 
 function Toggle({ name, on, label }: { name: string; on: boolean; label: string }) {
   return (
@@ -42,7 +51,7 @@ type Tab = { key: string; label: string; desc: string; icon: LucideIcon; tone: s
 const TABS: Tab[] = [
   { key: "whatsapp", label: "واتساب", desc: "ربط رقم المنصة عبر Evolution API", icon: MessageCircle, tone: "is-wa", status: (c) => ({ on: c.whatsapp.enabled, text: c.whatsapp.enabled ? "مفعّل" : "موقوف" }) },
   { key: "email", label: "البريد الإلكتروني", desc: "خادم SMTP لإرسال الرسائل", icon: Mail, tone: "is-mail", status: (c) => ({ on: c.email.enabled, text: c.email.enabled ? "مفعّل" : "موقوف" }) },
-  { key: "notify", label: "إشعارات العملاء", desc: "الحالات المتاحة للمتابعة", icon: Bell, tone: "is-gold", status: (c) => { const n = Object.values(c.notify.events).filter(Boolean).length; return { on: n > 0, text: `${n} حالة` }; } },
+  { key: "notify", label: "الإشعارات والتنبيهات", desc: "كل حدث وكل قناة: للعملاء وللإدارة", icon: Bell, tone: "is-gold", status: (c) => c.notify.mode === "all" ? { on: true, text: "الكل على كل القنوات" } : { on: true, text: "مخصّص" } },
   { key: "webhook", label: "n8n", desc: "إرسال الأحداث للأتمتة", icon: Webhook, tone: "is-hook", status: (c) => ({ on: c.webhook.enabled, text: c.webhook.enabled ? "مفعّل" : "موقوف" }) },
   { key: "log", label: "سجل الإرسال", desc: "الرسائل المرسلة والفاشلة", icon: History, tone: "" },
 ];
@@ -147,45 +156,51 @@ async function Section({ tab, c }: { tab: string; c: C }) {
   if (tab === "notify") {
     return (
       <>
-        <p className="caption">اختر الحالات اللي يقدر العميل يشترك فيها. العميل يختار بعدها: كل التأشيرات أو جوازات محددة، وحالة بحالة أو النتيجة فقط. <b>الافتراضي لكل عميل: مقفول.</b></p>
-        <form action={advancedAction} className="stack">
+        <p className="caption">تحكّم في كل حدث وكل قناة. <b>«الكل»</b> = كل الأحداث تصل على كل القنوات المفعّلة. <b>«تخصيص»</b> = تختار من الجدول القنوات لكل حدث. القناة لازم تكون مربوطة ومفعّلة (تبويب واتساب / البريد) عشان ترسل.</p>
+
+        <form action={advancedAction} className="stack card">
           <Hidden op="notify" />
-          <div className="nk-ev-list">
-            {EVENTS.map((e) => (
-              <label key={e.key} className="nk-ev">
-                <input type="checkbox" name={`ev_${e.key}`} defaultChecked={c.notify.events[e.key]} />
-                <span><b>{e.label}</b>{e.hint ? <span className="caption">{e.hint}</span> : null}</span>
-                {e.final ? <span className="chip">نتيجة</span> : null}
-              </label>
-            ))}
-          </div>
+          <h3>إشعارات العملاء (الوكلاء والمعتمرين)</h3>
+          <p className="caption">داخل المنصة تصلهم دائماً. البريد والواتساب حسب الجدول، وحسب القنوات اللي اختارها العميل نفسه في «إعدادات الإشعارات» (افتراضياً البريد). أحداث الطلب تحتاج العميل يكون مشترك في المتابعة؛ أحداث الدفع تصله دائماً.</p>
+          <ModeSwitch name="mode" value={c.notify.mode ?? "custom"} />
+          <div className="tbl-wrap"><table className="tbl nk-matrix">
+            <thead><tr><th>الحدث</th>{CHANNELS.map((ch) => <th key={ch.key}>{ch.label}</th>)}</tr></thead>
+            <tbody>{CUSTOMER_EVENTS.map((e) => {
+              const chs = customerChannels({ ...c.notify, mode: "custom" }, e.key);
+              return (
+                <tr key={e.key}>
+                  <td><b>{e.label}</b>{e.hint ? <div className="caption">{e.hint}</div> : null}</td>
+                  {CHANNELS.map((ch) => <td key={ch.key}><input type="checkbox" aria-label={`${e.label} — ${ch.label}`} name={`cm_${e.key}_${ch.key}`} defaultChecked={chs.includes(ch.key)} /></td>)}
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
           <Toggle name="attachVisa" on={c.notify.attachVisa} label="أرفق ملف التأشيرة مع رسالة «صدرت التأشيرة»" />
-          <div><Submit>احفظ</Submit></div>
+          <div><Submit>احفظ إشعارات العملاء</Submit></div>
         </form>
 
-        <hr className="sep" />
-        <h3>تنبيهات الإدارة</h3>
-        <p className="caption">تنبيهات تصلك أنت كمدير. تظهر دائماً في جرس الإشعارات داخل المنصة، وتقدر تستلمها كمان بالبريد والواتساب.</p>
-        <form action={advancedAction} className="stack">
+        <form action={advancedAction} className="stack card">
           <Hidden op="admin_alerts" />
+          <h3>تنبيهات الإدارة (ليك إنت)</h3>
           <div className="grid g2">
             <Field label="بريد المدير" name="email" type="email" ltr defaultValue={c.admin.email} placeholder="you@example.com" hint="ممكن يكون بريدك الشخصي أو أي صندوق في nuskak.com." />
             <Field label="واتساب المدير" name="whatsapp" type="tel" ltr defaultValue={c.admin.whatsapp} placeholder="+249912345678" hint="مع رمز الدولة. يُرسل من رقم المنصة المربوط." />
           </div>
-          <div className="row">
-            <Toggle name="ch_email" on={c.admin.channels.includes("email")} label="بالبريد" />
-            <Toggle name="ch_whatsapp" on={c.admin.channels.includes("whatsapp")} label="بالواتساب" />
-          </div>
-          <div className="nk-ev-list">
-            {ADMIN_EVENTS.map((e) => (
-              <label key={e.key} className="nk-ev">
-                <input type="checkbox" name={`aev_${e.key}`} defaultChecked={c.admin.events[e.key]} />
-                <span><b>{e.label}</b>{e.hint ? <span className="caption">{e.hint}</span> : null}</span>
-              </label>
-            ))}
-          </div>
+          <ModeSwitch name="mode" value={c.admin.mode ?? "custom"} />
+          <div className="tbl-wrap"><table className="tbl nk-matrix">
+            <thead><tr><th>الحدث</th>{ADMIN_CHANNELS.map((ch) => <th key={ch.key}>{ch.label}</th>)}</tr></thead>
+            <tbody>{ADMIN_EVENTS.map((e) => {
+              const chs = adminChannels({ ...c.admin, mode: "custom" }, e.key);
+              return (
+                <tr key={e.key}>
+                  <td><b>{e.label}</b>{e.hint ? <div className="caption">{e.hint}</div> : null}</td>
+                  {ADMIN_CHANNELS.map((ch) => <td key={ch.key}><input type="checkbox" aria-label={`${e.label} — ${ch.label}`} name={`am_${e.key}_${ch.key}`} defaultChecked={chs.includes(ch.key)} /></td>)}
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
           {!c.admin.email && !c.admin.whatsapp ? <p className="caption">ما في بريد أو واتساب للمدير بعد، فالتنبيهات بتظهر داخل المنصة بس.</p> : null}
-          <div><Submit>احفظ</Submit></div>
+          <div><Submit>احفظ تنبيهات الإدارة</Submit></div>
         </form>
       </>
     );
@@ -220,7 +235,7 @@ async function Section({ tab, c }: { tab: string; c: C }) {
           <td className="caption">{dateTime(m.createdAt)}</td>
           <td>{CH_LABEL[m.channel] ?? m.channel}{m.manual ? <span className="caption"> · يدوي</span> : null}</td>
           <td className="ltr num caption" style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }}>{m.channel === "webhook" ? "n8n" : m.recipient}</td>
-          <td>{EVENTS.find((e) => e.key === m.event)?.label ?? (m.event === "status" ? "تحديث" : m.event)}</td>
+          <td>{CUSTOMER_EVENTS.find((e) => e.key === m.event)?.label ?? ADMIN_EVENTS.find((e) => `admin_${e.key}` === m.event)?.label ?? (m.event === "status" ? "تحديث" : m.event)}</td>
           <td className="num">{m.requestId && num[m.requestId] ? <a className="rowlink" href={`/admin/requests/${m.requestId}`}>NSK-{num[m.requestId]}</a> : "—"}</td>
           <td><span className={ST[m.status].cls}>{ST[m.status].label}</span>{m.error ? <div className="caption nk-err-text" style={{ maxWidth: 260 }}>{m.error}</div> : null}</td>
           <td>{m.status === "failed" ? <form action={advancedAction}><Hidden op="outbox_retry" /><input type="hidden" name="id" value={m.id} /><Submit variant="ghost" size="sm">أعد</Submit></form> : null}</td>

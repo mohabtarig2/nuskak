@@ -1,4 +1,5 @@
 "use client";
+import { askConfirm } from "./confirm-dialog";
 import { useState } from "react";
 import { Bell, Building2, Mail, MessageCircle, Send, User, UserRound, Users } from "lucide-react";
 import { SearchSelect } from "./search-select";
@@ -90,7 +91,17 @@ export function BroadcastComposer({ counts, accounts, active, senders, defaultSe
 
         <div className="row" style={{ gap: 10 }}>
           <button className="nk-btn nk-btn-primary" disabled={!chs.length}
-            onClick={(e) => { if (!confirm(`إرسال الإشعار لـ ${n} حساب؟ ما بنقدر نسحبه بعد الإرسال.`)) e.preventDefault(); }}>
+            onClick={(e) => {
+              const btn = e.currentTarget;
+              if (btn.dataset.confirmed === "1") return;
+              e.preventDefault();
+              void askConfirm(`إرسال الإشعار لـ ${n} حساب؟ ما بنقدر نسحبه بعد الإرسال.`, { ok: "أرسل", danger: false }).then((yes) => {
+                if (!yes || !btn.form) return;
+                btn.dataset.confirmed = "1";
+                btn.form.requestSubmit(btn); // يفحص الحقول بنفسه إلا لو الزر formNoValidate
+                delete btn.dataset.confirmed;
+              });
+            }}>
             <Send size={16} aria-hidden />أرسل لـ <span className="num">{n}</span> حساب
           </button>
         </div>

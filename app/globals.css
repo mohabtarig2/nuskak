@@ -830,3 +830,24 @@ span.nk-pref { cursor: default; }
 .nk-toast-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .nk-bell-av { width: 30px; height: 30px; border-radius: 8px; flex: none; object-fit: contain; background: #fff; border: 1px solid var(--line); }
 .nk-bell-av-txt { display: inline-flex; align-items: center; justify-content: center; background: var(--gold-soft); color: var(--gold-text); font-weight: 700; font-size: 12px; border-color: transparent; }
+/* نافذة التأكيد */
+.nk-confirm { border: 0; padding: 0; background: transparent; max-width: min(440px, calc(100vw - 32px)); width: 100%; }
+.nk-confirm::backdrop { background: rgba(14, 24, 19, .45); backdrop-filter: blur(2px); opacity: 0; transition: opacity .16s ease; }
+.nk-confirm.in::backdrop { opacity: 1; }
+.nk-confirm-box { background: var(--paper, #FBF7EF); border-radius: 18px; padding: 26px 24px 20px; box-shadow: 0 24px 60px rgba(20, 35, 28, .3); text-align: center; opacity: 0; transform: translateY(10px) scale(.97); transition: opacity .16s ease, transform .16s ease; }
+.nk-confirm.in .nk-confirm-box { opacity: 1; transform: none; }
+.nk-confirm-ic { width: 46px; height: 46px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 800; background: var(--gold-soft); color: var(--gold-text); }
+.nk-confirm-ic.danger { background: var(--danger-soft); color: var(--danger); }
+.nk-confirm-box h3 { font-size: 18px; margin: 0 0 6px; }
+.nk-confirm-box p { color: var(--ink-muted); margin: 0 0 20px; line-height: 1.7; }
+.nk-confirm-actions { display: flex; gap: 10px; justify-content: center; }
+.nk-confirm-actions .nk-btn { min-width: 110px; }
+@media (prefers-reduced-motion: reduce) { .nk-confirm-box, .nk-confirm::backdrop { transition: none; } }
+
+.nk-mode { display: flex; gap: 10px; flex-wrap: wrap; }
+.nk-mode label { flex: 1; min-width: 180px; display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; background: #fff; }
+.nk-mode label:has(input:checked) { border-color: var(--gold-text); background: var(--gold-soft); }
+.nk-mode span { display: flex; flex-direction: column; } .nk-mode small { color: var(--ink-muted); }
+.nk-matrix td:not(:first-child), .nk-matrix th:not(:first-child) { text-align: center; width: 110px; }
+.nk-matrix input[type=checkbox] { width: 18px; height: 18px; accent-color: #14231C; }
+form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-events: none; }
