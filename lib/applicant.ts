@@ -4,10 +4,18 @@ import { RETURNABLE_FIELDS, RuleError } from "./requests";
 import { takeFile } from "./files";
 import { parseDate, str } from "./format";
 
-/** يقرأ بيانات المتقدم من الفورم. allowed = الحقول المسموح تعديلها (عند الإرجاع) */
-export async function readApplicant(fd: FormData, ownerId: string | null, allowed?: string[], moveTo?: string) {
+/**
+ * يقرأ بيانات المتقدم من الفورم. allowed = الحقول المسموح تعديلها (عند الإرجاع).
+ * issues: لو أُعطيت، الحقل الغلط يُتجاهل وتُضاف رسالته هنا بدل ما يوقف كل شي —
+ * فيُحفظ الباقي (والملفات المرفوعة) ولا يضطر المستخدم يعيد البيانات من الأول.
+ */
+export async function readApplicant(fd: FormData, ownerId: string | null, allowed?: string[], moveTo?: string, issues?: string[]) {
   const ok = (k: string) => !allowed || allowed.includes(k);
   const data: Prisma.VisaRequestUpdateInput = {};
+  const bad = (msg: string) => { if (!issues) throw new RuleError(msg); issues.push(msg); };
+  const file = async (name: string, opts: Parameters<typeof takeFile>[2]) => {
+    try { return await takeFile(fd, name, opts); } catch (e) { if (e instanceof RuleError && issues) { issues.push(e.message); return null; } throw e; }
+  };
   const text = (k: "fullName" | "passportNo" | "birthPlace" | "issuer" | "occupation" | "maritalStatus" | "email" | "phone" | "gender") => {
     if (!ok(k) || !fd.has(k)) return;
     let v = str(fd.get(k));
@@ -20,31 +28,31 @@ export async function readApplicant(fd: FormData, ownerId: string | null, allowe
   for (const k of ["birthDate", "passportIssuedAt", "passportExpiry"] as const) if (ok(k) && fd.has(k)) (data as Record<string, unknown>)[k] = parseDate(fd.get(k));
   if (!allowed && fd.has("nationality")) data.nationality = str(fd.get("nationality"));
   if (ok("passportFileId")) {
-    const id = await takeFile(fd, "passportFileId", { owner: ownerId, label: "صورة صفحة الجواز", pdf: true, ...(moveTo ? { moveTo } : {}) });
+    const id = await file("passportFileId", { owner: ownerId, label: "صورة صفحة الجواز", pdf: true, ...(moveTo ? { moveTo } : {}) });
     if (id) data.passportFileId = id;
   }
   if (ok("photoFileId")) {
-    const id = await takeFile(fd, "photoFileId", { owner: ownerId, label: "الصورة الشخصية", ...(moveTo ? { moveTo } : {}) });
+    const id = await file("photoFileId", { owner: ownerId, label: "الصورة الشخصية", ...(moveTo ? { moveTo } : {}) });
     if (id) data.photoFileId = id;
   }
   // الضامن (لسند نفاذ)
   if (ok("guarantorIdNo") && fd.has("guarantorIdNo")) {
     const v = toLatinDigits(str(fd.get("guarantorIdNo"))).replace(/\D/g, "");
-    if (v && !/^[12]\d{9}$/.test(v)) throw new RuleError("رقم هوية/إقامة الضامن: 10 أرقام تبدأ بـ 1 (مواطن) أو 2 (مقيم).");
-    data.guarantorIdNo = v || null;
+    if (v && !/^[12]\d{9}$/.test(v)) bad("رقم هوية/إقامة الضامن: 10 أرقام تبدأ بـ 1 (مواطن) أو 2 (مقيم).");
+    else data.guarantorIdNo = v || null;
   }
   if (ok("guarantorPhone") && fd.has("guarantorPhone")) {
     const v = saudiMobile(str(fd.get("guarantorPhone")));
-    if (v === false) throw new RuleError("جوال الضامن: رقم سعودي مثل 05XXXXXXXX (المربوط بالإقامة في أبشر).");
-    data.guarantorPhone = v;
+    if (v === false) bad("جوال الضامن: رقم سعودي مثل 05XXXXXXXX (المربوط بالإقامة في أبشر).");
+    else data.guarantorPhone = v;
   }
   if (ok("guarantorIdFileId")) {
-    const id = await takeFile(fd, "guarantorIdFileId", { owner: ownerId, label: "صورة هوية الضامن", pdf: true, ...(moveTo ? { moveTo } : {}) });
+    const id = await file("guarantorIdFileId", { owner: ownerId, label: "صورة هوية الضامن", pdf: true, ...(moveTo ? { moveTo } : {}) });
     if (id) data.guarantorIdFileId = id;
   }
   if (fd.has("clientMark")) data.clientMark = str(fd.get("clientMark")).slice(0, 80) || null;
-  if (data.passportNo !== undefined && data.passportNo && !/^[A-Z0-9]{5,15}$/.test(String(data.passportNo))) throw new RuleError("رقم الجواز: أحرف وأرقام لاتينية فقط.");
-  if (data.fullName !== undefined && data.fullName && !/^[A-Z' -]+$/.test(String(data.fullName))) throw new RuleError("الاسم الكامل بالأحرف اللاتينية كما في الجواز.");
+  if (data.passportNo !== undefined && data.passportNo && !/^[A-Z0-9]{5,15}$/.test(String(data.passportNo))) { bad("رقم الجواز: من 5 إلى 15 حرفاً ورقماً لاتينياً."); if (issues) delete data.passportNo; }
+  if (data.fullName !== undefined && data.fullName && !/^[A-Z' -]+$/.test(String(data.fullName))) { bad("الاسم الكامل بالأحرف اللاتينية كما في الجواز."); if (issues) delete data.fullName; }
   return data;
 }
 

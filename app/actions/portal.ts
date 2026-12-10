@@ -24,8 +24,9 @@ export async function createRequestAction(fd: FormData) {
   const intent = str(fd.get("intent"));
   await run("/portal/new", async () => {
     if (u.account.kind === "PILGRIM") { const closed = await pilgrimsClosed(); if (closed) throw new RuleError(closed); }
-    const data = await readApplicant(fd, u.account.id);
-    if (!data.fullName || !data.passportNo || !data.nationality) throw new RuleError("الاسم ورقم الجواز والجنسية مطلوبة حتى لحفظ المسودة.");
+    const issues: string[] = [];
+    const data = await readApplicant(fd, u.account.id, undefined, undefined, issues);
+    if (!data.fullName || !data.passportNo || !data.nationality) throw new RuleError([...issues, "الاسم ورقم الجواز والجنسية مطلوبة حتى لحفظ المسودة."].join(" "));
     const r = await db.visaRequest.create({
       data: {
         ...(data as Prisma.VisaRequestUncheckedCreateInput),
@@ -34,6 +35,7 @@ export async function createRequestAction(fd: FormData) {
         ...readElig(fd, u.name, u.account.kind === "AGENCY" ? u.account.name : null),
       },
     });
+    if (issues.length) return { to: `/portal/requests/${r.id}?error=${encodeURIComponent(issues.join(" ") + " (حُفظت باقي البيانات كمسودة — صحّح الحقل وأرسل)")}` };
     if (intent !== "submit") return { to: `/portal/requests/${r.id}`, ok: "حُفظت المسودة." };
     try {
       const to = await submitRequest(r.id, str(fd.get("currency")), await actor(u));
@@ -60,9 +62,11 @@ export async function updateRequestAction(fd: FormData) {
   await run(back, async () => {
     const r = await ownRequest(u, id);
     if (r.status !== "draft" && r.status !== "returned") throw new RuleError("لا يمكن تعديل الطلب في حالته الحالية.");
-    const data = await readApplicant(fd, u.account.id, r.status === "returned" ? r.returnedFields : undefined);
+    const issues: string[] = [];
+    const data = await readApplicant(fd, u.account.id, r.status === "returned" ? r.returnedFields : undefined, undefined, issues);
     const extra = r.status === "draft" ? readElig(fd, u.name, u.account.kind === "AGENCY" ? u.account.name : null) : {};
     await db.visaRequest.update({ where: { id }, data: { ...data, ...extra, fieldSources: sources(fd, r.fieldSources, Object.keys(data)) } });
+    if (issues.length) return { to: `${back}?error=${encodeURIComponent(issues.join(" ") + " (حُفظت باقي التعديلات — صحّح الحقل وأرسل)")}` };
     if (intent === "submit" && r.status === "draft") {
       if (u.account.kind === "PILGRIM") { const closed = await pilgrimsClosed(); if (closed) throw new RuleError(closed + " (حُفظت التعديلات كمسودة)"); }
       const to = await submitRequest(id, str(fd.get("currency")), await actor(u));

@@ -103,8 +103,9 @@ export async function adminNewRequestAction(fd: FormData) {
     if (!acc || acc.kind === "SUPPLIER") throw new RuleError("اختر الوكالة أولاً.");
     const owner = (await db.user.findFirst({ where: { accountId, isOwner: true } })) ?? (await db.user.findFirst({ where: { accountId } }));
     if (!owner) throw new RuleError("هذا الحساب ما عنده مستخدم.");
-    const data = await readApplicant(fd, null, undefined, acc.id);
-    if (!data.fullName || !data.passportNo || !data.nationality) throw new RuleError("الاسم ورقم الجواز والجنسية مطلوبة حتى لحفظ المسودة.");
+    const issues: string[] = [];
+    const data = await readApplicant(fd, null, undefined, acc.id, issues);
+    if (!data.fullName || !data.passportNo || !data.nationality) throw new RuleError([...issues, "الاسم ورقم الجواز والجنسية مطلوبة حتى لحفظ المسودة."].join(" "));
     const r = await db.visaRequest.create({
       data: {
         ...(data as Prisma.VisaRequestUncheckedCreateInput),
@@ -114,6 +115,7 @@ export async function adminNewRequestAction(fd: FormData) {
       },
     });
     await db.notification.create({ data: { accountId: acc.id, title: `قدّمت نُسُكَك طلب تأشيرة باسمكم: ${r.fullName}`, body: intent === "submit" ? "يُخصم من رصيدكم حسب سعركم." : "محفوظ كمسودة.", link: `/portal/requests/${r.id}` } });
+    if (issues.length) return { to: `/admin/requests/${r.id}?error=${encodeURIComponent(issues.join(" ") + " (حُفظت باقي البيانات كمسودة)")}` };
     if (intent !== "submit") return { to: `/admin/requests/${r.id}`, ok: `حُفظ كمسودة باسم ${acc.name}.` };
     try {
       const to = await submitRequest(r.id, str(fd.get("currency")), actor);

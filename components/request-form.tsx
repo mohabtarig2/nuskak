@@ -6,6 +6,7 @@ import { PassportViewer } from "./viewer";
 import { isoDate } from "@/lib/format";
 import { MARITAL } from "@/lib/options";
 import { ContactFields } from "./contact-fields";
+import { FormGuard } from "./form-guard";
 
 type Mode = "new" | "draft" | "returned";
 
@@ -38,6 +39,7 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
 
   return (
     <form action={action} className="stack-6">
+      <FormGuard storeKey={r ? r.id : `new${hidden?.accountId ? `:${hidden.accountId}` : ""}`} />
       {r ? <input type="hidden" name="id" value={r.id} /> : null}
       {hidden ? Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />) : null}
 
