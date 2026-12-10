@@ -16,7 +16,16 @@ const NATIONALITIES: [string, string][] = [
 async function main() {
   const email = (process.env.ADMIN_EMAIL ?? "admin@nuskak.com").toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
-  const existing = await db.user.findUnique({ where: { email } });
+  let existing = await db.user.findUnique({ where: { email } });
+  // تغيير بريد المشرف: يُعاد تسمية المشرف القديم (نفس كلمة المرور والسجل) بدل إنشاء مشرف جديد
+  const from = process.env.ADMIN_RENAME_FROM?.toLowerCase();
+  if (!existing && from && from !== email) {
+    const old = await db.user.findUnique({ where: { email: from } });
+    if (old?.role === "ADMIN") {
+      existing = await db.user.update({ where: { id: old.id }, data: { email } });
+      console.log(`✓ بريد المشرف تغيّر: ${from} ← ${email}`);
+    }
+  }
   if (!existing) {
     if (!password || password.length < 10) throw new Error("ADMIN_PASSWORD (10 أحرف على الأقل) مطلوب لإنشاء المشرف الأول.");
     await db.user.create({ data: { email, name: "مشرف نُسُكَك", role: "ADMIN", passwordHash: await bcrypt.hash(password, 10) } });

@@ -32,6 +32,7 @@ services:
     environment:
       DATABASE_URL: *dburl
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@nuskak.com}
+      ADMIN_RENAME_FROM: ${ADMIN_RENAME_FROM:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
     depends_on:
       db:
