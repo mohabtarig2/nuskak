@@ -7,7 +7,6 @@ import { logoutAction } from "@/app/actions/auth";
 import { db } from "@/lib/db";
 import { noteSources } from "@/lib/logo";
 import { UserBar, type MenuLink } from "./user-bar";
-import { ThemeToggle } from "./theme-toggle";
 
 export type { NavEntry, NavGroup, NavItem } from "./side-nav";
 
@@ -59,7 +58,6 @@ export function PageHead({ title, sub, children }: { title: string; sub?: ReactN
 export function AuthLayout({ title, lead, children, wide }: { title: string; lead: string; children: ReactNode; wide?: boolean }) {
   return (
     <div className="auth">
-      <div className="auth-theme"><ThemeToggle variant="icon" /></div>
       <div className="auth-art">
         <Link href="/" className="brand"><Mark size={30} /> نُسُكَك</Link>
         <div className="stack">
