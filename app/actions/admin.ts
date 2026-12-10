@@ -456,6 +456,17 @@ export async function settingsAction(fd: FormData) {
   });
 }
 
+/** فتح/إيقاف استقبال المعتمرين */
+export async function pilgrimsAction(fd: FormData) {
+  await admin();
+  await run("/admin/settings", async () => {
+    const open = fd.get("pilgrimsOpen") === "on";
+    const msg = str(fd.get("pilgrimsClosedMsg")).slice(0, 300);
+    await setSettings({ pilgrimsOpen: open, ...(msg ? { pilgrimsClosedMsg: msg } : {}) });
+    return open ? "استقبال المعتمرين مفتوح." : "أُوقف استقبال المعتمرين.";
+  });
+}
+
 export async function nationalityAction(fd: FormData) {
   await admin();
   await run("/admin/settings", async () => {

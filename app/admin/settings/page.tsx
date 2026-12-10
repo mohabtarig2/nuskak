@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { PageHead } from "@/components/shell";
 import { Field, Flash } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { adminPasswordAction, adminUserAction, nationalityAction, settingsAction } from "@/app/actions/admin";
+import { adminPasswordAction, adminUserAction, nationalityAction, pilgrimsAction, settingsAction } from "@/app/actions/admin";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
@@ -19,6 +19,18 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     <>
       <PageHead title="الإعدادات" />
       <Flash sp={sp} />
+      <section className="card stack">
+        <div className="row between">
+          <h2>استقبال المعتمرين</h2>
+          {s.pilgrimsOpen ? <span className="nk-badge nk-badge-success"><span className="nk-dot" />مفتوح</span> : <span className="nk-badge nk-badge-danger"><span className="nk-dot" />متوقف</span>}
+        </div>
+        <p className="caption">عند الإيقاف: يتقفل تسجيل المعتمرين الجدد (بالبريد أو Google)، وما يقدر أي معتمر يقدّم أو يرسل طلباً جديداً. الطلبات المُرسلة قبل الإيقاف تكمل عادي، والمعتمر يقدر يدخل ويتابع ويعدّل الطلبات المُرجعة. الوكلاء والموردون ما بيتأثروا.</p>
+        <form action={pilgrimsAction} className="stack">
+          <label className="nk-check"><input type="checkbox" name="pilgrimsOpen" defaultChecked={s.pilgrimsOpen} /> استقبال المعتمرين مفتوح</label>
+          <Field label="الرسالة التي تظهر للمعتمر عند الإيقاف" name="pilgrimsClosedMsg" defaultValue={s.pilgrimsClosedMsg} />
+          <div><Submit>احفظ</Submit></div>
+        </form>
+      </section>
       <div className="grid g2">
         <section className="card stack">
           <h2>قواعد المنصة</h2>

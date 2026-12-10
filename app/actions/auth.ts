@@ -7,6 +7,7 @@ import { run } from "@/lib/run";
 import { takeFile } from "@/lib/files";
 import { str } from "@/lib/format";
 import { consumeReset, findValidReset, requestPasswordReset } from "@/lib/password-reset";
+import { pilgrimsClosed } from "@/lib/settings";
 
 export async function logoutAction() {
   await destroySession();
@@ -33,6 +34,8 @@ export async function registerAction(fd: FormData) {
   const phone = str(fd.get("phone"));
   const password = str(fd.get("password"));
   await run("/register", async () => {
+    const closed = await pilgrimsClosed();
+    if (closed) throw new RuleError(closed);
     if (!name || !email || !phone) throw new RuleError("الاسم والبريد ورقم الهاتف مطلوبة.");
     if (password.length < 8) throw new RuleError("كلمة المرور 8 أحرف على الأقل.");
     if (await db.user.findUnique({ where: { email } })) throw new RuleError("هذا البريد مسجّل. سجّل الدخول.");

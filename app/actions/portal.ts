@@ -7,7 +7,7 @@ import { takeFile } from "@/lib/files";
 import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
 import { accessNote, sendAccessEmail } from "@/lib/password-reset";
-import { getSettings } from "@/lib/settings";
+import { getSettings, pilgrimsClosed } from "@/lib/settings";
 import { currentRate, readLock } from "@/lib/rates";
 import { ALL_PERMISSIONS, type Permission } from "@/lib/permissions";
 
@@ -67,6 +67,7 @@ export async function createRequestAction(fd: FormData) {
   const u = await requireCustomer("submit");
   const intent = str(fd.get("intent"));
   await run("/portal/new", async () => {
+    if (u.account.kind === "PILGRIM") { const closed = await pilgrimsClosed(); if (closed) throw new RuleError(closed); }
     const data = await readApplicant(fd, u.account.id);
     if (!data.fullName || !data.passportNo || !data.nationality) throw new RuleError("الاسم ورقم الجواز والجنسية مطلوبة حتى لحفظ المسودة.");
     const r = await db.visaRequest.create({
@@ -107,6 +108,7 @@ export async function updateRequestAction(fd: FormData) {
     const extra = r.status === "draft" ? readElig(fd, u) : {};
     await db.visaRequest.update({ where: { id }, data: { ...data, ...extra, fieldSources: sources(fd, r.fieldSources, Object.keys(data)) } });
     if (intent === "submit" && r.status === "draft") {
+      if (u.account.kind === "PILGRIM") { const closed = await pilgrimsClosed(); if (closed) throw new RuleError(closed + " (حُفظت التعديلات كمسودة)"); }
       const to = await submitRequest(id, str(fd.get("currency")), await actor(u));
       return to === "awaiting_balance" ? "أُرسل الطلب، وهو بانتظار شحن الرصيد." : "أُرسل الطلب وهو الآن قيد المراجعة.";
     }

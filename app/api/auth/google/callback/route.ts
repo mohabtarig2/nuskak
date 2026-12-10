@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { createSession, homeFor } from "@/lib/auth";
+import { pilgrimsClosed } from "@/lib/settings";
 
 const base = () => process.env.APP_PUBLIC_URL ?? "http://localhost:3000";
 const fail = () => NextResponse.redirect(new URL("/login?google=fail", base()));
@@ -31,6 +32,8 @@ export async function GET(req: Request) {
   let user = await db.user.findFirst({ where: { OR: [{ googleId: info.sub }, { email }] }, include: { account: true } });
   if (user && !user.googleId) user = await db.user.update({ where: { id: user.id }, data: { googleId: info.sub }, include: { account: true } });
   if (!user) {
+    const closed = await pilgrimsClosed();
+    if (closed) return NextResponse.redirect(new URL("/register?error=" + encodeURIComponent(closed), base()));
     const acc = await db.account.create({
       data: { kind: "PILGRIM", name: info.name ?? email, email, users: { create: { email, name: info.name ?? email, googleId: info.sub, isOwner: true } } },
       include: { users: { include: { account: true } } },

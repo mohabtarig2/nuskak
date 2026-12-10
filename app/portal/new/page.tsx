@@ -1,7 +1,7 @@
 import { can, requireCustomer } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { resolveSalePrice } from "@/lib/pricing";
-import { getSettings } from "@/lib/settings";
+import { getSettings, pilgrimsClosed } from "@/lib/settings";
 import { PageHead } from "@/components/shell";
 import { Flash, Notice } from "@/components/ui";
 import { RequestForm } from "@/components/request-form";
@@ -12,6 +12,8 @@ export const metadata = { title: "طلب تأشيرة جديد" };
 export default async function NewRequest({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const u = await requireCustomer("submit");
+  const closed = u.account.kind === "PILGRIM" ? await pilgrimsClosed() : null;
+  if (closed) return (<><PageHead title="طلب تأشيرة جديد" /><Notice tone="warning" title="التقديم متوقف مؤقتاً">{closed}</Notice></>);
   const [nationalities, s] = await Promise.all([db.nationality.findMany({ orderBy: { nameAr: "asc" } }), getSettings()]);
   const first = nationalities.find((n) => n.enabled);
   const prices = first

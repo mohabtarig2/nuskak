@@ -11,6 +11,8 @@ export const DEFAULT_SETTINGS = {
   accountsWhatsapp: "", // واتساب قسم الحسابات
   defaultOccupation: "موظف", // تُعبّأ تلقائياً في كل طلب جديد
   defaultMaritalStatus: "أعزب",
+  pilgrimsOpen: true, // استقبال المعتمرين (تسجيل + طلبات جديدة)
+  pilgrimsClosedMsg: "استقبال طلبات المعتمرين متوقف مؤقتاً. تابعنا وحنرجع قريباً بإذن الله.",
 };
 export type Settings = typeof DEFAULT_SETTINGS;
 
@@ -25,4 +27,10 @@ export async function setSettings(patch: Partial<Settings>) {
   for (const [key, value] of Object.entries(patch)) {
     await db.setting.upsert({ where: { key }, create: { key, value: value as never }, update: { value: value as never } });
   }
+}
+
+/** رسالة الإيقاف لو استقبال المعتمرين مقفول، وإلا null */
+export async function pilgrimsClosed(): Promise<string | null> {
+  const s = await getSettings();
+  return s.pilgrimsOpen ? null : s.pilgrimsClosedMsg || DEFAULT_SETTINGS.pilgrimsClosedMsg;
 }
