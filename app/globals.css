@@ -156,7 +156,7 @@ input[type="file"].nk-input { padding: 8px var(--space-3); height: auto; }
 .side .foot { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
 .side .foot button, .side .foot a { background: none; border: 0; color: #D9C9A8; font: inherit; font-size: 14px; text-align: right; padding: 8px 12px; cursor: pointer; text-decoration: none; border-radius: var(--radius-sm); }
 .side .foot button:hover, .side .foot a:hover { background: rgba(243,235,221,.08); color: #F3EBDD; }
-.main { flex: 1; padding: 32px clamp(16px, 3vw, 48px); display: flex; flex-direction: column; gap: 24px; max-width: 1280px; }
+.main { flex: 1; padding: 32px clamp(16px, 3vw, 48px); display: flex; flex-direction: column; gap: 24px; max-width: 1280px; width: 100%; margin-inline: auto; }
 .topbar { display: none; }
 @media (max-width: 900px) {
   .shell { flex-direction: column; }
