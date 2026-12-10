@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { RequestStatus } from "@prisma/client";
 import { SearchSelect } from "./search-select";
 import { DateParts, type DateCheck } from "./date-parts";
+import { PasswordInput } from "./password-input";
 
 const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
 
@@ -86,6 +87,8 @@ export function Field(p: FieldProps) {
     );
   } else if (p.textarea) {
     control = <textarea {...common} className="nk-input" />;
+  } else if (p.type === "password") {
+    control = <PasswordInput {...common} dir="ltr" autoComplete={p.autoComplete} className="nk-input ltr" />;
   } else {
     control = (
       <input {...common} type={p.type || "text"} dir={p.ltr ? "ltr" : undefined} inputMode={p.inputMode}
