@@ -124,7 +124,7 @@ const MAX_TRIES = 4;
 export async function notifyAdmin(key: string, title: string, lines: string[], link: string, tx: Tx | typeof db = db) {
   const cfg = await getIntegrations(tx);
   const chs = adminChannels(cfg.admin, key);
-  if (chs.includes("inapp")) await tx.notification.create({ data: { accountId: null, title, body: lines.join(" · "), link } });
+  if (chs.includes("inapp")) await tx.notification.create({ data: { accountId: null, kind: key, title, body: lines.join(" · "), link } });
   const on = activeChannels(cfg);
   const rows: Prisma.OutboxMessageCreateManyInput[] = [];
   const event = `admin_${key}`;
@@ -148,7 +148,7 @@ export async function notifyAdmin(key: string, title: string, lines: string[], l
 export async function notifyAccount(accountId: string, key: string, title: string, lines: string[], link: string) {
   const a = await db.account.findUnique({ where: { id: accountId } });
   if (!a) return;
-  await db.notification.create({ data: { accountId, title, body: lines.join(" · "), link } });
+  await db.notification.create({ data: { accountId, kind: key, title, body: lines.join(" · "), link } });
   const cfg = await getIntegrations();
   const allowed = customerChannels(cfg.notify, key);
   const on = activeChannels(cfg);

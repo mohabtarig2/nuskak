@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BellOff, Mail, MailOpen, Megaphone } from "lucide-react";
+import { BellOff, Mail, MailOpen } from "lucide-react";
+import { NoteIcon } from "./note-icon";
+import { NOTE_TYPES, noteType } from "@/lib/note-kind";
 import { setNotificationRead } from "@/app/actions/notifications";
 import type { BellItem } from "./user-bar";
 
@@ -52,14 +54,11 @@ export function InboxList({ items: initial }: { items: BellItem[] }) {
               <li key={n.id} className={n.read ? "" : "is-new"}>
                 <button type="button" className="nk-bell-item" onClick={() => open(n)} style={{ cursor: n.link ? "pointer" : "default" }}>
                   <span className="nk-bell-dot" aria-hidden />
-                  {n.kind === "announcement" ? <span className="nk-bell-av nk-bell-av-ann" title="إعلان"><Megaphone size={15} aria-hidden /></span> : null}
-                  {n.from ? (n.from.logo
-                    ? <img className="nk-bell-av" src={n.from.logo} alt={n.from.name} title={n.from.name} />
-                    : <span className="nk-bell-av nk-bell-av-txt" title={n.from.name}>{n.from.name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("")}</span>) : null}
+                  <NoteIcon title={n.title} kind={n.kind} from={n.from} />
                   <span className="nk-bell-text">
-                    <b>{n.kind === "announcement" ? <span className="chip nk-ann-chip">إعلان</span> : null}{n.title}</b>
+                    <b>{n.title}</b>
                     {n.body ? <span className="nk-inbox-body">{n.body}</span> : null}
-                    <span className="caption">{timeFmt.format(new Date(n.createdAt))}{n.from ? ` · ${n.from.name}` : ""}</span>
+                    <span className="caption"><span className={`nk-nt-tag nk-nt-${noteType(n.title, n.kind)}`}>{NOTE_TYPES[noteType(n.title, n.kind)].label}</span> {timeFmt.format(new Date(n.createdAt))}{n.from ? ` · ${n.from.name}` : ""}</span>
                   </span>
                 </button>
                 <button type="button" className="nk-icon-btn nk-inbox-toggle" title={n.read ? "تحديد كغير مقروء" : "تحديد كمقروء"} aria-label={n.read ? "تحديد كغير مقروء" : "تحديد كمقروء"} onClick={() => mark(n.id, !n.read)}>

@@ -1,4 +1,5 @@
 "use client";
+import { noteType } from "@/lib/note-kind";
 /**
  * اتصال واحد مشترك للإشعارات اللحظية (حتى لو في أكثر من شريط مستخدم في الصفحة)
  * + نغمة التنبيه + بطاقة منبثقة + تنبيه سطح المكتب + العدد في عنوان التبويب.
@@ -65,7 +66,7 @@ function toast(n: LiveItem) {
     document.body.appendChild(box);
   }
   const el = document.createElement(n.link ? "a" : "div");
-  el.className = "nk-toast";
+  el.className = `nk-toast nk-toast-typed nk-nt-${noteType(n.title, n.kind)}`;
   if (n.link) (el as HTMLAnchorElement).href = n.link;
   const row = document.createElement("div");
   row.className = "nk-toast-row";

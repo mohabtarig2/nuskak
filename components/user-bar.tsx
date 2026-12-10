@@ -3,9 +3,10 @@ import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "rea
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Megaphone, Bell, BellOff, BellRing, Check, CheckCheck, ChevronDown, CircleUser, LogOut, MailOpen, Mail, MonitorSmartphone, MoreHorizontal, Settings, UserRound, Volume2, VolumeX } from "lucide-react";
+import { Bell, BellOff, BellRing, Check, CheckCheck, ChevronDown, CircleUser, LogOut, MailOpen, Mail, MonitorSmartphone, MoreHorizontal, Settings, UserRound, Volume2, VolumeX } from "lucide-react";
 import { askDesktop, desktopState, setSound, setTabCount, soundOn, subscribe } from "./live-notify";
 import { setNotificationRead } from "@/app/actions/notifications";
+import { NoteIcon } from "./note-icon";
 import { logoutAction } from "@/app/actions/auth";
 
 export type BellItem = { id: string; title: string; body: string | null; link: string | null; read: boolean; createdAt: string; from?: { name: string; logo: string | null } | null; kind?: string | null };
@@ -147,10 +148,7 @@ export function UserBar({ who, sub, items: initial, unread: initialUnread, menu,
                 <li key={n.id} className={n.read ? "" : "is-new"}>
                   <button type="button" className="nk-bell-item" onClick={() => openItem(n)}>
                     <span className="nk-bell-dot" aria-hidden />
-                    {n.kind === "announcement" ? <span className="nk-bell-av nk-bell-av-ann" title="إعلان"><Megaphone size={15} aria-hidden /></span> : null}
-                    {n.from ? (n.from.logo
-                      ? <img className="nk-bell-av" src={n.from.logo} alt={n.from.name} title={n.from.name} />
-                      : <span className="nk-bell-av nk-bell-av-txt" title={n.from.name}>{n.from.name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("")}</span>) : null}
+                    <NoteIcon title={n.title} kind={n.kind} from={n.from} />
                     <span className="nk-bell-text">
                       <b>{n.title}</b>
                       {n.body ? <span className="nk-bell-body">{n.body}</span> : null}
