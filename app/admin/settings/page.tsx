@@ -21,12 +21,14 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <Flash sp={sp} />
       <section className="card stack">
         <div className="row between">
-          <h2>استقبال المعتمرين</h2>
+          <h2>التسجيل واستقبال المعتمرين</h2>
           {s.pilgrimsOpen ? <span className="nk-badge nk-badge-success"><span className="nk-dot" />مفتوح</span> : <span className="nk-badge nk-badge-danger"><span className="nk-dot" />متوقف</span>}
         </div>
         <p className="caption">عند الإيقاف: يتقفل تسجيل المعتمرين الجدد (بالبريد أو Google)، وما يقدر أي معتمر يقدّم أو يرسل طلباً جديداً. الطلبات المُرسلة قبل الإيقاف تكمل عادي، والمعتمر يقدر يدخل ويتابع ويعدّل الطلبات المُرجعة. الوكلاء والموردون ما بيتأثروا.</p>
         <form action={pilgrimsAction} className="stack">
-          <label className="nk-check"><input type="checkbox" name="pilgrimsOpen" defaultChecked={s.pilgrimsOpen} /> استقبال المعتمرين مفتوح</label>
+          <label className="nk-check"><input type="checkbox" name="registerOpen" defaultChecked={s.registerOpen} /> تسجيل المعتمرين الجدد مفتوح (صفحة «أنشئ حسابك» والدخول بـ Google لأول مرة)</label>
+          <label className="nk-check"><input type="checkbox" name="joinOpen" defaultChecked={s.joinOpen} /> طلبات انضمام الوكلاء مفتوحة (صفحة «طلب انضمام»)</label>
+          <label className="nk-check"><input type="checkbox" name="pilgrimsOpen" defaultChecked={s.pilgrimsOpen} /> المعتمرون يقدروا يقدّموا طلبات جديدة</label>
           <Field label="الرسالة التي تظهر للمعتمر عند الإيقاف" name="pilgrimsClosedMsg" defaultValue={s.pilgrimsClosedMsg} />
           <div><Submit>احفظ</Submit></div>
         </form>

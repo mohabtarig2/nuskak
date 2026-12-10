@@ -5,8 +5,26 @@ import { underpricedAlerts } from "@/lib/pricing";
 import { PageHead } from "@/components/shell";
 import { Empty, Field, Flash, Notice } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { priceAction } from "@/app/actions/admin";
+import { priceAction, priceEditAction } from "@/app/actions/admin";
 import { priceSourceLabel } from "@/lib/pricing";
+
+function EditPrice({ target, id, amount, from }: { target: "sale" | "supplier"; id: string; amount: string; from: Date }) {
+  return (
+    <details className="nk-pedit">
+      <summary>تعديل</summary>
+      <form action={priceEditAction} className="stack-6">
+        <input type="hidden" name="target" value={target} /><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value="edit" />
+        <Field label="السعر" name="amount" type="number" step="0.01" min="0.01" defaultValue={amount} required />
+        <Field label="يسري من" name="effectiveFrom" type="date" defaultValue={isoDate(from)} />
+        <Submit size="sm">احفظ التعديل</Submit>
+      </form>
+      <form action={priceEditAction}>
+        <input type="hidden" name="target" value={target} /><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value="delete" />
+        <Submit size="sm" variant="ghost" confirm="تحذف السعر دا؟ الطلبات المُرسلة ما بتتأثر.">احذف السعر</Submit>
+      </form>
+    </details>
+  );
+}
 
 const SCOPE = { DEFAULT: "افتراضي للوكلاء", PILGRIM: "المعتمر (B2C)", GROUP: "قروب", AGENT: "خاص بوكيل" } as const;
 
@@ -53,7 +71,7 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
           <section className="card">
             {sales.length ? (
               <div className="tbl-wrap"><table className="tbl">
-                <thead><tr><th>النوع</th><th>لمن</th><th>الجنسية</th><th>السعر</th><th>يسري من</th><th>بواسطة</th></tr></thead>
+                <thead><tr><th>النوع</th><th>لمن</th><th>الجنسية</th><th>السعر</th><th>يسري من</th><th>بواسطة</th><th></th></tr></thead>
                 <tbody>{sales.map((p) => (
                   <tr key={p.id} style={{ opacity: p.effectiveFrom > now ? 0.7 : 1 }}>
                     <td>{SCOPE[p.scope]}</td>
@@ -62,6 +80,7 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
                     <td className="num">{money(p.amount, p.currency)}</td>
                     <td className="caption">{dateOnly(p.effectiveFrom)}{p.effectiveFrom > now ? " (قادم)" : ""}</td>
                     <td className="caption">{p.createdBy}</td>
+                    <td><EditPrice target="sale" id={p.id} amount={p.amount.toString()} from={p.effectiveFrom} /></td>
                   </tr>))}
                 </tbody></table></div>
             ) : <Empty>لا توجد أسعار بيع.</Empty>}
@@ -84,9 +103,9 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
           <section className="card">
             {buys.length ? (
               <div className="tbl-wrap"><table className="tbl">
-                <thead><tr><th>المورّد</th><th>الجنسية</th><th>السعر</th><th>يسري من</th><th>المصدر</th><th>بواسطة</th></tr></thead>
+                <thead><tr><th>المورّد</th><th>الجنسية</th><th>السعر</th><th>يسري من</th><th>المصدر</th><th>بواسطة</th><th></th></tr></thead>
                 <tbody>{buys.map((p) => (
-                  <tr key={p.id}><td><Link href={`/admin/suppliers/${p.supplierId}`}>{p.supplier.name}</Link></td><td>{p.nationality}</td><td className="num">{money(p.amount, p.currency)}</td><td className="caption">{dateOnly(p.effectiveFrom)}</td><td><span className={`nk-src nk-src-${p.source === "supplier" ? "sup" : "adm"}`}>{priceSourceLabel(p.source)}</span></td><td className="caption">{p.createdBy}</td></tr>
+                  <tr key={p.id}><td><Link href={`/admin/suppliers/${p.supplierId}`}>{p.supplier.name}</Link></td><td>{p.nationality}</td><td className="num">{money(p.amount, p.currency)}</td><td className="caption">{dateOnly(p.effectiveFrom)}</td><td><span className={`nk-src nk-src-${p.source === "supplier" ? "sup" : "adm"}`}>{priceSourceLabel(p.source)}</span></td><td className="caption">{p.createdBy}</td><td><EditPrice target="supplier" id={p.id} amount={p.amount.toString()} from={p.effectiveFrom} /></td></tr>
                 ))}</tbody></table></div>
             ) : <Empty>لا توجد أسعار شراء.</Empty>}
           </section>

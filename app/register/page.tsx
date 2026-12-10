@@ -3,7 +3,7 @@ import { AuthLayout } from "@/components/shell";
 import { Field, Flash } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { registerAction } from "@/app/actions/auth";
-import { pilgrimsClosed } from "@/lib/settings";
+import { registerClosed } from "@/lib/settings";
 import { Notice } from "@/components/ui";
 
 export const metadata = { title: "حساب معتمر جديد" };
@@ -11,13 +11,12 @@ export const metadata = { title: "حساب معتمر جديد" };
 export default async function Register({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const google = !!process.env.GOOGLE_CLIENT_ID;
-  const closed = await pilgrimsClosed();
+  const closed = await registerClosed();
   if (closed) return (
     <AuthLayout title="قدّم لنفسك ولأسرتك" lead="حساب واحد تقدّم منه لأكثر من شخص، وتتابع كل طلب حتى تنزّل التأشيرة.">
       <div className="stack"><h1>حساب معتمر جديد</h1></div>
       <Notice tone="warning" title="التسجيل متوقف مؤقتاً">{closed}</Notice>
       <p>عندك حساب؟ <Link href="/login">ادخل</Link></p>
-      <p className="muted">وكالة سفر أو فري لانسر؟ <Link href="/join">قدّم طلب انضمام</Link></p>
     </AuthLayout>
   );
   return (

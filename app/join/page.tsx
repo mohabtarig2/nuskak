@@ -5,11 +5,21 @@ import { Submit } from "@/components/client";
 import { joinAction } from "@/app/actions/auth";
 import { FileDrop } from "@/components/upload";
 import { COUNTRIES } from "@/lib/countries";
+import { joinClosed } from "@/lib/settings";
+import { Notice } from "@/components/ui";
 
 export const metadata = { title: "طلب انضمام وكيل" };
 
 export default async function Join({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
+  const closed = await joinClosed();
+  if (closed) return (
+    <AuthLayout title="انضم لنُسُكَك كوكيل" lead="املأ الطلب، نتواصل معك ونتفق على الأسعار والعملة، ثم ننشئ حسابك ونرسل لك بيانات الدخول.">
+      <div className="stack"><h1>طلب انضمام</h1></div>
+      <Notice tone="warning" title="الانضمام متوقف مؤقتاً">{closed}</Notice>
+      <p>عندك حساب؟ <Link href="/login">ادخل</Link></p>
+    </AuthLayout>
+  );
   const type = sp.type === "COMPANY" ? "COMPANY" : sp.type === "FREELANCER" ? "FREELANCER" : null;
   return (
     <AuthLayout wide title="انضم لنُسُكَك كوكيل" lead="املأ الطلب، نتواصل معك ونتفق على الأسعار والعملة، ثم ننشئ حسابك ونرسل لك بيانات الدخول.">

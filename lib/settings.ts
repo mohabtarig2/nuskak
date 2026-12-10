@@ -11,6 +11,8 @@ export const DEFAULT_SETTINGS = {
   accountsWhatsapp: "", // واتساب قسم الحسابات
   defaultOccupation: "موظف", // تُعبّأ تلقائياً في كل طلب جديد
   defaultMaritalStatus: "أعزب",
+  registerOpen: false, // تسجيل معتمر جديد (بريد أو Google)
+  joinOpen: false, // طلبات انضمام الوكلاء
   pilgrimsOpen: true, // استقبال المعتمرين (تسجيل + طلبات جديدة)
   pilgrimsClosedMsg: "استقبال طلبات المعتمرين متوقف مؤقتاً. تابعنا وحنرجع قريباً بإذن الله.",
 };
@@ -33,4 +35,16 @@ export async function setSettings(patch: Partial<Settings>) {
 export async function pilgrimsClosed(): Promise<string | null> {
   const s = await getSettings();
   return s.pilgrimsOpen ? null : s.pilgrimsClosedMsg || DEFAULT_SETTINGS.pilgrimsClosedMsg;
+}
+
+const SIGNUP_CLOSED = "التسجيل الجديد متوقف مؤقتاً. لو عندك حساب في نُسُكَك ادخل من صفحة تسجيل الدخول.";
+/** رسالة الإيقاف لتسجيل المعتمر الجديد، وإلا null */
+export async function registerClosed(): Promise<string | null> {
+  const s = await getSettings();
+  if (!s.registerOpen) return SIGNUP_CLOSED;
+  return s.pilgrimsOpen ? null : s.pilgrimsClosedMsg || DEFAULT_SETTINGS.pilgrimsClosedMsg;
+}
+/** رسالة الإيقاف لطلبات انضمام الوكلاء، وإلا null */
+export async function joinClosed(): Promise<string | null> {
+  return (await getSettings()).joinOpen ? null : SIGNUP_CLOSED;
 }

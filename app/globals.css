@@ -816,3 +816,8 @@ span.nk-pref { cursor: default; }
 .chip.on { background: var(--ink); color: #fff; }
 
 .auth-art .auth-note { font-size: 12px; color: #A9B5AD; margin: 0; }
+
+.nk-pedit > summary { cursor: pointer; color: var(--gold-text); font-weight: 600; font-size: 13px; list-style: none; }
+.nk-pedit[open] { min-width: 200px; }
+.nk-pedit[open] > summary { margin-bottom: 8px; }
+.nk-pedit form + form { margin-top: 6px; }

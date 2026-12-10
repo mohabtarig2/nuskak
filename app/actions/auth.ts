@@ -7,7 +7,7 @@ import { run } from "@/lib/run";
 import { takeFile } from "@/lib/files";
 import { str } from "@/lib/format";
 import { consumeReset, findValidReset, requestPasswordReset } from "@/lib/password-reset";
-import { pilgrimsClosed } from "@/lib/settings";
+import { joinClosed, registerClosed } from "@/lib/settings";
 
 export async function logoutAction() {
   await destroySession();
@@ -34,7 +34,7 @@ export async function registerAction(fd: FormData) {
   const phone = str(fd.get("phone"));
   const password = str(fd.get("password"));
   await run("/register", async () => {
-    const closed = await pilgrimsClosed();
+    const closed = await registerClosed();
     if (closed) throw new RuleError(closed);
     if (!name || !email || !phone) throw new RuleError("الاسم والبريد ورقم الهاتف مطلوبة.");
     if (password.length < 8) throw new RuleError("كلمة المرور 8 أحرف على الأقل.");
@@ -68,6 +68,8 @@ export async function joinAction(fd: FormData) {
   const type = str(fd.get("agencyType")) === "COMPANY" ? "COMPANY" : "FREELANCER";
   const back = `/join?type=${type}`;
   await run(back, async () => {
+    const closed = await joinClosed();
+    if (closed) throw new RuleError(closed);
     const get = (k: string) => str(fd.get(k));
     const need = ["name", "phone", "email", "country", "city", "monthlyVolume", "currency", ...(type === "COMPANY" ? ["contactName", "address", "crNumber"] : [])];
     for (const k of need) if (!get(k)) throw new RuleError("أكمل الحقول المطلوبة.");

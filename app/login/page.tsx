@@ -5,6 +5,7 @@ import { Field, Flash } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { loginAction } from "@/app/actions/auth";
 import { currentUser, homeFor } from "@/lib/auth";
+import { joinClosed, registerClosed } from "@/lib/settings";
 
 export const metadata = { title: "تسجيل الدخول" };
 
@@ -12,6 +13,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
   const sp = await searchParams;
   const u = await currentUser();
   if (u) redirect(homeFor(u));
+  const [regOff, joinOff] = await Promise.all([registerClosed(), joinClosed()]);
   const google = !!process.env.GOOGLE_CLIENT_ID;
   return (
     <AuthLayout title="تأشيرة عمرتك تبدأ من هنا" lead="ادخل لحسابك لتقديم الطلبات ومتابعتها حتى تستلم التأشيرة.">
@@ -29,10 +31,10 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
         <Submit block size="lg">ادخل</Submit>
       </form>
       {google ? <a className="nk-btn nk-btn-secondary nk-btn-block nk-btn-lg" href="/api/auth/google">ادخل بحساب Google</a> : null}
-      <hr className="sep" />
+      {!regOff || !joinOff ? <hr className="sep" /> : null}
       <div className="stack">
-        <p>معتمر وما عندك حساب؟ <Link href="/register">أنشئ حسابك</Link></p>
-        <p>وكالة سفر أو فري لانسر؟ <Link href="/join">قدّم طلب انضمام</Link></p>
+        {!regOff ? <p>معتمر وما عندك حساب؟ <Link href="/register">أنشئ حسابك</Link></p> : null}
+        {!joinOff ? <p>وكالة سفر أو فري لانسر؟ <Link href="/join">قدّم طلب انضمام</Link></p> : null}
       </div>
     </AuthLayout>
   );

@@ -413,6 +413,30 @@ export async function priceAction(fd: FormData) {
 
 // ─── حسابات الاستلام والإعدادات ──────────────────
 
+/** تعديل أو حذف سعر بيع/شراء قائم. الطلبات المُرسلة لا تتأثر لأن سعرها مثبّت عليها. */
+export async function priceEditAction(fd: FormData) {
+  const { actor } = await admin();
+  const target = str(fd.get("target")) === "supplier" ? "supplier" : "sale";
+  const id = str(fd.get("id"));
+  const op = str(fd.get("op"));
+  await run(`/admin/pricing?t=${target}`, async () => {
+    if (!id) throw new RuleError("السعر غير موجود.");
+    const by = `${actor.name} (تعديل)`;
+    if (op === "delete") {
+      if (target === "supplier") await db.purchasePrice.delete({ where: { id } });
+      else await db.salePrice.delete({ where: { id } });
+      return "حُذف السعر.";
+    }
+    const amount = num(fd.get("amount"));
+    if (!(Number(amount) > 0)) throw new RuleError("اكتب سعراً صحيحاً أكبر من صفر.");
+    const effectiveFrom = parseDate(fd.get("effectiveFrom"));
+    const data = { amount, ...(effectiveFrom ? { effectiveFrom } : {}), createdBy: by };
+    if (target === "supplier") await db.purchasePrice.update({ where: { id }, data: { ...data, source: "admin" } });
+    else await db.salePrice.update({ where: { id }, data });
+    return "عُدّل السعر. الطلبات المُرسلة قبل كدا تبقى بسعرها القديم.";
+  });
+}
+
 export async function receivingAction(fd: FormData) {
   await admin();
   const op = str(fd.get("op"));
@@ -462,8 +486,8 @@ export async function pilgrimsAction(fd: FormData) {
   await run("/admin/settings", async () => {
     const open = fd.get("pilgrimsOpen") === "on";
     const msg = str(fd.get("pilgrimsClosedMsg")).slice(0, 300);
-    await setSettings({ pilgrimsOpen: open, ...(msg ? { pilgrimsClosedMsg: msg } : {}) });
-    return open ? "استقبال المعتمرين مفتوح." : "أُوقف استقبال المعتمرين.";
+    await setSettings({ pilgrimsOpen: open, registerOpen: fd.get("registerOpen") === "on", joinOpen: fd.get("joinOpen") === "on", ...(msg ? { pilgrimsClosedMsg: msg } : {}) });
+    return "حُفظت إعدادات التسجيل والاستقبال.";
   });
 }
 
