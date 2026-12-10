@@ -93,6 +93,21 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
         ) : null}
       </section>
 
+      <section className="card stack">
+        <div>
+          <h2>بيانات الضامن</h2>
+          <p className="caption">مطلوبة لسند نفاذ: الضامن بيوصله طلب تحقق على جواله المربوط بالإقامة (أبشر) ويوافق عليه.</p>
+        </div>
+        <div className="grid g2">
+          <FileDrop name="guarantorIdFileId" kind="doc" label="صورة هوية / إقامة الضامن" required={!r?.guarantorIdFileId && mode !== "returned"} disabled={dis("guarantorIdFileId")} flag={flag("guarantorIdFileId")}
+            existing={r?.guarantorIdFileId ? { id: r.guarantorIdFileId } : null} hint="صورة واضحة للوجه الأمامي، أو PDF." />
+          <div className="stack">
+            <Field label="رقم هوية / إقامة الضامن" name="guarantorIdNo" ltr star inputMode="numeric" defaultValue={d("guarantorIdNo")} disabled={dis("guarantorIdNo")} flag={flag("guarantorIdNo")} placeholder="2XXXXXXXXX" hint="10 أرقام: يبدأ بـ 1 للمواطن أو 2 للمقيم." autoComplete="off" />
+            <Field label="جوال الضامن المربوط بالإقامة" name="guarantorPhone" type="tel" ltr star defaultValue={d("guarantorPhone")} disabled={dis("guarantorPhone")} flag={flag("guarantorPhone")} placeholder="05XXXXXXXX" hint="نفس الرقم المسجّل في أبشر — عليه بيوصل طلب نفاذ." autoComplete="off" />
+          </div>
+        </div>
+      </section>
+
       {mode === "returned" ? (
         <div className="row">
           <Submit size="lg" name="intent" value="resubmit">أعد الإرسال</Submit>

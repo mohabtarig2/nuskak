@@ -118,9 +118,11 @@ export default async function RequestDetail({ params, searchParams }: { params: 
               <dt>الحالة الاجتماعية</dt><dd>{r.maritalStatus}</dd>
               <dt>البريد</dt><dd className="ltr" style={{ textAlign: "right" }}>{r.email}</dd>
               <dt>الهاتف</dt><dd className="num" style={{ textAlign: "right" }}>{r.phone}</dd>
+              {r.guarantorIdNo ? <><dt>هوية الضامن</dt><dd className="num" style={{ textAlign: "right" }}>{r.guarantorIdNo}</dd></> : null}
+              {r.guarantorPhone ? <><dt>جوال الضامن</dt><dd className="num" style={{ textAlign: "right" }}>{r.guarantorPhone}</dd></> : null}
               <dt>الإقرار</dt><dd>{r.eligAck ? `${r.eligByName}${r.eligAgencyName ? ` — ${r.eligAgencyName}` : ""} · ${dateTime(r.eligAt)}` : "—"}</dd>
             </dl>
-            <div className="thumbs"><FileThumb id={r.passportFileId} label="الجواز" /><FileThumb id={r.photoFileId} label="الصورة الشخصية" /></div>
+            <div className="thumbs"><FileThumb id={r.passportFileId} label="الجواز" /><FileThumb id={r.photoFileId} label="الصورة الشخصية" />{r.guarantorIdFileId ? <FileThumb id={r.guarantorIdFileId} label="هوية الضامن" /> : null}</div>
           </section>
           <section className="card narrow">
             <h2>سجل الطلب</h2>

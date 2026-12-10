@@ -12,7 +12,7 @@ import { MARITAL } from "@/lib/options";
 import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
 import { saveUpload, takeFile } from "@/lib/files";
-import { readApplicant, readElig, sources } from "@/lib/applicant";
+import { readApplicant, readElig, saudiMobile, sources, toLatinDigits } from "@/lib/applicant";
 import { DEFAULT_STAFF_PERMISSIONS } from "@/lib/permissions";
 import { accessNote, sendAccessEmail } from "@/lib/password-reset";
 import { removeAccountLogo, setAccountLogo } from "@/lib/logo";
@@ -192,6 +192,19 @@ export async function editRequestAction(fd: FormData) {
     if (pf) { data.passportFileId = pf; changed.push(RETURNABLE_FIELDS.passportFileId); }
     const ph = await takeFile(fd, "photoFileId", { owner: null, moveTo: r.accountId, label: "الصورة الشخصية" });
     if (ph) { data.photoFileId = ph; changed.push(RETURNABLE_FIELDS.photoFileId); }
+    // الضامن
+    if (fd.has("guarantorIdNo")) {
+      const v = toLatinDigits(str(fd.get("guarantorIdNo"))).replace(/\D/g, "") || null;
+      if (v && !/^[12]\d{9}$/.test(v)) throw new RuleError("رقم هوية/إقامة الضامن: 10 أرقام تبدأ بـ 1 أو 2.");
+      if (v !== r.guarantorIdNo) { data.guarantorIdNo = v; changed.push(RETURNABLE_FIELDS.guarantorIdNo); }
+    }
+    if (fd.has("guarantorPhone")) {
+      const v = saudiMobile(str(fd.get("guarantorPhone")));
+      if (v === false) throw new RuleError("جوال الضامن: رقم سعودي مثل 05XXXXXXXX.");
+      if (v !== r.guarantorPhone) { data.guarantorPhone = v; changed.push(RETURNABLE_FIELDS.guarantorPhone); }
+    }
+    const gf = await takeFile(fd, "guarantorIdFileId", { owner: null, moveTo: r.accountId, label: "صورة هوية الضامن", pdf: true });
+    if (gf) { data.guarantorIdFileId = gf; changed.push(RETURNABLE_FIELDS.guarantorIdFileId); }
     if (!changed.length) return "لا توجد تغييرات.";
     const sources = { ...((r.fieldSources as Record<string, string>) ?? {}) };
     for (const k of Object.keys(data)) sources[k] = "admin";

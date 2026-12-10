@@ -23,7 +23,7 @@ export default async function SupplierRequest({ params, searchParams }: { params
   if (!r) notFound();
   const [nat, files, visaEdits] = await Promise.all([
     db.nationality.findUnique({ where: { code: r.nationality } }),
-    db.storedFile.findMany({ where: { id: { in: [r.passportFileId, r.photoFileId, r.visaFileId].filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
+    db.storedFile.findMany({ where: { id: { in: [r.passportFileId, r.photoFileId, r.visaFileId, r.guarantorIdFileId].filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
     db.visaEdit.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } }),
   ]);
   const mime = (fid?: string | null) => files.find((f) => f.id === fid)?.mime;
@@ -62,6 +62,19 @@ export default async function SupplierRequest({ params, searchParams }: { params
           <dt>الهاتف</dt><dd className="num" style={{ textAlign: "right" }}>{r.phone}</dd>
         </dl>
         </div>
+      </section>
+
+      <section className="card stack">
+        <h2>الضامن — سند نفاذ</h2>
+        {r.guarantorIdNo || r.guarantorPhone || r.guarantorIdFileId ? (
+          <div className="nk-compare">
+            {r.guarantorIdFileId ? <div className="thumbs"><FileThumb id={r.guarantorIdFileId} label="هوية / إقامة الضامن" mime={mime(r.guarantorIdFileId)} /></div> : null}
+            <dl className="dl">
+              <dt>رقم الهوية / الإقامة</dt><dd className="num" style={{ textAlign: "right", fontSize: 18 }}>{r.guarantorIdNo ?? "—"}</dd>
+              <dt>الجوال المربوط بالإقامة</dt><dd className="num" style={{ textAlign: "right", fontSize: 18 }}>{r.guarantorPhone ?? "—"}</dd>
+            </dl>
+          </div>
+        ) : <p className="caption">طلب قديم بدون بيانات ضامن — اطلبها من نُسُكَك أو ارفعها في «ملفات إضافية».</p>}
       </section>
 
       <section className="card stack">

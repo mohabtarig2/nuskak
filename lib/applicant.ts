@@ -27,6 +27,21 @@ export async function readApplicant(fd: FormData, ownerId: string | null, allowe
     const id = await takeFile(fd, "photoFileId", { owner: ownerId, label: "الصورة الشخصية", ...(moveTo ? { moveTo } : {}) });
     if (id) data.photoFileId = id;
   }
+  // الضامن (لسند نفاذ)
+  if (ok("guarantorIdNo") && fd.has("guarantorIdNo")) {
+    const v = toLatinDigits(str(fd.get("guarantorIdNo"))).replace(/\D/g, "");
+    if (v && !/^[12]\d{9}$/.test(v)) throw new RuleError("رقم هوية/إقامة الضامن: 10 أرقام تبدأ بـ 1 (مواطن) أو 2 (مقيم).");
+    data.guarantorIdNo = v || null;
+  }
+  if (ok("guarantorPhone") && fd.has("guarantorPhone")) {
+    const v = saudiMobile(str(fd.get("guarantorPhone")));
+    if (v === false) throw new RuleError("جوال الضامن: رقم سعودي مثل 05XXXXXXXX (المربوط بالإقامة في أبشر).");
+    data.guarantorPhone = v;
+  }
+  if (ok("guarantorIdFileId")) {
+    const id = await takeFile(fd, "guarantorIdFileId", { owner: ownerId, label: "صورة هوية الضامن", pdf: true, ...(moveTo ? { moveTo } : {}) });
+    if (id) data.guarantorIdFileId = id;
+  }
   if (data.passportNo !== undefined && data.passportNo && !/^[A-Z0-9]{5,15}$/.test(String(data.passportNo))) throw new RuleError("رقم الجواز: أحرف وأرقام لاتينية فقط.");
   if (data.fullName !== undefined && data.fullName && !/^[A-Z' -]+$/.test(String(data.fullName))) throw new RuleError("الاسم الكامل بالأحرف اللاتينية كما في الجواز.");
   return data;
@@ -53,3 +68,18 @@ export function readElig(fd: FormData, byName: string, agencyName: string | null
   };
 }
 
+
+/** أرقام عربية/فارسية ← لاتينية */
+export function toLatinDigits(s: string) {
+  return s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0));
+}
+
+/** جوال سعودي ← 05XXXXXXXX. فاضي = null، غير صالح = false */
+export function saudiMobile(raw: string): string | null | false {
+  let d = toLatinDigits(raw).replace(/\D/g, "");
+  if (!d) return null;
+  if (d.startsWith("00966")) d = d.slice(5);
+  else if (d.startsWith("966")) d = d.slice(3);
+  if (d.startsWith("5") && d.length === 9) d = "0" + d;
+  return /^05\d{8}$/.test(d) ? d : false;
+}

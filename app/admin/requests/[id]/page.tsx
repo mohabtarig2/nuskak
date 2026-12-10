@@ -38,7 +38,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
   if (!r) notFound();
   const [nat, files, suppliers, ledger, visaEdits, priceEdits, extraFiles, owners] = await Promise.all([
     db.nationality.findUnique({ where: { code: r.nationality } }),
-    db.storedFile.findMany({ where: { id: { in: [r.passportFileId, r.photoFileId, r.visaFileId].filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
+    db.storedFile.findMany({ where: { id: { in: [r.passportFileId, r.photoFileId, r.visaFileId, r.guarantorIdFileId].filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
     db.account.findMany({ where: { kind: "SUPPLIER", active: true }, orderBy: { name: "asc" } }),
     db.ledgerEntry.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" }, include: { account: { select: { name: true } } } }),
     db.visaEdit.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } }),
@@ -225,6 +225,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
           <h2>بيانات المتقدم</h2>
           <div className="thumbs">
             <FileThumb id={r.photoFileId} label="الصورة الشخصية" mime={mime(r.photoFileId)} />
+            {r.guarantorIdFileId ? <FileThumb id={r.guarantorIdFileId} label="هوية الضامن" mime={mime(r.guarantorIdFileId)} /> : null}
             {r.visaFileId ? <FileThumb id={r.visaFileId} label={`التأشيرة ${r.visaNumber ?? ""}`} mime={mime(r.visaFileId)} /> : null}
           </div>
           <div className="nk-compare">
@@ -247,6 +248,9 @@ export default async function AdminRequest({ params, searchParams }: { params: P
                 <Field label="الهاتف" name="phone" defaultValue={r.phone} ltr />
                 <FileDrop name="passportFileId" kind="passport" label="استبدل صورة الجواز" compact />
                 <FileDrop name="photoFileId" kind="photo" label="استبدل الصورة الشخصية" compact />
+                <Field label="رقم هوية/إقامة الضامن" name="guarantorIdNo" defaultValue={r.guarantorIdNo} ltr />
+                <Field label="جوال الضامن (المربوط بالإقامة)" name="guarantorPhone" defaultValue={r.guarantorPhone} ltr placeholder="05XXXXXXXX" />
+                <FileDrop name="guarantorIdFileId" kind="doc" label={r.guarantorIdFileId ? "استبدل هوية الضامن" : "صورة هوية الضامن"} compact />
               </div>
               <p className="caption">الجنسية: {nat?.nameAr ?? r.nationality} (لا تتغير بعد الإرسال لأنها تحدد السعر).</p>
               <div><Submit variant="secondary">احفظ التعديلات</Submit></div>
@@ -264,6 +268,8 @@ export default async function AdminRequest({ params, searchParams }: { params: P
               <dt>المهنة</dt><dd>{r.occupation}</dd>
               <dt>الحالة الاجتماعية</dt><dd>{r.maritalStatus}</dd>
               <dt>البريد / الهاتف</dt><dd dir="ltr" style={{ textAlign: "right" }}>{r.email} · {r.phone}</dd>
+              <dt>هوية الضامن</dt><dd className="num" style={{ textAlign: "right" }}>{r.guarantorIdNo ?? "—"}</dd>
+              <dt>جوال الضامن (نفاذ)</dt><dd className="num" style={{ textAlign: "right" }}>{r.guarantorPhone ?? "—"}</dd>
               {r.visaNumber ? <><dt>رقم التأشيرة</dt><dd className="num">{r.visaNumber}</dd><dt>رقم طلب التأشيرة</dt><dd className="num">{r.visaApplicationNo ?? "—"}</dd><dt>إصدار / انتهاء التأشيرة</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></> : null}
             </dl>
           )}

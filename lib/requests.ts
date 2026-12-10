@@ -32,6 +32,9 @@ export const RETURNABLE_FIELDS: Record<string, string> = {
   maritalStatus: "الحالة الاجتماعية",
   email: "البريد الإلكتروني",
   phone: "رقم الهاتف",
+  guarantorIdFileId: "صورة هوية الضامن",
+  guarantorIdNo: "رقم هوية/إقامة الضامن",
+  guarantorPhone: "جوال الضامن المربوط بالإقامة",
 };
 
 export const RETURN_REASONS = [
@@ -108,8 +111,11 @@ const REQUIRED: (keyof VisaRequest)[] = [
   "passportIssuedAt", "passportExpiry", "issuer", "occupation", "maritalStatus", "email", "phone",
 ];
 
-export function missingFields(r: VisaRequest) {
-  return REQUIRED.filter((k) => r[k] === null || r[k] === undefined || r[k] === "").map((k) => RETURNABLE_FIELDS[k as string] ?? (k === "nationality" ? "الجنسية" : String(k)));
+/** بيانات الضامن: إلزامية للطلبات الجديدة (لا تُفرض على الطلبات القديمة عند إعادة الإرسال) */
+export const GUARANTOR_FIELDS: (keyof VisaRequest)[] = ["guarantorIdFileId", "guarantorIdNo", "guarantorPhone"];
+
+export function missingFields(r: VisaRequest, withGuarantor = false) {
+  return (withGuarantor ? [...REQUIRED, ...GUARANTOR_FIELDS] : REQUIRED).filter((k) => r[k] === null || r[k] === undefined || r[k] === "").map((k) => RETURNABLE_FIELDS[k as string] ?? (k === "nationality" ? "الجنسية" : String(k)));
 }
 
 /** يخصم المبلغ إن كفى الرصيد. يرجع true لو اتخصم */
@@ -130,7 +136,7 @@ export async function submitRequest(id: string, currency: string, actor: Actor) 
   return db.$transaction(async (tx) => {
     const r = await load(tx, id);
     need(r.status === "draft", "الطلب أُرسل من قبل.");
-    const miss = missingFields(r);
+    const miss = missingFields(r, true);
     need(!miss.length, `أكمل الحقول: ${miss.join("، ")}.`);
     const dateErr = passportDateProblem(r);
     need(!dateErr, dateErr!);
@@ -326,6 +332,7 @@ export async function reopenAsDraft(id: string, actor: Actor) {
         passportIssuedAt: r.passportIssuedAt, passportExpiry: r.passportExpiry,
         issuer: r.issuer, occupation: r.occupation, maritalStatus: r.maritalStatus,
         email: r.email, phone: r.phone, fieldSources: r.fieldSources ?? undefined,
+        guarantorIdFileId: r.guarantorIdFileId, guarantorIdNo: r.guarantorIdNo, guarantorPhone: r.guarantorPhone,
       },
     });
     await event(tx, r, null, "reopened", actor, `فُتح كمسودة جديدة ${reqNo(n.number)}`);
@@ -372,7 +379,7 @@ export async function transferRequest(id: string, toId: string, actor: Actor) {
     }
     await tx.visaRequest.update({ where: { id }, data });
     const extra = await tx.requestFile.findMany({ where: { requestId: id, fileId: { not: null } }, select: { fileId: true } });
-    const files = [r.passportFileId, r.photoFileId, r.visaFileId, ...extra.map((x) => x.fileId)].filter((x): x is string => !!x);
+    const files = [r.passportFileId, r.photoFileId, r.visaFileId, r.guarantorIdFileId, ...extra.map((x) => x.fileId)].filter((x): x is string => !!x);
     if (files.length) await tx.storedFile.updateMany({ where: { id: { in: files }, ownerId: r.accountId }, data: { ownerId: toId } });
     await event(tx, r, null, "transferred", actor, [`من ${from.name} إلى ${to.name}`, ...money].join(" · "), true);
     await notify(tx, r.accountId, `نُقل الطلب ${reqNo(r.number)} من حسابك`, money.length ? `رجع ${Number(r.salePrice)} ${r.currency} لمحفظتك.` : r.fullName, "/portal/requests");

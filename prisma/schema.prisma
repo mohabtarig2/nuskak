@@ -297,6 +297,10 @@ model VisaRequest {
   maritalStatus    String?
   email            String?
   phone            String?
+  // الضامن (لسند نفاذ عند المورّد)
+  guarantorIdFileId String?
+  guarantorIdNo     String?
+  guarantorPhone    String?   // الجوال المربوط بالإقامة (أبشر)
   fieldSources     Json?         // { fullName: "manual" | "ocr" | "whatsapp", ... }
 
   // الأهلية والإقرار (القسم 2)
