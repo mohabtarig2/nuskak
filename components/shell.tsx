@@ -65,6 +65,7 @@ export function AuthLayout({ title, lead, children, wide }: { title: string; lea
           <path d="M220 300V214A60 60 0 0 1 340 214V300Z" fill="#E8D6B0" />
           <circle cx="280" cy="262" r="20" fill="#D9A852" />
         </svg>
+        <p className="auth-note">نُسُكَك منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</p>
       </div>
       <div className={`auth-form${wide ? " wide" : ""}`}><div>{children}</div></div>
     </div>

@@ -33,7 +33,7 @@ export default async function RequestsReport({ searchParams }: { searchParams: P
           })}</tr>))}
         </tbody>
       </table>
-      <footer className="sheet-foot">نُسُكَك — تأشيرات العمرة الإلكترونية · nuskak.com</footer>
+      <footer className="sheet-foot">نُسُكَك — تأشيرات العمرة الإلكترونية · nuskak.com<br />نُسُكَك منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</footer>
     </main>
   );
 }

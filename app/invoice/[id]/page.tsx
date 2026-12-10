@@ -68,7 +68,7 @@ export default async function Invoice({ params, searchParams }: { params: Promis
         {paid ? <><dt>حالة الدفع</dt><dd>{paid}</dd></> : null}
         {r.visaExpiresAt ? <><dt>صلاحية التأشيرة</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></> : null}
       </dl>
-      <footer className="sheet-foot">نُسُكَك — تأشيرات العمرة الإلكترونية · nuskak.com</footer>
+      <footer className="sheet-foot">نُسُكَك — تأشيرات العمرة الإلكترونية · nuskak.com<br />نُسُكَك منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</footer>
     </main>
   );
 }

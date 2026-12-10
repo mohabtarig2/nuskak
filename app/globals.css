@@ -814,3 +814,5 @@ span.nk-pref { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .nk-toast { transition: none; } .nk-bell-btn.is-ringing svg { animation: none; } }
 
 .chip.on { background: var(--ink); color: #fff; }
+
+.auth-art .auth-note { font-size: 12px; color: #A9B5AD; margin: 0; }

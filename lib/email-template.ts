@@ -124,6 +124,7 @@ export function renderEmail(c: MailContent) {
   ${c.footnote ? `<div style="margin-bottom:6px">${esc(c.footnote)}</div>` : ""}
   <div><a href="${BASE()}" style="color:${C.ink};text-decoration:none;font-weight:bold">nuskak.com</a> &nbsp;·&nbsp; الدعم: <a href="mailto:support@nuskak.com" style="color:${C.ink};text-decoration:none">support@nuskak.com</a></div>
   <div style="margin-top:4px">© ${new Date().getFullYear()} نُسُكَك. لا تشارك روابط هذه الرسالة مع أحد.</div>
+  <div style="margin-top:4px">نُسُكَك منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</div>
 </td></tr>
 
 </table>
@@ -137,6 +138,6 @@ export function renderText(c: MailContent) {
   if (Array.isArray(c.facts)) parts.push("", ...c.facts.map(([k, v]) => `${k}: ${v}`));
   if (c.button) parts.push("", `${c.button.label}: ${c.button.url}`);
   if (c.secondary) parts.push(`${c.secondary.label}: ${c.secondary.url}`);
-  parts.push("", "مع خالص التحية،", "فريق نُسُكَك", senderLabel(c.from), "https://nuskak.com");
+  parts.push("", "مع خالص التحية،", "فريق نُسُكَك", senderLabel(c.from), "https://nuskak.com", "", "نُسُكَك منصة مستقلة، غير تابعة لوزارة الحج والعمرة.");
   return parts.join("\n");
 }
