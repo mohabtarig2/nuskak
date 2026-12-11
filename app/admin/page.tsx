@@ -8,7 +8,8 @@ import { sweepExpiredReturns } from "@/lib/requests";
 import { PageHead } from "@/components/shell";
 import { Button, Empty, Flash, Notice } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { markAdminNotificationsAction } from "@/app/actions/admin";
+import { DashNotes } from "@/components/dash-notes";
+import { noteSources } from "@/lib/logo";
 
 async function monthTotals() {
   const from = new Date(); from.setDate(1); from.setHours(0, 0, 0, 0);
@@ -30,7 +31,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   await sweepExpiredReturns();
   const s = await getSettings();
-  const [review, atSupplier, supplierReturned, issued, topups, joins, cancels, awaiting, notes, rate, under, month] = await Promise.all([
+  const [review, atSupplier, supplierReturned, issued, topups, joins, cancels, awaiting, notes, noteTotal, rate, under, month] = await Promise.all([
     db.visaRequest.count({ where: { status: "under_review" } }),
     db.visaRequest.count({ where: { status: "in_progress" } }),
     db.visaRequest.count({ where: { status: "supplier_returned" } }),
@@ -39,11 +40,14 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     db.joinRequest.count({ where: { status: "NEW" } }),
     db.visaRequest.count({ where: { cancelRequested: true } }),
     db.visaRequest.count({ where: { status: "awaiting_balance" } }),
-    db.notification.findMany({ where: { accountId: null }, orderBy: { createdAt: "desc" }, take: 12 }),
+    db.notification.findMany({ where: { accountId: null }, orderBy: { createdAt: "desc" }, take: 5 }),
+    db.notification.count({ where: { accountId: null } }),
     currentRate("SAR", s),
     underpricedAlerts(),
     monthTotals(),
   ]);
+  const from = await noteSources(notes);
+  const noteItems = notes.map((n) => ({ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt.toISOString(), from: from[n.id] ?? null, kind: n.kind }));
 
   const stats = [
     { label: "قيد المراجعة — لم تُحوَّل", n: review, href: "/admin/review", dark: true },
@@ -108,21 +112,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
             ) : <Empty>لم يُحدَّد سعر بعد.</Empty>}
           </section>
 
-          <section className="card">
-            <div className="card-head">
-              <h2>الإشعارات</h2>
-              {notes.some((n) => !n.read) ? <form action={markAdminNotificationsAction}><Submit variant="ghost" size="sm">علّمها مقروءة</Submit></form> : null}
-            </div>
-            {notes.length ? (
-              <ul className="timeline">{notes.map((n) => (
-                <li key={n.id}><div>
-                  <div style={{ fontWeight: n.read ? 400 : 700 }}>{n.link ? <Link href={n.link}>{n.title}</Link> : n.title}</div>
-                  {n.body ? <div className="caption">{n.body}</div> : null}
-                  <div className="t">{dateTime(n.createdAt)}</div>
-                </div></li>
-              ))}</ul>
-            ) : <Empty>لا توجد إشعارات.</Empty>}
-          </section>
+          <DashNotes items={noteItems} total={noteTotal} inboxHref="/admin/inbox" />
         </div>
       </div>
     </>

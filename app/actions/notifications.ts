@@ -19,3 +19,13 @@ export async function setNotificationRead(id: string | null, read: boolean) {
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+/** إشعارات إضافية للوحة الرئيسية (زر «الكل»): تبدأ من offset */
+export async function loadNotifications(offset: number, take = 20) {
+  const s = await scope();
+  if (!s) return [];
+  const rows = await db.notification.findMany({ where: s, orderBy: { createdAt: "desc" }, skip: Math.max(0, offset | 0), take: Math.min(50, Math.max(1, take | 0)) });
+  const { noteSources } = await import("@/lib/logo");
+  const from = s.accountId === null ? await noteSources(rows) : {};
+  return rows.map((n) => ({ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt.toISOString(), from: from[n.id] ?? null, kind: n.kind }));
+}

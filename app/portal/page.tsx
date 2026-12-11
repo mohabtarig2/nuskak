@@ -8,7 +8,7 @@ import { dateTime, reqNo } from "@/lib/format";
 import { PageHead } from "@/components/shell";
 import { Button, Empty, Flash, Notice, StatusBadge, WalletBalance } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { markNotificationsReadAction } from "@/app/actions/portal";
+import { DashNotes } from "@/components/dash-notes";
 
 export const metadata = { title: "الرئيسية" };
 
@@ -19,14 +19,14 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
   if (u.account.kind === "PILGRIM" && (!u.phone || intlPhone(u.phone) === false)) redirect("/portal/phone");
   const acc = u.account;
   const scope = { accountId: acc.id, ...(can(u, "all_requests") ? {} : { createdById: u.id }) };
-  const [bals, recent, notes, counts] = await Promise.all([
+  const [bals, recent, notes, noteTotal, counts] = await Promise.all([
     can(u, "wallet") ? balances(acc.id) : null,
     can(u, "track") ? db.visaRequest.findMany({ where: scope, orderBy: { updatedAt: "desc" }, take: 6 }) : [],
-    db.notification.findMany({ where: { accountId: acc.id }, orderBy: { createdAt: "desc" }, take: 8 }),
+    db.notification.findMany({ where: { accountId: acc.id }, orderBy: { createdAt: "desc" }, take: 5 }),
+    db.notification.count({ where: { accountId: acc.id } }),
     db.visaRequest.groupBy({ by: ["status"], where: scope, _count: true }),
   ]);
   const c = (s: string[]) => counts.filter((x) => s.includes(x.status)).reduce((a, b) => a + b._count, 0);
-  const unread = notes.filter((n) => !n.read).length;
 
   return (
     <>
@@ -69,20 +69,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
             ) : <Empty>ما عندك طلبات بعد. {can(u, "submit") ? <Link href="/portal/new">قدّم أول طلب</Link> : null}</Empty>}
           </section>
         ) : null}
-        <section className="card narrow">
-          <div className="card-head"><h2>الإشعارات</h2>
-            {unread ? <form action={markNotificationsReadAction}><Submit variant="ghost" size="sm">علّمها مقروءة</Submit></form> : null}
-          </div>
-          {notes.length ? (
-            <ul className="timeline">{notes.map((n) => (
-              <li key={n.id}><div>
-                <div style={{ fontWeight: n.read ? 500 : 700 }}>{n.link ? <Link href={n.link} style={{ color: "inherit" }}>{n.title}</Link> : n.title}</div>
-                {n.body ? <div className="caption">{n.body}</div> : null}
-                <div className="t">{dateTime(n.createdAt)}</div>
-              </div></li>))}
-            </ul>
-          ) : <p className="muted">لا توجد إشعارات.</p>}
-        </section>
+        <div className="narrow"><DashNotes items={notes.map((n) => ({ id: n.id, title: n.title, body: n.body, link: n.link, read: n.read, createdAt: n.createdAt.toISOString(), kind: n.kind }))} total={noteTotal} inboxHref="/portal/inbox" /></div>
       </div>
     </>
   );

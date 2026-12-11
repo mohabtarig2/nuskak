@@ -14,7 +14,7 @@ export type MenuLink = { href: string; label: string; icon?: "account" | "settin
 
 const ICON = { account: CircleUser, settings: Settings, bell: Bell };
 
-function ago(iso: string) {
+export function ago(iso: string) {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
   if (s < 60) return "الآن";
   if (s < 3600) return `قبل ${Math.floor(s / 60)} د`;
