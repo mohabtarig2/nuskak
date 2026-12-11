@@ -259,6 +259,7 @@ export async function logoAction(fd: FormData) {
 /** بيانات فاتورة الوكيل لعملائه (اسم الشركة، التواصل، الهامش) */
 export async function agencyInvoiceAction(fd: FormData) {
   const u = await requireCustomer();
+  const { cleanColor } = await import("@/lib/agency-invoice");
   await run("/portal/account", async () => {
     if (u.account.kind !== "AGENCY" || !u.isOwner) throw new RuleError("الحساب الرئيسي للوكالة فقط يعدّل بيانات الفاتورة.");
     const name = str(fd.get("name"));
@@ -269,7 +270,7 @@ export async function agencyInvoiceAction(fd: FormData) {
     const margin = Number(toLatinDigits(str(fd.get("margin")) || "0"));
     if (!Number.isFinite(margin) || margin < 0) throw new RuleError("الهامش لازم يكون رقم موجب أو صفر.");
     if (marginType === "pct" && margin > 500) throw new RuleError("نسبة الهامش كبيرة جداً. راجعها.");
-    const cfg = { name, phone: str(fd.get("phone")), email, address: str(fd.get("address")), taxNo: str(fd.get("taxNo")), note: str(fd.get("note")).slice(0, 300), marginType, margin };
+    const cfg = { name, phone: str(fd.get("phone")), email, address: str(fd.get("address")), taxNo: str(fd.get("taxNo")), note: str(fd.get("note")).slice(0, 300), marginType, margin, color: cleanColor(str(fd.get("color"))) };
     await db.account.update({ where: { id: u.account.id }, data: { invoiceCfg: cfg } });
     return "حُفظت بيانات فاتورة شركتك.";
   });

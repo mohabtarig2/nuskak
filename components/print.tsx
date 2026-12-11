@@ -23,7 +23,7 @@ export function printUrl(url: string, image = false) {
     };
     if (image) {
       // صورة: صفحة صغيرة فيها الصورة بعرض الورقة
-      f.srcdoc = `<!doctype html><html><head><style>@page{margin:10mm}html,body{margin:0}img{width:100%;height:auto}</style></head><body><img src="${url}"></body></html>`;
+      f.srcdoc = `<!doctype html><html><head><style>@page{margin:0}html,body{margin:0}body{padding:10mm}img{width:100%;height:auto}</style></head><body><img src="${url}"></body></html>`;
       f.onload = () => {
         const img = f.contentDocument?.querySelector("img");
         if (!img || img.complete) return done();

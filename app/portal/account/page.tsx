@@ -3,7 +3,8 @@ import { PageHead } from "@/components/shell";
 import { Avatar, Field, Flash } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { agencyInvoiceAction, changePasswordAction, logoAction } from "@/app/actions/portal";
-import { invoiceCfgOf } from "@/lib/agency-invoice";
+import { INVOICE_COLORS, invoiceCfgOf } from "@/lib/agency-invoice";
+import { ColorPick } from "@/components/color-pick";
 import { getSettings } from "@/lib/settings";
 
 export const metadata = { title: "حسابي" };
@@ -60,6 +61,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             </div>
             <span className="caption">مثال: طلب سعره في نُسُكَك 680 SAR وهامشك 10% ← الفاتورة 748 SAR. صفر = نفس السعر.</span>
           </fieldset>
+          <ColorPick name="color" value={inv.color} presets={INVOICE_COLORS} />
           <Field label="ملاحظة أسفل الفاتورة" name="note" textarea defaultValue={inv.note} placeholder="مثلاً: شكراً لتعاملكم معنا · الأسعار تشمل الرسوم" />
           {u.account.logoFileId ? null : <p className="caption">ارفع شعار وكالتك (فوق) عشان يظهر في الفاتورة.</p>}
           <div><Submit>احفظ بيانات الفاتورة</Submit></div>

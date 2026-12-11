@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { can, currentUser } from "@/lib/auth";
 import { dateOnly, money, reqNo } from "@/lib/format";
 import { BrandHeader, PrintSheetStyle, PrintNow } from "@/components/print-sheet";
-import { invoiceCfgOf, withMargin } from "@/lib/agency-invoice";
+import { inkOn, invoiceCfgOf, withMargin } from "@/lib/agency-invoice";
 import { getSettings } from "@/lib/settings";
 
 /** فاتورة الوكيل: عنوان الصفحة (يظهر في رأس الطباعة واسم ملف PDF) باسم شركته، بدون نُسُكَك */
@@ -97,8 +97,10 @@ async function AgencyInvoice({ r, canSee }: { r: Req; canSee: boolean }) {
   const logo = r.account.logoFileId ? `/api/files/${r.account.logoFileId}` : null;
   const contact = [c.phone && <span key="p" dir="ltr">{c.phone}</span>, c.email && <span key="e" dir="ltr">{c.email}</span>, c.address].filter(Boolean);
   return (
-    <main className="sheet">
-      <PrintSheetStyle />
+    <main className="sheet sheet-agency">
+      <PrintSheetStyle bare />
+      {/* لون الوكيل بدل لون نُسُكَك */}
+      <style>{`.sheet-agency .sheet-head { border-bottom-color: ${c.color}; } .sheet-agency .sheet-name { color: ${c.color}; } .sheet-agency .sheet-tbl th { background: ${c.color}; color: ${inkOn(c.color)}; } .sheet-agency .sheet-tbl tfoot .total td { border-top-color: ${c.color}; color: ${c.color}; } .sheet-agency .sheet-tbl tbody tr:nth-child(even) td { background: ${c.color}0D; }`}</style>
       <PrintNow />
       <header className="sheet-head">
         <div className="sheet-brand">
@@ -112,7 +114,7 @@ async function AgencyInvoice({ r, canSee }: { r: Req; canSee: boolean }) {
       <section className="sheet-parties">
         <div><div className="k">من</div><div className="v">{c.name}</div>{c.taxNo ? <div className="caption">الرقم الضريبي / السجل: <span className="num">{c.taxNo}</span></div> : null}</div>
         <div><div className="k">إلى</div><div className="v" dir="ltr" style={{ textAlign: "right" }}>{r.fullName}</div>{r.phone ? <div className="caption" dir="ltr" style={{ textAlign: "right" }}>{r.phone}</div> : null}</div>
-        <div><div className="k">التاريخ</div><div className="v num">{dateOnly(r.submittedAt ?? r.createdAt)}</div></div>
+        <div><div className="k">التاريخ</div><div className="v num" dir="ltr" style={{ textAlign: "right" }}>{dateOnly(r.submittedAt ?? r.createdAt).replace(/[\u200e\u200f]/g, "")}</div></div>
       </section>
 
       <table className="sheet-tbl">

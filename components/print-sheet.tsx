@@ -16,10 +16,11 @@ export function PrintNow() {
   return <div className="sheet-actions"><PrintNowButton /></div>;
 }
 
-export function PrintSheetStyle({ landscape }: { landscape?: boolean }) {
+/** bare: هوامش الصفحة صفر فالمتصفح ما يطبع رأسه وتذييله (الرابط وعنوان الصفحة)، والمسافة داخل الورقة */
+export function PrintSheetStyle({ landscape, bare }: { landscape?: boolean; bare?: boolean }) {
   return (
     <style>{`
-      @page { size: A4 ${landscape ? "landscape" : "portrait"}; margin: 12mm; }
+      @page { size: A4 ${landscape ? "landscape" : "portrait"}; margin: ${bare ? "0" : "12mm"}; }
       body { background: #fff; }
       .sheet { max-width: ${landscape ? "1100px" : "800px"}; margin: 24px auto; padding: 32px; background: #fff; color: #14231C; font-family: var(--font-body); }
       .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 3px solid #14231C; }
@@ -42,7 +43,7 @@ export function PrintSheetStyle({ landscape }: { landscape?: boolean }) {
       .sheet-foot { margin-top: 32px; padding-top: 12px; border-top: 1px solid #E2D7C3; color: #5B5446; font-size: 12px; text-align: center; }
       .sheet-actions { display: flex; justify-content: flex-end; margin-bottom: 12px; }
       * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      @media print { .sheet { margin: 0; padding: 0; max-width: none; } .sheet-actions { display: none; } }
+      @media print { .sheet { margin: 0; padding: ${bare ? "14mm" : "0"}; max-width: none; } .sheet-actions { display: none; } }
     `}</style>
   );
 }
