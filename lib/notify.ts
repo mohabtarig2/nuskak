@@ -66,6 +66,18 @@ export function messageFor(key: string, r: Req, extra?: string | null, tpl?: str
   return { subject: `${label} — ${r.fullName} (${reqNo(r.number)})`, text: lines.join("\n") };
 }
 
+/** وسائل التواصل للحساب: إعداد الإشعارات ← بيانات الحساب ← صاحب الحساب. بريد example.com تجريبي فيُتجاهل */
+async function contactOf(tx: Tx | typeof db, a: { id: string; phone: string | null; email: string | null; notifyEmail: string | null }) {
+  let phone = a.phone, email = a.notifyEmail || a.email;
+  if (!phone || !email) {
+    const owner = await tx.user.findFirst({ where: { accountId: a.id, active: true }, orderBy: [{ isOwner: "desc" }, { createdAt: "asc" }], select: { email: true, phone: true } });
+    phone ||= owner?.phone ?? null;
+    email ||= owner?.email ?? null;
+  }
+  if (email && /@example\.com$/i.test(email)) email = null;
+  return { phone, email };
+}
+
 let kickTimer: ReturnType<typeof setTimeout> | null = null;
 /** يشغّل الإرسال بعد لحظة (حتى تكتمل المعاملة) */
 export function kickOutbox(ms = 1500) {
@@ -108,10 +120,11 @@ export async function queueNotify(tx: Tx, requestId: string, key: string, extra?
     : true;
   if (wanted && watched) {
     const on = activeChannels(cfg);
+    const c = await contactOf(tx, a);
     for (const ch of a.notifyChannels as Channel[]) {
       if (!on.includes(ch) || !allowed.includes(ch)) continue;
       // واتساب: رقم الحساب المسجّل فقط (لا نرسل من رقم المنصة لأرقام يختارها العميل)
-      const to = ch === "whatsapp" ? a.phone : a.notifyEmail || a.email;
+      const to = ch === "whatsapp" ? c.phone : c.email;
       if (!to) continue;
       rows.push({ channel: ch, recipient: to, event: key, requestId: r.id, accountId: a.id, subject: msg.subject, body: msg.text, attachVisa: key === "issued" && cfg.notify.attachVisa });
     }
@@ -185,10 +198,11 @@ export async function notifyAccount(accountId: string, key: string, title: strin
   const on = activeChannels(cfg);
   const mine = (a.notifyChannels.length ? a.notifyChannels : ["email"]) as Channel[];
   const rows: Prisma.OutboxMessageCreateManyInput[] = [];
-  if (a.notifyMuted.includes(key)) return;
+  if (a.notifyMuted.includes(key) || a.notifyScope === "none") return;
+  const c = await contactOf(db, a);
   for (const ch of mine) {
     if (!on.includes(ch) || !allowed.includes(ch)) continue;
-    const to = ch === "whatsapp" ? a.phone : a.notifyEmail || a.email;
+    const to = ch === "whatsapp" ? c.phone : c.email;
     if (!to) continue;
     rows.push(ch === "whatsapp"
       ? { channel: ch, recipient: to, event: key, accountId, body: `*نُسُكَك | ${title}*\n\n${lines.join("\n")}\n\n${BASE()}${link}` }
@@ -252,6 +266,12 @@ async function deliver(m: OutboxMessage, cfg: Integrations) {
 
 /** يرسل رسالة واحدة ويحدّث حالتها. يرجع رسالة الخطأ لو فشلت */
 export async function sendOne(m: OutboxMessage, cfg?: Integrations): Promise<string | null> {
+  // نحجز الرسالة قبل الإرسال: لو جزء ثاني من الخادم أخذها (المؤقت والإرسال الفوري) ما تتكرر
+  const got = await db.outboxMessage.updateMany({
+    where: { id: m.id, status: "pending", ...(m.manual ? {} : { nextAt: { lte: new Date() } }) },
+    data: { nextAt: new Date(Date.now() + 10 * 60_000) },
+  });
+  if (!got.count) return null;
   try {
     await deliver(m, cfg ?? (await getIntegrations()));
     await db.outboxMessage.update({ where: { id: m.id }, data: { status: "sent", sentAt: new Date(), attempts: { increment: 1 }, error: null } });
@@ -306,7 +326,7 @@ export async function sendManual(opts: { requestId: string; channel: Channel; to
     text: [`نُسُكَك | تحديث الطلب`, "", `المتقدم: ${r.fullName}`, `رقم الجواز: ${r.passportNo}`, `رقم الطلب: ${reqNo(r.number)}`].join("\n"),
   };
   const m = await db.outboxMessage.create({
-    data: { channel: opts.channel, recipient: opts.to, event: key, manual: true, actorName: opts.actorName, requestId: r.id, accountId: opts.accountId, subject: msg.subject, body: msg.text, attachVisa: opts.withVisa && r.status === "approved" },
+    data: { nextAt: new Date(Date.now() + 10 * 60_000), channel: opts.channel, recipient: opts.to, event: key, manual: true, actorName: opts.actorName, requestId: r.id, accountId: opts.accountId, subject: msg.subject, body: msg.text, attachVisa: opts.withVisa && r.status === "approved" },
   });
   return sendOne(m);
 }
