@@ -3,8 +3,16 @@ import { db } from "@/lib/db";
 import { can, currentUser } from "@/lib/auth";
 import { dateOnly, money, reqNo } from "@/lib/format";
 import { BrandHeader, PrintSheetStyle, PrintNow } from "@/components/print-sheet";
+import { invoiceCfgOf, withMargin } from "@/lib/agency-invoice";
+import { getSettings } from "@/lib/settings";
 
-export const metadata = { title: "فاتورة" };
+/** فاتورة الوكيل: عنوان الصفحة (يظهر في رأس الطباعة واسم ملف PDF) باسم شركته، بدون نُسُكَك */
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  if (sp.party !== "agency") return { title: "فاتورة" };
+  const r = await db.visaRequest.findUnique({ where: { id }, select: { number: true, account: { select: { name: true, phone: true, email: true, invoiceCfg: true } } } });
+  return { title: { absolute: r ? `فاتورة INV-${r.number} — ${invoiceCfgOf(r.account).name}` : "فاتورة" } };
+}
 
 /**
  * فاتورة طلب، بشعار نُسُكَك. party=customer: من نُسُكَك للعميل بسعر البيع.
@@ -14,9 +22,13 @@ export default async function Invoice({ params, searchParams }: { params: Promis
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const u = await currentUser();
   if (!u) redirect("/login");
-  const party = sp.party === "supplier" ? "supplier" : "customer";
   const r = await db.visaRequest.findUnique({ where: { id }, include: { account: true, supplier: true } });
   if (!r) notFound();
+  const st = await getSettings();
+  if (sp.party === "agency") return <AgencyInvoice r={r} canSee={u.role === "ADMIN" || (st.agencyInvoiceOn && u.account?.id === r.accountId && r.account.kind === "AGENCY" && can(u, "track"))} />;
+  const party = sp.party === "supplier" ? "supplier" : "customer";
+  // فاتورة نُسُكَك للعميل مقفولة من الإعدادات: الإدارة بس تشوفها
+  if (party === "customer" && !st.customerInvoiceOn && u.role !== "ADMIN") notFound();
   const admin = u.role === "ADMIN";
   const ok = admin || (party === "customer" ? u.account?.id === r.accountId && u.account.kind !== "SUPPLIER" && can(u, "wallet") : u.account?.kind === "SUPPLIER" && u.account.id === r.supplierId);
   if (!ok) notFound();
@@ -69,6 +81,58 @@ export default async function Invoice({ params, searchParams }: { params: Promis
         {r.visaExpiresAt ? <><dt>صلاحية التأشيرة</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></> : null}
       </dl>
       <footer className="sheet-foot">نُسُكَك — تأشيرات العمرة الإلكترونية · nuskak.com<br />نُسُكَك منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</footer>
+    </main>
+  );
+}
+
+type Req = NonNullable<Awaited<ReturnType<typeof loadReq>>>;
+const loadReq = (id: string) => db.visaRequest.findUnique({ where: { id }, include: { account: true, supplier: true } });
+
+/** فاتورة الوكيل لعميله: باسم شركة الوكيل وشعاره، والسعر بعد هامشه — بدون أي ذكر لنُسُكَك */
+async function AgencyInvoice({ r, canSee }: { r: Req; canSee: boolean }) {
+  if (!canSee || r.salePrice === null || !r.currency) notFound();
+  const c = invoiceCfgOf(r.account);
+  const total = withMargin(Number(r.salePrice), c);
+  const nat = await db.nationality.findUnique({ where: { code: r.nationality }, select: { nameAr: true } });
+  const logo = r.account.logoFileId ? `/api/files/${r.account.logoFileId}` : null;
+  const contact = [c.phone && <span key="p" dir="ltr">{c.phone}</span>, c.email && <span key="e" dir="ltr">{c.email}</span>, c.address].filter(Boolean);
+  return (
+    <main className="sheet">
+      <PrintSheetStyle />
+      <PrintNow />
+      <header className="sheet-head">
+        <div className="sheet-brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {logo ? <img src={logo} alt="" style={{ width: 56, height: 56, objectFit: "contain", borderRadius: 10 }} /> : null}
+          <div><div className="sheet-name">{c.name}</div>{contact.length ? <div className="caption">{contact.map((x, i) => <span key={i}>{i ? " · " : ""}{x}</span>)}</div> : null}</div>
+        </div>
+        <div className="sheet-title"><h1>فاتورة</h1><div className="caption"><span className="num">INV-{r.number}</span> · {dateOnly(r.submittedAt ?? r.createdAt)}</div></div>
+      </header>
+
+      <section className="sheet-parties">
+        <div><div className="k">من</div><div className="v">{c.name}</div>{c.taxNo ? <div className="caption">الرقم الضريبي / السجل: <span className="num">{c.taxNo}</span></div> : null}</div>
+        <div><div className="k">إلى</div><div className="v" dir="ltr" style={{ textAlign: "right" }}>{r.fullName}</div>{r.phone ? <div className="caption" dir="ltr" style={{ textAlign: "right" }}>{r.phone}</div> : null}</div>
+        <div><div className="k">التاريخ</div><div className="v num">{dateOnly(r.submittedAt ?? r.createdAt)}</div></div>
+      </section>
+
+      <table className="sheet-tbl">
+        <thead><tr><th>البيان</th><th>المتقدم</th><th>رقم الجواز</th><th>رقم التأشيرة</th><th className="n">المبلغ</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>تأشيرة عمرة إلكترونية — {nat?.nameAr ?? r.nationality}</td>
+            <td dir="ltr" style={{ textAlign: "right" }}>{r.fullName}</td>
+            <td className="num">{r.passportNo}</td>
+            <td className="num">{r.visaNumber ?? "—"}{r.visaApplicationNo ? <div className="caption">{r.visaApplicationNo}</div> : null}</td>
+            <td className="n num">{money(total, r.currency)}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr className="total"><td colSpan={4}>الإجمالي</td><td className="n num">{money(total, r.currency)}</td></tr>
+        </tfoot>
+      </table>
+
+      {r.visaExpiresAt ? <dl className="sheet-meta"><dt>صلاحية التأشيرة</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></dl> : null}
+      <footer className="sheet-foot">{c.note ? <>{c.note}<br /></> : null}{c.name}{contact.length ? <> · {contact.map((x, i) => <span key={i}>{i ? " · " : ""}{x}</span>)}</> : null}</footer>
     </main>
   );
 }

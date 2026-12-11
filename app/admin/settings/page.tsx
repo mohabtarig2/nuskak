@@ -45,6 +45,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <Field label="مهلة تعديل الطلب المُرجع (أيام)" name="returnDeadlineDays" type="number" min="1" defaultValue={s.returnDeadlineDays} hint="بعدها يُلغى الطلب تلقائياً ويرجع المبلغ كاملاً." />
             <label className="nk-check"><input type="checkbox" name="directCancelBeforeSupplier" defaultChecked={s.directCancelBeforeSupplier} /> العميل يلغي مباشرة قبل التحويل للمورّد (بدون اعتماد الإدارة)</label>
             <label className="nk-check"><input type="checkbox" name="manualDelivery" defaultChecked={s.manualDelivery} /> التسليم يدوي: التأشيرة الصادرة تنتظر مراجعة الإدارة قبل وصولها للعميل</label>
+            <label className="nk-check"><input type="checkbox" name="customerInvoiceOn" defaultChecked={s.customerInvoiceOn} /> فاتورة نُسُكَك تظهر للعملاء (الوكلاء والمعتمرين). لو قفلتها تختفي من بوابتهم، وإنت تشوفها دائماً</label>
+            <label className="nk-check"><input type="checkbox" name="agencyInvoiceOn" defaultChecked={s.agencyInvoiceOn} /> الوكيل يطبع فاتورة باسم شركته لعملائه (بشعاره وهامشه، بدون ذكر نُسُكَك)</label>
             <Field label="مدة تثبيت سعر الجنيه (ساعات)" name="sdgLockHours" type="number" min="1" defaultValue={s.sdgLockHours} />
             <Field label="يتوقف الشحن بالجنيه بعد (ساعة بدون تحديث)" name="sdgStaleHours" type="number" min="1" defaultValue={s.sdgStaleHours} />
             <Field label="واتساب قسم الحسابات" name="accountsWhatsapp" defaultValue={s.accountsWhatsapp} ltr placeholder="9665xxxxxxxx" hint="يظهر للعميل في شاشة الشحن بالجنيه." />

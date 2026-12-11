@@ -8,6 +8,7 @@ import { PageHead } from "@/components/shell";
 import { Button, Empty, Flash, StatusBadge } from "@/components/ui";
 import { PriceTag } from "@/components/price";
 import { PrintMenu } from "@/components/print";
+import { getSettings } from "@/lib/settings";
 import { SendMenu } from "@/components/send-menu";
 import { WatchBell } from "@/components/watch-bell";
 import { activeChannels, getIntegrations } from "@/lib/integrations";
@@ -27,6 +28,9 @@ export default async function Requests({ searchParams }: { searchParams: Promise
     db.visaRequest.count({ where }),
   ]);
   const showPrice = can(u, "wallet");
+  const st = await getSettings();
+  const agency = u.account.kind === "AGENCY" && st.agencyInvoiceOn;
+  const ourInv = showPrice && st.customerInvoiceOn;
   const showVisa = can(u, "visas");
   const showBy = u.account.kind === "AGENCY" && can(u, "all_requests");
   const mimes = showVisa ? await visaMimes(rows.filter((r) => r.status === "approved")) : {};
@@ -64,7 +68,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
                   {showBy ? <td className="caption">{r.createdByName}</td> : null}
                   <td className="caption">{dateTime(r.createdAt)}</td>
                   <td className="no-print"><span className="nk-print-menu">
-                    {(showPrice && r.salePrice) || visa ? <PrintMenu id={r.id} party={showPrice && r.salePrice ? "customer" : undefined} visaFileId={visa} visaMime={visa ? mimes[visa] : null} small /> : null}
+                    {(ourInv && r.salePrice) || visa || (agency && r.salePrice) ? <PrintMenu id={r.id} party={ourInv && r.salePrice ? "customer" : undefined} agency={agency && !!r.salePrice} visaFileId={visa} visaMime={visa ? mimes[visa] : null} small /> : null}
                     {r.status !== "draft" ? <SendMenu id={r.id} channels={channels} phone={u.account.phone} email={r.email} visa={!!visa} small lockPhone /> : null}
                   </span></td>
                 </tr>

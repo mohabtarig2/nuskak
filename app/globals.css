@@ -1077,3 +1077,9 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .nk-dnotes .nk-bell-body { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .nk-dnotes-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; }
 .nk-dnotes-page { margin-inline-start: auto; font-size: 14px; }
+
+/* ── إعداد فاتورة الوكيل ── */
+.nk-margin { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.nk-margin legend { padding: 0 6px; }
+.nk-radio { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
+.nk-radio input { accent-color: var(--gold); width: 17px; height: 17px; }

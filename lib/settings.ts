@@ -7,6 +7,8 @@ export const DEFAULT_SETTINGS = {
   returnDeadlineDays: 7, // مدة إصلاح الطلب المُرجع قبل الإلغاء التلقائي
   directCancelBeforeSupplier: false, // إلغاء مباشر بدون اعتماد قبل التحويل للمورّد
   manualDelivery: false, // «صادرة — بانتظار التسليم» قبل «مقبولة»
+  customerInvoiceOn: true, // فاتورة نُسُكَك للعميل (الوكيل/المعتمر) تظهر في بوابته
+  agencyInvoiceOn: true, // الوكيل يطبع فاتورة باسم شركته لعملائه
   sdgMarginPct: 3, // هامش الأمان على سعر الجنيه
   sdgLockHours: 6, // مدة تثبيت سعر الجنيه للوكيل
   sdgStaleHours: 30, // يتقفل الدفع بالجنيه لو السعر ما اتحدّث خلالها

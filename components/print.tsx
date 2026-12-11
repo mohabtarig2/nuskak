@@ -54,8 +54,10 @@ export function PrintLink({ url, image, children, small, icon }: { url: string; 
 }
 
 /** أزرار الطباعة لطلب: فاتورة العميل، فاتورة الشركة، والتأشيرة */
-export function PrintMenu({ id, visaFileId, visaMime, supplier, admin, party, small }: {
+export function PrintMenu({ id, visaFileId, visaMime, supplier, admin, party, small, agency }: {
   id: string; visaFileId?: string | null; visaMime?: string | null; supplier?: boolean; admin?: boolean; party?: "customer" | "supplier"; small?: boolean;
+  /** وكيل: يضيف فاتورة باسم شركته لعميله */
+  agency?: boolean;
 }) {
   const parties = admin ? (["customer", ...(supplier ? ["supplier"] : [])] as const) : party ? [party] : [];
   return (
@@ -63,6 +65,7 @@ export function PrintMenu({ id, visaFileId, visaMime, supplier, admin, party, sm
       {parties.map((p) => (
         <PrintLink key={p} url={`/invoice/${id}?party=${p}`} small={small} icon="invoice">{admin ? (p === "customer" ? "فاتورة العميل" : "فاتورة الشركة") : "الفاتورة"}</PrintLink>
       ))}
+      {agency ? <PrintLink url={`/invoice/${id}?party=agency`} small={small} icon="invoice">فاتورة باسم شركتك</PrintLink> : null}
       {visaFileId ? <PrintLink url={`/api/files/${visaFileId}`} image={!!visaMime && visaMime !== "application/pdf"} small={small} icon="visa">التأشيرة</PrintLink> : null}
     </span>
   );

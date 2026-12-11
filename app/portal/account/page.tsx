@@ -2,13 +2,16 @@ import { requireCustomer } from "@/lib/auth";
 import { PageHead } from "@/components/shell";
 import { Avatar, Field, Flash } from "@/components/ui";
 import { Submit } from "@/components/client";
-import { changePasswordAction, logoAction } from "@/app/actions/portal";
+import { agencyInvoiceAction, changePasswordAction, logoAction } from "@/app/actions/portal";
+import { invoiceCfgOf } from "@/lib/agency-invoice";
+import { getSettings } from "@/lib/settings";
 
 export const metadata = { title: "حسابي" };
 
 export default async function Account({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const u = await requireCustomer();
+  const inv = u.account.kind === "AGENCY" && (await getSettings()).agencyInvoiceOn ? invoiceCfgOf(u.account) : null;
   return (
     <>
       <PageHead title="حسابي" />
@@ -34,6 +37,33 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           </form>
           {u.account.logoFileId ? <form action={logoAction}><input type="hidden" name="op" value="remove" /><Submit size="sm" variant="ghost" confirm="تحذف الشعار؟">احذف الشعار</Submit></form> : null}
         </section>
+      ) : null}
+      {inv && u.isOwner ? (
+        <form action={agencyInvoiceAction} className="card stack" style={{ maxWidth: 720 }}>
+          <div>
+            <h2 style={{ margin: 0 }}>فاتورة باسم شركتك</h2>
+            <p className="caption" style={{ margin: "4px 0 0" }}>تطبع فاتورة لعميلك من أي طلب (زر «فاتورة باسم شركتك»)، بشعارك وبياناتك وسعرك أنت. سعر نُسُكَك ما يظهر فيها.</p>
+          </div>
+          <div className="grid g2">
+            <Field wide label="اسم الشركة في الفاتورة" name="name" required defaultValue={inv.name} />
+            <Field label="الهاتف" name="phone" ltr defaultValue={inv.phone} placeholder="+249…" />
+            <Field label="البريد" name="email" type="email" ltr defaultValue={inv.email} />
+            <Field label="العنوان" name="address" defaultValue={inv.address} placeholder="المدينة، الشارع" />
+            <Field label="الرقم الضريبي أو السجل التجاري" name="taxNo" ltr defaultValue={inv.taxNo} hint="اختياري." />
+          </div>
+          <fieldset className="nk-margin">
+            <legend className="nk-label">هامشك على سعر نُسُكَك</legend>
+            <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <label className="nk-radio"><input type="radio" name="marginType" value="pct" defaultChecked={inv.marginType === "pct"} /> نسبة %</label>
+              <label className="nk-radio"><input type="radio" name="marginType" value="fixed" defaultChecked={inv.marginType === "fixed"} /> مبلغ ثابت (بعملة الطلب)</label>
+              <input className="nk-input num" name="margin" inputMode="decimal" defaultValue={String(inv.margin)} style={{ maxWidth: 140 }} aria-label="قيمة الهامش" />
+            </div>
+            <span className="caption">مثال: طلب سعره في نُسُكَك 680 SAR وهامشك 10% ← الفاتورة 748 SAR. صفر = نفس السعر.</span>
+          </fieldset>
+          <Field label="ملاحظة أسفل الفاتورة" name="note" textarea defaultValue={inv.note} placeholder="مثلاً: شكراً لتعاملكم معنا · الأسعار تشمل الرسوم" />
+          {u.account.logoFileId ? null : <p className="caption">ارفع شعار وكالتك (فوق) عشان يظهر في الفاتورة.</p>}
+          <div><Submit>احفظ بيانات الفاتورة</Submit></div>
+        </form>
       ) : null}
       <form action={changePasswordAction} className="card" style={{ maxWidth: 720 }}>
         <h2>تغيير كلمة المرور</h2>

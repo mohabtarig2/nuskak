@@ -10,6 +10,7 @@ import { Button, Field, FileThumb, Flash, Notice, StatusBadge } from "@/componen
 import { PrintButton, Submit } from "@/components/client";
 import { RequestForm } from "@/components/request-form";
 import { PriceTag } from "@/components/price";
+import { getSettings } from "@/lib/settings";
 import { PrintMenu } from "@/components/print";
 import { SendMenu } from "@/components/send-menu";
 import { WatchBell } from "@/components/watch-bell";
@@ -31,6 +32,7 @@ const ACTIONS: Record<string, string> = {
 export default async function RequestDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const u = await requireCustomer("track");
+  const st = await getSettings();
   const r = await db.visaRequest.findFirst({
     where: { id, accountId: u.account.id, ...(can(u, "all_requests") ? {} : { createdById: u.id }) },
     include: { events: { orderBy: { createdAt: "asc" } }, extraFiles: { orderBy: { createdAt: "asc" } } },
@@ -65,7 +67,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
       <section className="card">
         <div className="card-head">
           <StatusBadge status={r.status} reason={["returned", "rejected", "cancelled"].includes(r.status) ? r.reason : null} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded} />
-          {can(u, "wallet") && r.salePrice ? <span className="row" style={{ gap: 8 }}><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} /><PrintMenu id={r.id} party="customer" small /></span> : null}
+          {can(u, "wallet") && r.salePrice ? <span className="row" style={{ gap: 8 }}><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} /><PrintMenu id={r.id} party={st.customerInvoiceOn ? "customer" : undefined} agency={u.account.kind === "AGENCY" && st.agencyInvoiceOn} small /></span> : null}
         </div>
         {r.status === "returned" ? (
           <Notice tone="warning" title="الطلب مُرجع للتعديل">

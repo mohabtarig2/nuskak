@@ -607,6 +607,8 @@ export async function settingsAction(fd: FormData) {
       ...(fd.has("visaExpiryRemindDays") ? { visaExpiryRemindDays: Math.max(0, Math.min(60, Math.round(n("visaExpiryRemindDays")) || 0)) } : {}),
       directCancelBeforeSupplier: fd.get("directCancelBeforeSupplier") === "on",
       manualDelivery: fd.get("manualDelivery") === "on",
+      customerInvoiceOn: fd.get("customerInvoiceOn") === "on",
+      agencyInvoiceOn: fd.get("agencyInvoiceOn") === "on",
       sdgLockHours: n("sdgLockHours") || 6,
       sdgStaleHours: n("sdgStaleHours") || 30,
       accountsWhatsapp: str(fd.get("accountsWhatsapp")),
