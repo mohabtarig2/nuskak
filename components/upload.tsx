@@ -293,6 +293,16 @@ export function PassportDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
     } catch { /* الصورة اختيارية هنا: يرفعها بنفسه */ }
   }
 
+  // تاريخ عدّله المستخدم بعد القراءة ← ما عاد «مقروءاً آلياً»
+  useEffect(() => {
+    const on = (e: Event) => {
+      const k = (e as CustomEvent<string>).detail;
+      setRead((r) => (r.status === "ok" ? { ...r, filled: r.filled.filter((x) => x !== k) } : r));
+    };
+    window.addEventListener("nk:field-manual", on);
+    return () => window.removeEventListener("nk:field-manual", on);
+  }, []);
+
   async function onUploaded(f: { id: string; mime: string }) {
     window.dispatchEvent(new CustomEvent("nk:passport", { detail: f }));
     if (f.mime !== "application/pdf") fillPhoto(f.id);
@@ -319,6 +329,8 @@ export function PassportDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
         if ((r.unsure as string[]).includes(k)) wrap?.classList.add("is-unsure");
         filled.push(k);
       }
+      // بطاقات التواريخ تحتاج المصدر (MRZ أو نص الصفحة) وما لم يتطابق رقم تحققه
+      window.dispatchEvent(new CustomEvent("nk:passport-read", { detail: { fields: r.fields, unsure: r.unsure } }));
       setRead({ status: "ok", filled, unsure: (r.unsure as string[]).filter((k) => filled.includes(k)), skipped });
     } catch {
       setRead({ status: "fail", msg: "تعذّرت القراءة التلقائية. أدخل البيانات يدوياً." });

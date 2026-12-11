@@ -28,9 +28,9 @@ function parsePasted(text: string) {
   return null;
 }
 
-const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+export const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 
-function judge(d: string, m: string, y: string, check?: DateCheck): { iso: string; error?: string; warn?: string; ok?: string } {
+export function judge(d: string, m: string, y: string, check?: DateCheck): { iso: string; error?: string; warn?: string; ok?: string } {
   if (!d && !m && !y) return { iso: "" };
   if (!d || !m || y.length !== 4) return { iso: "", error: "أكمل اليوم والشهر والسنة (السنة 4 أرقام)." };
   const dd = Number(d), mm = Number(m), yy = Number(y);
@@ -54,6 +54,8 @@ function judge(d: string, m: string, y: string, check?: DateCheck): { iso: strin
 export function DateParts(p: {
   id: string; name: string; defaultValue?: string | null; required?: boolean; disabled?: boolean;
   check?: DateCheck; describedBy?: string; invalid?: boolean; compact?: boolean;
+  /** يُستدعى كلما تغيّر التاريخ الكامل (فارغ لو ناقص) */
+  onValue?: (iso: string) => void;
 }) {
   const [v, setV] = useState(() => split(p.defaultValue));
   const refs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
@@ -69,6 +71,8 @@ export function DateParts(p: {
     el.addEventListener("nk:set", on);
     return () => el.removeEventListener("nk:set", on);
   }, []);
+
+  useEffect(() => { p.onValue?.(r.iso); }, [r.iso]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // منع الإرسال: تاريخ ناقص/غلط، جواز منتهي، أو حقل إلزامي فارغ
   useEffect(() => {

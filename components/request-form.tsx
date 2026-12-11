@@ -7,8 +7,11 @@ import { isoDate } from "@/lib/format";
 import { MARITAL } from "@/lib/options";
 import { ContactFields } from "./contact-fields";
 import { FormGuard } from "./form-guard";
+import { PassportDates } from "./passport-dates";
 
 type Mode = "new" | "draft" | "returned";
+
+const DATE_KEYS = ["birthDate", "passportIssuedAt", "passportExpiry"] as const;
 
 const GENDERS = [{ value: "M", label: "ذكر" }, { value: "F", label: "أنثى" }];
 
@@ -66,12 +69,11 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
           <Field label="رقم الجواز" name="passportNo" ltr star defaultValue={d("passportNo")} disabled={dis("passportNo")} flag={flag("passportNo")} hint="أحرف وأرقام فقط." autoComplete="off" />
           <Field label="الجنسية" name="nationality" star defaultValue={d("nationality") ?? enabled[0]?.code} disabled={mode === "returned"}
             search options={enabled.map((n) => ({ value: n.code, label: n.nameAr, hint: n.code }))} />
-          <Field label="تاريخ الميلاد" name="birthDate" type="date" parts="birth" ltr star defaultValue={d("birthDate")} disabled={dis("birthDate")} flag={flag("birthDate")} />
           <Field label="الجنس" name="gender" star defaultValue={d("gender")} disabled={dis("gender")} flag={flag("gender")} options={GENDERS} />
           <Field label="مكان الميلاد" name="birthPlace" star defaultValue={d("birthPlace")} disabled={dis("birthPlace")} flag={flag("birthPlace")} />
           <Field label="جهة الإصدار" name="issuer" star defaultValue={d("issuer")} disabled={dis("issuer")} flag={flag("issuer")} />
-          <Field label="تاريخ إصدار الجواز" name="passportIssuedAt" type="date" parts="issue" ltr star defaultValue={d("passportIssuedAt")} disabled={dis("passportIssuedAt")} flag={flag("passportIssuedAt")} />
-          <Field label="تاريخ انتهاء الجواز" name="passportExpiry" type="date" parts="expiry" ltr star defaultValue={d("passportExpiry")} disabled={dis("passportExpiry")} flag={flag("passportExpiry")} />
+          <PassportDates values={{ birthDate: d("birthDate"), passportIssuedAt: d("passportIssuedAt"), passportExpiry: d("passportExpiry") }}
+            sources={(r?.fieldSources ?? undefined) as Record<string, string> | undefined} editable={DATE_KEYS.filter(editable)} flagged={DATE_KEYS.filter(flag)} />
         </div>
         </div>
       </section>
