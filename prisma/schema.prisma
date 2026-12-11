@@ -45,10 +45,11 @@ model Account {
   // المورّد
   supplierLink   SupplierLink @default(PORTAL)
   apiConfig      String?      // بيانات الربط (تُحفظ مشفّرة لاحقاً) — للأدمن فقط
-  // الإشعارات الخارجية (واتساب/إيميل): الافتراضي مقفول
-  notifyScope    NotifyScope  @default(none)
-  notifyLevel    NotifyLevel  @default(final)
-  notifyChannels String[]     @default([])
+  // الإشعارات الخارجية (واتساب/إيميل): مفعّلة افتراضياً على القناتين، والعميل يخصّصها
+  notifyScope    NotifyScope  @default(all)
+  notifyLevel    NotifyLevel  @default(every)
+  notifyChannels String[]     @default(["email", "whatsapp"])
+  notifyMuted    String[]     @default([]) // أحداث أوقفها العميل بنفسه
   notifyWhatsapp String?
   notifyEmail    String?
   createdAt      DateTime     @default(now())

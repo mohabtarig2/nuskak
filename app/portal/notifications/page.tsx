@@ -1,7 +1,7 @@
-import { BellOff, BellRing, Layers, ListChecks, Mail, MessageCircle, ScanLine, X } from "lucide-react";
+import { BellOff, BellRing, Layers, Mail, MessageCircle, ScanLine, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireCustomer } from "@/lib/auth";
-import { activeChannels, EVENTS, getIntegrations } from "@/lib/integrations";
+import { activeChannels, CUSTOMER_EVENTS, customerChannels, getIntegrations } from "@/lib/integrations";
 import { PageHead } from "@/components/shell";
 import { Field, Flash } from "@/components/ui";
 import { Submit } from "@/components/client";
@@ -19,7 +19,8 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
     db.watchedPassport.findMany({ where: { accountId: u.account.id }, orderBy: { createdAt: "desc" } }),
   ]);
   const channels = activeChannels(cfg);
-  const events = EVENTS.filter((e) => cfg.notify.events[e.key]);
+  // الأحداث اللي الإدارة فاتحاها للعملاء: العميل يختار منها اللي عايزه
+  const events = CUSTOMER_EVENTS.filter((e) => customerChannels(cfg.notify, e.key).length > 0);
   const names = watched.length
     ? Object.fromEntries((await db.visaRequest.findMany({ where: { accountId: u.account.id, passportNo: { in: watched.map((w) => w.passportNo) } }, select: { passportNo: true, fullName: true }, orderBy: { createdAt: "desc" } })).map((r) => [r.passportNo, r.fullName]))
     : {};
@@ -28,10 +29,6 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
     { v: "none", icon: BellOff, t: "مقفولة", d: "ما يوصلك شي خارج المنصة" },
     { v: "selected", icon: ScanLine, t: "جوازات محددة", d: "تختار الجوازات اللي تتابعها" },
     { v: "all", icon: Layers, t: "كل التأشيرات", d: "كل طلب في الحساب" },
-  ];
-  const LEVELS = [
-    { v: "final", icon: ListChecks, t: "النتيجة فقط", d: "صدرت · رجعت للتعديل · رُفضت · أُلغيت" },
-    { v: "every", icon: BellRing, t: "حالة بحالة", d: "كل تحديث على الطلب" },
   ];
 
   return (
@@ -55,16 +52,17 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
             ))}
           </div>
 
-          <h2 style={{ marginTop: 8 }}>نوع الإشعارات</h2>
-          <div className="nk-choice-grid is-2">
-            {LEVELS.map((s) => (
-              <label key={s.v} className="nk-opt">
-                <input type="radio" name="level" value={s.v} defaultChecked={acc.notifyLevel === s.v} />
-                <s.icon size={22} aria-hidden /><b>{s.t}</b><span className="caption">{s.d}</span>
+          <h2 style={{ marginTop: 8 }}>الإشعارات اللي تصلك</h2>
+          <p className="caption" style={{ margin: 0 }}>شيل العلامة من أي حدث ما عايز يوصلك.</p>
+          <div className="nk-ev-list">
+            {events.map((e) => (
+              <label key={e.key} className="nk-ev">
+                <input type="checkbox" name={`ev_${e.key}`} defaultChecked={!acc.notifyMuted.includes(e.key) && (acc.notifyLevel === "every" || e.final)} />
+                <span><b>{e.label}</b>{e.hint ? <span className="caption"> · {e.hint}</span> : null}</span>
               </label>
             ))}
+            <input type="hidden" name="evs" value={events.map((e) => e.key).join(",")} />
           </div>
-          {events.length ? <p className="caption">الحالات المتاحة: {events.map((e) => e.label).join(" · ")}</p> : null}
 
           <h2 style={{ marginTop: 8 }}>القنوات</h2>
           <div className="nk-choice-grid is-2">

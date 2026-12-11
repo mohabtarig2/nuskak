@@ -288,7 +288,9 @@ export async function notifySettingsAction(fd: FormData) {
   const { waNumber } = await import("@/lib/channels");
   await run("/portal/notifications", async () => {
     const scope = str(fd.get("scope"));
-    const level = str(fd.get("level"));
+    // الأحداث المعروضة في الصفحة: غير المعلَّم منها يتوقف
+    const shown = str(fd.get("evs")).split(",").filter(Boolean);
+    const muted = shown.filter((k) => fd.get(`ev_${k}`) !== "on");
     const channels = ["whatsapp", "email"].filter((c) => fd.get(`ch_${c}`) === "on");
     const em = str(fd.get("notifyEmail")).toLowerCase();
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) throw new RuleError("البريد غير صحيح.");
@@ -299,7 +301,8 @@ export async function notifySettingsAction(fd: FormData) {
       where: { id: u.account.id },
       data: {
         notifyScope: scope === "all" || scope === "selected" ? scope : "none",
-        notifyLevel: level === "every" ? "every" : "final",
+        notifyLevel: "every",
+        notifyMuted: muted,
         notifyChannels: channels,
         notifyWhatsapp: null,
         notifyEmail: em || null,

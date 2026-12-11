@@ -1065,3 +1065,9 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .nk-pdate-src.is-manual { background: var(--surface); color: var(--ink-muted); }
 .nk-pdate-ok { width: 18px; height: 18px; border-radius: 50%; background: #2F6B4A; color: #fff; display: inline-grid; place-items: center; flex: none; }
 .nk-pdate.is-good .nk-date .nk-input { border-color: #2F6B4A; }
+
+/* ── اختيار أحداث الإشعارات عند العميل ── */
+.nk-ev-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.nk-ev { display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--surface-field, #fff); cursor: pointer; }
+.nk-ev:has(input:checked) { border-color: var(--gold); background: #FBF4E6; }
+.nk-ev input { margin-top: 3px; accent-color: var(--gold); width: 17px; height: 17px; flex: none; }

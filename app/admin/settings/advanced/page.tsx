@@ -10,6 +10,7 @@ import { Submit } from "@/components/client";
 import { WhatsappConnect } from "@/components/whatsapp-connect";
 import { EmailPreview } from "@/components/email-preview";
 import { advancedAction } from "@/app/actions/admin";
+import { adminRecipients } from "@/lib/notify";
 
 export const metadata = { title: "الإعدادات المتقدمة" };
 
@@ -155,6 +156,7 @@ async function Section({ tab, c }: { tab: string; c: C }) {
   }
 
   if (tab === "notify") {
+    const alertTo = await adminRecipients(await getIntegrations());
     return (
       <>
         <p className="caption">تحكّم في كل حدث وكل قناة. <b>«الكل»</b> = كل الأحداث تصل على كل القنوات المفعّلة. <b>«تخصيص»</b> = تختار من الجدول القنوات لكل حدث. القناة لازم تكون مربوطة ومفعّلة (تبويب واتساب / البريد) عشان ترسل.</p>
@@ -184,8 +186,8 @@ async function Section({ tab, c }: { tab: string; c: C }) {
           <Hidden op="admin_alerts" />
           <h3>تنبيهات الإدارة (ليك إنت)</h3>
           <div className="grid g2">
-            <Field label="بريد المدير" name="email" type="email" ltr defaultValue={c.admin.email} placeholder="you@example.com" hint="ممكن يكون بريدك الشخصي أو أي صندوق في nuskak.com." />
-            <Field label="واتساب المدير" name="whatsapp" type="tel" ltr defaultValue={c.admin.whatsapp} placeholder="+249912345678" hint="مع رمز الدولة. يُرسل من رقم المنصة المربوط." />
+            <Field label="بريد المدير" name="email" type="email" ltr defaultValue={c.admin.email} placeholder={alertTo.emails[0] ?? "you@example.com"} hint="فاضي = بريد حسابات المدراء." />
+            <Field label="واتساب المدير" name="whatsapp" type="tel" ltr defaultValue={c.admin.whatsapp} placeholder="+249912345678" hint="مع رمز الدولة. فاضي = جوال حسابات المدراء." />
           </div>
           <ModeSwitch name="mode" value={c.admin.mode ?? "custom"} />
           <div className="tbl-wrap"><table className="tbl nk-matrix">
@@ -200,7 +202,7 @@ async function Section({ tab, c }: { tab: string; c: C }) {
               );
             })}</tbody>
           </table></div>
-          {!c.admin.email && !c.admin.whatsapp ? <p className="caption">ما في بريد أو واتساب للمدير بعد، فالتنبيهات بتظهر داخل المنصة بس.</p> : null}
+          <p className="caption">التنبيهات تصل حالياً إلى: {alertTo.emails.length ? <span className="ltr">{alertTo.emails.join("، ")}</span> : "لا بريد"} · {alertTo.phones.length ? <span className="num ltr">{alertTo.phones.map((p) => "+" + p).join("، ")}</span> : "لا واتساب (أضف جوالاً لحسابك أو اكتبه هنا)"}</p>
           <div><Submit>احفظ تنبيهات الإدارة</Submit></div>
         </form>
       </>

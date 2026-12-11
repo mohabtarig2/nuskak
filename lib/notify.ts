@@ -102,7 +102,7 @@ export async function queueNotify(tx: Tx, requestId: string, key: string, extra?
 
   const a = r.account;
   const allowed = customerChannels(cfg.notify, key);
-  const wanted = allowed.length > 0 && a.notifyScope !== "none" && (a.notifyLevel === "every" || FINAL_EVENTS.has(key));
+  const wanted = allowed.length > 0 && a.notifyScope !== "none" && (a.notifyLevel === "every" || FINAL_EVENTS.has(key)) && !a.notifyMuted.includes(key);
   const watched = wanted && a.notifyScope === "selected"
     ? !!(await tx.watchedPassport.findUnique({ where: { accountId_passportNo: { accountId: a.id, passportNo: normPassport(r.passportNo) } } }))
     : true;
@@ -136,6 +136,19 @@ async function visaFile(requestId: string | null): Promise<Attachment | null> {
 const MAX_TRIES = 4;
 
 /**
+ * من يستلم تنبيهات الإدارة: البريد والواتساب المكتوبين في الإعدادات،
+ * ولو فاضيين ← بريد وجوال حسابات المدراء النشطة (عشان التنبيهات ما تضيع).
+ */
+export async function adminRecipients(cfg: Integrations, tx: Tx | typeof db = db) {
+  const admins = !cfg.admin.email || !cfg.admin.whatsapp
+    ? await tx.user.findMany({ where: { role: "ADMIN", active: true }, select: { email: true, phone: true } })
+    : [];
+  const emails = cfg.admin.email ? [cfg.admin.email] : admins.map((a) => a.email).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !e.endsWith("@example.com"));
+  const phones = (cfg.admin.whatsapp ? [cfg.admin.whatsapp] : admins.map((a) => a.phone)).map((p) => waNumber(p)).filter((p): p is string => !!p);
+  return { emails: [...new Set(emails)], phones: [...new Set(phones)] };
+}
+
+/**
  * تنبيه للمدير: داخل المنصة دائماً، وبالبريد والواتساب حسب «تنبيهات الإدارة» في الإعدادات المتقدمة.
  * lines: أسطر "العنوان: القيمة" تظهر جدولاً في البريد.
  */
@@ -146,12 +159,12 @@ export async function notifyAdmin(key: string, title: string, lines: string[], l
   const on = activeChannels(cfg);
   const rows: Prisma.OutboxMessageCreateManyInput[] = [];
   const event = `admin_${key}`;
-  if (on.includes("email") && chs.includes("email") && cfg.admin.email) {
-    rows.push({ channel: "email", recipient: cfg.admin.email, subject: title, body: lines.join("\n"), link, event });
+  const to = await adminRecipients(cfg, tx);
+  if (on.includes("email") && chs.includes("email")) {
+    for (const em of to.emails) rows.push({ channel: "email", recipient: em, subject: title, body: lines.join("\n"), link, event });
   }
-  const wa = waNumber(cfg.admin.whatsapp);
-  if (on.includes("whatsapp") && chs.includes("whatsapp") && wa) {
-    rows.push({ channel: "whatsapp", recipient: wa, body: `*نُسُكَك | ${title}*\n\n${lines.join("\n")}\n\n${BASE()}${link}`, event });
+  if (on.includes("whatsapp") && chs.includes("whatsapp")) {
+    for (const wa of to.phones) rows.push({ channel: "whatsapp", recipient: wa, body: `*نُسُكَك | ${title}*\n\n${lines.join("\n")}\n\n${BASE()}${link}`, event });
   }
   if (rows.length) {
     await tx.outboxMessage.createMany({ data: rows });
@@ -172,6 +185,7 @@ export async function notifyAccount(accountId: string, key: string, title: strin
   const on = activeChannels(cfg);
   const mine = (a.notifyChannels.length ? a.notifyChannels : ["email"]) as Channel[];
   const rows: Prisma.OutboxMessageCreateManyInput[] = [];
+  if (a.notifyMuted.includes(key)) return;
   for (const ch of mine) {
     if (!on.includes(ch) || !allowed.includes(ch)) continue;
     const to = ch === "whatsapp" ? a.phone : a.notifyEmail || a.email;

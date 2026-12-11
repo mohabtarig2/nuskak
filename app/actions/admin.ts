@@ -445,7 +445,7 @@ export async function createAccountAction(fd: FormData) {
         country: str(fd.get("country")) || null, city: str(fd.get("city")) || null,
         agencyType: kind === "AGENCY" ? (str(fd.get("agencyType")) === "COMPANY" ? "COMPANY" : "FREELANCER") : null,
         // الوكيل الجديد تصله إشعارات طلباته بالبريد من أول يوم (يقدر يغيّرها من إعدادات الإشعارات)
-        ...(kind === "AGENCY" ? { notifyScope: "all" as const, notifyLevel: "every" as const, notifyChannels: ["email"], notifyEmail: email } : {}),
+        ...(kind === "AGENCY" ? { notifyScope: "all" as const, notifyLevel: "every" as const, notifyChannels: ["email", "whatsapp"], notifyEmail: email } : {}),
         users: { create: { email, name: userName, phone: readPhone(fd.get("phone")), isOwner: true, passwordHash: await hashPassword(pw) } },
       },
     });
