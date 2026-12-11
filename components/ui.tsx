@@ -25,6 +25,8 @@ export function Button({ variant = "secondary", size = "md", block, href, childr
 
 type Opt = string | { value: string; label: string; hint?: string };
 type FieldProps = {
+  /** جوال محلي (مثل جوال الضامن السعودي): خانة عادية بدون قائمة رمز الدولة */
+  local?: boolean;
   /** يأخذ عرض الصف كاملاً داخل الشبكة */
   wide?: boolean;
   label: string;
@@ -64,7 +66,9 @@ export function Field(p: FieldProps) {
   };
   let control: ReactNode;
   // كل حقول التاريخ: يوم / شهر / سنة في خانات منفصلة (parts يضيف فحص المعنى: ميلاد، إصدار، انتهاء)
-  if (p.type === "date") {
+  if (p.type === "tel" && !p.local) {
+    control = <PhoneInput id={id} name={p.name} required={p.required || p.star} disabled={p.disabled} defaultValue={p.defaultValue == null ? null : String(p.defaultValue)} describedBy={desc} invalid={!!p.error} />;
+  } else if (p.type === "date") {
     control = (
       <DateParts id={id} name={p.name} defaultValue={p.defaultValue == null ? null : String(p.defaultValue)} required={p.required}
         disabled={p.disabled} check={p.parts === true ? undefined : p.parts} describedBy={desc} invalid={!!p.error} />
@@ -128,6 +132,7 @@ export function Flash({ sp }: { sp: Record<string, string | string[] | undefined
 }
 
 // ── StatusBadge: التسمية تختلف حسب البوابة ──
+import { PhoneInput } from "./phone-input";
 import { CUSTOMER_TONE, STATUS, type Aud } from "@/lib/status";
 export { statusLabel, STATUS_KEYS } from "@/lib/status";
 

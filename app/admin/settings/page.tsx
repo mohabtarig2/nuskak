@@ -5,6 +5,8 @@ import { requireAdmin } from "@/lib/auth";
 import { PageHead } from "@/components/shell";
 import { Field, Flash } from "@/components/ui";
 import { Submit } from "@/components/client";
+import { ActionDialog } from "@/components/action-dialog";
+import { UserPlus } from "lucide-react";
 import { adminPasswordAction, adminUserAction, nationalityAction, pilgrimsAction, settingsAction } from "@/app/actions/admin";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
@@ -81,15 +83,14 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               {a.id !== me.id ? <Submit variant="ghost" size="sm">{a.active ? "عطّل" : "فعّل"}</Submit> : <span className="caption">أنت</span>}
             </form>
           ))}
-          <details className="box">
-            <summary>أضف مشرفاً</summary>
+          <div><ActionDialog label="أضف مشرفاً" icon={<UserPlus size={16} aria-hidden />}>
             <form action={adminUserAction} className="stack">
               <input type="hidden" name="op" value="add" />
               <Field label="الاسم" name="name" required />
               <Field label="البريد" name="email" type="email" required ltr />
               <div><Submit variant="secondary" size="sm">أضف</Submit></div>
             </form>
-          </details>
+          </ActionDialog></div>
         </section>
 
         <section className="card stack">

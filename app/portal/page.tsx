@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { intlPhone } from "@/lib/phone";
 import { can, requireCustomer } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { balances } from "@/lib/wallet";
@@ -14,7 +15,8 @@ export const metadata = { title: "الرئيسية" };
 export default async function PortalHome({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const u = await requireCustomer();
-  if (u.account.kind === "PILGRIM" && !u.phone) redirect("/portal/phone");
+  // رقم بدون رمز دولة: الرسائل كانت بتمشي لرقم غلط، فنطلب تصحيحه
+  if (u.account.kind === "PILGRIM" && (!u.phone || intlPhone(u.phone) === false)) redirect("/portal/phone");
   const acc = u.account;
   const scope = { accountId: acc.id, ...(can(u, "all_requests") ? {} : { createdById: u.id }) };
   const [bals, recent, notes, counts] = await Promise.all([

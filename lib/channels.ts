@@ -1,6 +1,7 @@
 import "server-only";
 import nodemailer from "nodemailer";
 import type { EmailCfg, WebhookCfg, WhatsappCfg } from "./integrations";
+import { intlPhone, matchCode } from "./phone";
 import { renderEmail, renderText, type MailContent } from "./email-template";
 
 export class ChannelError extends Error {}
@@ -10,11 +11,17 @@ export type Attachment = { name: string; mime: string; data: Buffer };
 // ─── واتساب (Evolution API) ──────────────────────────
 
 /** رقم واتساب بالصيغة الدولية: أرقام فقط بدون 00 أو + */
+/**
+ * رقم واتساب للإرسال (أرقام بدون +). لازم يكون فيه رمز دولة صريح (+ أو 00)،
+ * أو أرقام تبدأ برمز دولة معروف بطول دولي كامل (أرقام قديمة محفوظة بدون +).
+ * رقم محلي زي 912345678 ما بنرسل ليهو — كان بيمشي لرقم غلط.
+ */
 export function waNumber(v: string | null | undefined) {
-  let d = String(v ?? "").replace(/[^\d+]/g, "");
-  d = d.replace(/^\+/, "").replace(/^00/, "");
-  if (!d || d.startsWith("0") || d.length < 9 || d.length > 15) return null;
-  return d;
+  const p = intlPhone(v);
+  if (p) return p.slice(1);
+  const d = String(v ?? "").replace(/\D/g, "");
+  if (d.length >= 11 && d.length <= 15 && !d.startsWith("0") && matchCode(d)) return d;
+  return null;
 }
 
 async function evo<T = unknown>(cfg: WhatsappCfg, path: string, init?: { method?: string; body?: unknown; timeout?: number }): Promise<T> {

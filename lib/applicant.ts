@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { RETURNABLE_FIELDS, RuleError } from "./requests";
 import { takeFile } from "./files";
+import { intlPhone, PHONE_ERROR } from "./phone";
 import { parseDate, str } from "./format";
 
 /**
@@ -51,6 +52,11 @@ export async function readApplicant(fd: FormData, ownerId: string | null, allowe
     if (id) data.guarantorIdFileId = id;
   }
   if (fd.has("clientMark")) data.clientMark = str(fd.get("clientMark")).slice(0, 80) || null;
+  if (data.phone) {
+    const p = intlPhone(data.phone);
+    if (p === false) { bad("رقم هاتف المتقدم: " + PHONE_ERROR); if (issues) delete data.phone; }
+    else data.phone = p;
+  }
   if (data.passportNo !== undefined && data.passportNo && !/^[A-Z0-9]{5,15}$/.test(String(data.passportNo))) { bad("رقم الجواز: من 5 إلى 15 حرفاً ورقماً لاتينياً."); if (issues) delete data.passportNo; }
   if (data.fullName !== undefined && data.fullName && !/^[A-Z' -]+$/.test(String(data.fullName))) { bad("الاسم الكامل بالأحرف اللاتينية كما في الجواز."); if (issues) delete data.fullName; }
   return data;

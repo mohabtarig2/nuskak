@@ -1,6 +1,8 @@
 import { FileUp, Paperclip } from "lucide-react";
 import type { RequestFile } from "@prisma/client";
 import { dateTime } from "@/lib/format";
+import { ActionBar, ActionDialog } from "./action-dialog";
+import { FilePlus2 } from "lucide-react";
 import { Submit } from "./client";
 
 const WHO: Record<string, string> = { admin: "نُسُكَك", customer: "العميل", supplier: "المورّد" };
@@ -64,28 +66,27 @@ export function ExtraFiles({ id, rows, action, who, open = true }: {
       ) : !pending.length ? <p className="caption">ما في ملفات إضافية.</p> : null}
 
       {open ? (
-        <details className="box">
-          <summary>ارفع ملفاً إضافياً</summary>
-          <form action={action} className="nk-xf-new">
+        <ActionBar>
+        <ActionDialog label="ارفع ملفاً إضافياً" icon={<FileUp size={16} aria-hidden />}>
+          <form action={action} className="stack">
             <input type="hidden" name="id" value={id} />
             <input className="nk-input" name="label" required maxLength={80} placeholder="اسم الملف — مثال: كشف حساب بنكي" />
             <input type="file" name="file" required accept="image/jpeg,image/png,image/webp,application/pdf" className="nk-input" />
-            <div><Submit size="sm"><FileUp size={15} aria-hidden />ارفع</Submit></div>
+            <div><Submit><FileUp size={15} aria-hidden />ارفع</Submit></div>
           </form>
-        </details>
-      ) : null}
-
-      {who === "admin" && open ? (
-        <details className="box">
-          <summary>اطلب ملفاً من العميل</summary>
-          <form action={action} className="nk-xf-new">
+        </ActionDialog>
+      {who === "admin" ? (
+        <ActionDialog label="اطلب ملفاً من العميل" icon={<FilePlus2 size={16} aria-hidden />}>
+          <form action={action} className="stack">
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="op" value="ask" />
             <input className="nk-input" name="label" required maxLength={80} placeholder="الملف المطلوب — مثال: صورة الإقامة" />
             <input className="nk-input" name="note" maxLength={300} placeholder="ملاحظة للعميل (اختياري)" />
-            <div><Submit size="sm">أرسل الطلب للعميل</Submit></div>
+            <div><Submit>أرسل الطلب للعميل</Submit></div>
           </form>
-        </details>
+        </ActionDialog>
+      ) : null}
+        </ActionBar>
       ) : null}
     </section>
   );

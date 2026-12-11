@@ -10,6 +10,9 @@ import { Button, Empty, Field, Flash, Notice, WalletBalance, Avatar } from "@/co
 import { Submit } from "@/components/client";
 import { LedgerTable } from "@/components/ledger";
 import { AdminRequestTable, REQ_INCLUDE } from "@/components/admin";
+import { ActionDialog } from "@/components/action-dialog";
+import { HandCoins, UserPlus } from "lucide-react";
+import { waNumber } from "@/lib/channels";
 import { accountAction, priceAction } from "@/app/actions/admin";
 
 const LINKS = { PORTAL: "البوابة", NUSKAK_API: "API نُسُكَك القياسي (لاحقاً)", CUSTOM_API: "API مخصّص بموصِّل (لاحقاً)" };
@@ -55,6 +58,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
         <Button href={supplier ? "/admin/suppliers" : a.kind === "PILGRIM" ? "/admin/accounts?k=pilgrim" : "/admin/accounts"} variant="ghost">الرجوع</Button>
       </PageHead>
       <Flash sp={sp} />
+      {a.phone && !waNumber(a.phone) ? <Notice tone="warning" title="رقم الواتساب بدون رمز دولة">الرقم <span dir="ltr">{a.phone}</span> ما فيه رمز الدولة، فرسائل واتساب لهذا الحساب ما بتترسل. عدّله من «بيانات الحساب» واختر الدولة.</Notice> : null}
       {!a.active ? <Notice tone="danger" title="الحساب معطّل">{a.disabledReason}. لا يقدر هو أو موظفوه يدخلون. الطلبات القائمة تكمل عادي.</Notice> : null}
 
       <div className="cols">
@@ -78,8 +82,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
             <section className="card stack">
               <h2>المحفظة</h2>
               <WalletBalance balances={bal} />
-              <details className="box">
-                <summary>تعويض أو تسوية يدوية</summary>
+              <div><ActionDialog label="تعويض أو تسوية يدوية" icon={<HandCoins size={16} aria-hidden />}>
                 <form action={accountAction} className="stack">
                   <Op id={a.id} op="adjust" back={back} />
                   <div className="grid g3">
@@ -90,7 +93,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                   <Field label="السبب" name="reason" required hint="يظهر في كشف حساب العميل." />
                   <div><Submit variant="secondary" confirm="تسجّل الحركة على المحفظة؟">سجّل</Submit></div>
                 </form>
-              </details>
+              </ActionDialog></div>
               <h3>كشف الحساب</h3>
               <LedgerTable rows={ledger} />
             </section>
@@ -109,7 +112,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
               <Op id={a.id} op="info" back={back} />
               <Field label="الاسم" name="name" defaultValue={a.name} />
               <Field label="البريد" name="email" defaultValue={a.email} ltr />
-              <Field label="الهاتف" name="phone" defaultValue={a.phone} ltr />
+              <Field label="الهاتف (واتساب)" name="phone" type="tel" defaultValue={a.phone} />
               <Field label="الدولة" name="country" defaultValue={a.country} />
               <Field label="المدينة" name="city" defaultValue={a.city} />
               <div><Submit variant="secondary" size="sm">احفظ</Submit></div>
@@ -209,16 +212,15 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                 </div>
               </div>
             ))}
-            <details className="box">
-              <summary>أضف مستخدماً</summary>
+            <div><ActionDialog label="أضف مستخدماً" icon={<UserPlus size={16} aria-hidden />}>
               <form action={accountAction} className="stack">
                 <Op id={a.id} op="add_user" back={back} />
                 <Field label="الاسم" name="name" required />
                 <Field label="البريد" name="email" type="email" required ltr />
-                <Field label="الهاتف" name="phone" ltr />
+                <Field label="الهاتف (واتساب)" name="phone" type="tel" />
                 <div><Submit variant="secondary" size="sm">أضف</Submit></div>
               </form>
-            </details>
+            </ActionDialog></div>
           </section>
 
           {a.bankDetails.length ? (

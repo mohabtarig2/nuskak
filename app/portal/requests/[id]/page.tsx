@@ -18,6 +18,8 @@ import { DocChecks } from "@/components/doc-checks";
 import { ClientMark } from "@/components/client-mark";
 import { clientMarkAction, extraFileAction, reopenDraftAction, requestCancelAction, updateRequestAction } from "@/app/actions/portal";
 import { ExtraFiles } from "@/components/extra-files";
+import { ActionBar, ActionDialog } from "@/components/action-dialog";
+import { Ban } from "lucide-react";
 import { statusLabel } from "@/components/ui";
 
 const ACTIONS: Record<string, string> = {
@@ -144,17 +146,16 @@ export default async function RequestDetail({ params, searchParams }: { params: 
       {r.status !== "draft" && (r.extraFiles.length || r.status !== "cancelled") ? <ExtraFiles id={r.id} rows={r.extraFiles} action={extraFileAction} who="customer" open={r.status !== "cancelled"} /> : null}
 
       {canCancel && can(u, "track") ? (
-        <details className="box">
-          <summary>{r.status === "draft" ? "احذف المسودة" : "اطلب إلغاء الطلب"}</summary>
-          <div>
+        <ActionBar>
+          <ActionDialog variant="danger" label={r.status === "draft" ? "احذف المسودة" : "اطلب إلغاء الطلب"} icon={<Ban size={16} aria-hidden />}>
             <form action={requestCancelAction} className="stack">
               <input type="hidden" name="id" value={r.id} />
               {r.status !== "draft" ? <Field label="سبب الإلغاء" name="reason" textarea required /> : <input type="hidden" name="reason" value="حذف مسودة" />}
               <p className="caption">{r.status === "draft" ? "المسودة تُحذف نهائياً." : "قبل التحويل للمورّد يرجع المبلغ كاملاً لمحفظتك بعد اعتماد الإدارة. بعد الدخول في نظام العمرة لا يمكن الإلغاء."}</p>
-              <div><Submit variant="danger" confirm={r.status === "draft" ? "تحذف المسودة؟" : "ترسل طلب الإلغاء؟"}>{r.status === "draft" ? "احذف المسودة" : "أرسل طلب الإلغاء"}</Submit></div>
+              <div><Submit variant="danger" confirm={r.status === "draft" ? "تحذف المسودة نهائياً؟" : undefined}>{r.status === "draft" ? "احذف المسودة" : "أرسل طلب الإلغاء"}</Submit></div>
             </form>
-          </div>
-        </details>
+          </ActionDialog>
+        </ActionBar>
       ) : null}
     </>
   );

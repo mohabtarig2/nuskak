@@ -9,6 +9,8 @@ import { str } from "@/lib/format";
 import { consumeReset, findValidReset, peekReset, requestPasswordReset } from "@/lib/password-reset";
 import { joinClosed, registerClosed } from "@/lib/settings";
 import { joinAck, notifyAdmin } from "@/lib/notify";
+import { readPhone } from "@/lib/phone-rule";
+import { intlPhone } from "@/lib/phone";
 import { logActivity } from "@/lib/activity";
 
 export async function logoutAction() {
@@ -43,10 +45,11 @@ export async function registerAction(fd: FormData) {
     const closed = await registerClosed();
     if (closed) throw new RuleError(closed);
     if (!name || !email || !phone) throw new RuleError("الاسم والبريد ورقم الهاتف مطلوبة.");
+    const ph = readPhone(phone, true);
     if (password.length < 8) throw new RuleError("كلمة المرور 8 أحرف على الأقل.");
     if (await db.user.findUnique({ where: { email } })) throw new RuleError("هذا البريد مسجّل. سجّل الدخول.");
     const acc = await db.account.create({
-      data: { kind: "PILGRIM", name, email, phone, users: { create: { email, name, phone, passwordHash: await hashPassword(password), isOwner: true } } },
+      data: { kind: "PILGRIM", name, email, phone: ph, users: { create: { email, name, phone: ph, passwordHash: await hashPassword(password), isOwner: true } } },
       include: { users: true },
     });
     await createSession(acc.users[0].id);
@@ -60,11 +63,15 @@ export async function savePhoneAction(fd: FormData) {
   if (!u) redirect("/login");
   const phone = str(fd.get("phone"));
   await run("/portal/phone", async () => {
-    if (phone.length < 8) throw new RuleError("اكتب رقم هاتف صحيح مع رمز الدولة.");
-    await db.user.update({ where: { id: u.id }, data: { phone } });
+    const ph = readPhone(phone, true);
+    await db.user.update({ where: { id: u.id }, data: { phone: ph } });
     // رقم الحساب = رقم واتساب الإشعارات: يُحفظ مرة واحدة من صاحب الحساب، وتغييره بعدها عبر الإدارة
     const owner = u.isOwner || u.account?.kind === "PILGRIM";
-    if (u.accountId && owner) await db.account.updateMany({ where: { id: u.accountId, phone: null }, data: { phone } });
+    // رقم قديم بدون رمز دولة يُستبدل كمان
+    if (u.accountId && owner) {
+      const acc = await db.account.findUnique({ where: { id: u.accountId }, select: { phone: true } });
+      if (!acc?.phone || intlPhone(acc.phone) === false) await db.account.update({ where: { id: u.accountId }, data: { phone: ph } });
+    }
     return { to: "/portal" };
   });
 }
@@ -79,12 +86,13 @@ export async function joinAction(fd: FormData) {
     const get = (k: string) => str(fd.get(k));
     const need = ["name", "phone", "email", "country", "city", "monthlyVolume", "currency", ...(type === "COMPANY" ? ["contactName", "address", "crNumber"] : [])];
     for (const k of need) if (!get(k)) throw new RuleError("أكمل الحقول المطلوبة.");
+    const ph = readPhone(get("phone"), true);
     const idFileId = type === "FREELANCER" ? await takeFile(fd, "idFile", { owner: null, label: "صورة الهوية أو الجواز", pdf: true, required: true, maxAgeHours: 24 }) : null;
     const crFileId = type === "COMPANY" ? await takeFile(fd, "crFile", { owner: null, label: "صورة السجل التجاري", pdf: true, required: true, maxAgeHours: 24 }) : null;
     const licenseFileId = type === "COMPANY" ? await takeFile(fd, "licenseFile", { owner: null, label: "ترخيص السياحة", pdf: true, maxAgeHours: 24 }) : null;
     await db.joinRequest.create({
       data: {
-        agencyType: type, name: get("name"), contactName: get("contactName") || null, phone: get("phone"), email: get("email").toLowerCase(),
+        agencyType: type, name: get("name"), contactName: get("contactName") || null, phone: ph!, email: get("email").toLowerCase(),
         country: get("country"), city: get("city"), address: get("address") || null, crNumber: get("crNumber") || null,
         monthlyVolume: get("monthlyVolume"), currency: get("currency"), source: get("source") || null, idFileId, crFileId, licenseFileId,
       },
@@ -93,7 +101,7 @@ export async function joinAction(fd: FormData) {
     await notifyAdmin("join_request", `طلب انضمام جديد: ${get("name")}`, [
       `الوكالة: ${get("name")} (${type === "COMPANY" ? "شركة" : "فري لانسر"})`,
       ...(get("contactName") ? [`المسؤول: ${get("contactName")}`] : []),
-      `البريد: ${get("email").toLowerCase()}`, `الهاتف: ${get("phone")}`, `الدولة / المدينة: ${get("country")} — ${get("city")}`,
+      `البريد: ${get("email").toLowerCase()}`, `الهاتف: ${ph}`, `الدولة / المدينة: ${get("country")} — ${get("city")}`,
       `الحجم الشهري: ${get("monthlyVolume")} · العملة: ${get("currency")}`,
     ], j ? `/admin/join?id=${j.id}` : "/admin/join").catch((e) => console.error("[join-notify]", e));
     await joinAck(get("email").toLowerCase(), get("contactName") || get("name")).catch((e) => console.error("[join-ack]", e));

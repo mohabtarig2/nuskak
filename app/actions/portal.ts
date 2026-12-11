@@ -14,6 +14,7 @@ import { getSettings, pilgrimsClosed } from "@/lib/settings";
 import { removeAccountLogo, setAccountLogo } from "@/lib/logo";
 import { notifyAdmin } from "@/lib/notify";
 import { currentRate, readLock } from "@/lib/rates";
+import { readPhone } from "@/lib/phone-rule";
 import { ALL_PERMISSIONS, type Permission } from "@/lib/permissions";
 
 const actor = async (u: Awaited<ReturnType<typeof requireCustomer>>) => ({ name: actorName(u), kind: "customer" as const });
@@ -215,7 +216,7 @@ export async function addStaffAction(fd: FormData) {
     if (!email || !name) throw new RuleError("الاسم والبريد مطلوبان.");
     if (await db.user.findUnique({ where: { email } })) throw new RuleError("هذا البريد مستخدم.");
     const pw = randomPassword();
-    const nu = await db.user.create({ data: { email, name, phone: str(fd.get("phone")) || null, accountId: u.account.id, permissions: readPerms(fd, u), passwordHash: await hashPassword(pw) } });
+    const nu = await db.user.create({ data: { email, name, phone: readPhone(fd.get("phone")), accountId: u.account.id, permissions: readPerms(fd, u), passwordHash: await hashPassword(pw) } });
     return `أُضيف الموظف. ${accessNote(await sendAccessEmail(nu.id, "welcome", `${u.name} — ${u.account.name}`), email, pw)}`;
   });
 }

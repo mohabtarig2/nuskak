@@ -15,7 +15,7 @@ export async function AccountCreateForm({ kind, join }: { kind: "AGENCY" | "SUPP
         {kind === "AGENCY" ? <Field label="النوع" name="agencyType" options={[{ value: "FREELANCER", label: "فري لانسر" }, { value: "COMPANY", label: "شركة" }]} defaultValue={join?.agencyType ?? "FREELANCER"} /> : null}
         <Field label="اسم المسؤول" name="contactName" defaultValue={join?.contactName} />
         <Field label="البريد (اسم الدخول)" name="email" type="email" required ltr defaultValue={join?.email} />
-        <Field label="الهاتف / واتساب" name="phone" ltr defaultValue={join?.phone} />
+        <Field label="الهاتف / واتساب" name="phone" type="tel" defaultValue={join?.phone} />
         <Field label="الدولة" name="country" defaultValue={join?.country} options={COUNTRIES} search />
         <Field label="المدينة" name="city" defaultValue={join?.city} />
       </div>

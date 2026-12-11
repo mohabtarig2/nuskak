@@ -105,7 +105,7 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
             existing={r?.guarantorIdFileId ? { id: r.guarantorIdFileId } : null} hint="صورة واضحة للوجه الأمامي، أو PDF." />
           <div className="stack">
             <Field label="رقم هوية / إقامة الضامن" name="guarantorIdNo" ltr star inputMode="numeric" defaultValue={d("guarantorIdNo")} disabled={dis("guarantorIdNo")} flag={flag("guarantorIdNo")} placeholder="2XXXXXXXXX" hint="10 أرقام: يبدأ بـ 1 للمواطن أو 2 للمقيم." autoComplete="off" />
-            <Field label="جوال الضامن المربوط بالإقامة" name="guarantorPhone" type="tel" ltr star defaultValue={d("guarantorPhone")} disabled={dis("guarantorPhone")} flag={flag("guarantorPhone")} placeholder="05XXXXXXXX" hint="نفس الرقم المسجّل في أبشر — عليه بيوصل طلب نفاذ." autoComplete="off" />
+            <Field label="جوال الضامن المربوط بالإقامة" name="guarantorPhone" type="tel" local ltr star defaultValue={d("guarantorPhone")} disabled={dis("guarantorPhone")} flag={flag("guarantorPhone")} placeholder="05XXXXXXXX" hint="نفس الرقم المسجّل في أبشر — عليه بيوصل طلب نفاذ." autoComplete="off" />
           </div>
         </div>
       </section>

@@ -19,6 +19,10 @@ import { PrintMenu } from "@/components/print";
 import { SendMenu } from "@/components/send-menu";
 import { activeChannels, getIntegrations } from "@/lib/integrations";
 import { ImageViewer } from "@/components/viewer";
+import { ActionBar, ActionDialog } from "@/components/action-dialog";
+import { DecisionTabs } from "@/components/decision-tabs";
+import { ReturnForm } from "@/components/return-form";
+import { ArrowLeftRight, Ban, FileCheck2, HandCoins, Pencil, Undo2, X, XCircle } from "lucide-react";
 
 const ACTIONS: Record<string, string> = {
   submitted: "أُرسل الطلب", charged: "خُصم المبلغ", forwarded: "حُوّل للمورّد", returned: "أُرجع للعميل", resubmitted: "أعاد العميل الإرسال",
@@ -26,6 +30,14 @@ const ACTIONS: Record<string, string> = {
   cancel_requested: "طلب العميل الإلغاء", cancel_declined: "رُفض طلب الإلغاء", reopened: "فُتح كمسودة جديدة", transferred: "نُقل لحساب آخر", file_requested: "طُلب ملف إضافي", file_added: "أُضيف ملف", file_removed: "حُذف ملف", reopened_from: "مسودة منسوخة من طلب سابق", supplier_returned: "أرجعه المورّد", edited: "عدّلت الإدارة البيانات", visa_edited: "عُدّلت بيانات التأشيرة",
   admin_issued: "أصدرت الإدارة التأشيرة", supplier_assigned: "إسناد التأشيرة لشركة", sale_price: "عُدّل سعر البيع", purchase_price: "عُدّل سعر الشراء",
 };
+
+/** حقول الإرجاع مجمّعة كما في تصميم المعالجة */
+const RETURN_GROUPS = [
+  { title: "الصور والمستندات", keys: ["passportFileId", "photoFileId", "guarantorIdFileId"] },
+  { title: "بيانات الجواز", keys: ["passportNo", "passportIssuedAt", "passportExpiry", "issuer"] },
+  { title: "البيانات الشخصية", keys: ["fullName", "birthDate", "gender", "birthPlace", "occupation", "maritalStatus"] },
+  { title: "التواصل والضامن", keys: ["email", "phone", "guarantorIdNo", "guarantorPhone"] },
+].map((g) => ({ title: g.title, fields: g.keys.filter((k) => k in RETURNABLE_FIELDS).map((k) => [k, RETURNABLE_FIELDS[k]] as [string, string]) }));
 
 function Hidden({ id, op }: { id: string; op: string }) {
   return <><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} /></>;
@@ -75,6 +87,8 @@ export default async function AdminRequest({ params, searchParams }: { params: P
       </PageHead>
       <Flash sp={sp} />
 
+      <div className="nk-proc">
+      <div className="nk-proc-main">
       <section className="card stack">
         <div className="card-head">
           <StatusBadge audience="admin" status={r.status} supplierName={r.supplier?.name} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded} />
@@ -115,125 +129,124 @@ export default async function AdminRequest({ params, searchParams }: { params: P
         {r.status === "rejected" && r.supplierId && !r.inUmrahSystem ? <Notice tone="info" title="رفض مورّد قبل نظام العمرة">لا يوجد استرجاع تلقائي. قرّر هل يستحق العميل تعويضاً (قسم «المالية»).</Notice> : null}
       </section>
 
-      {/* ── القرارات ── */}
+      {/* ── القرار: تبويبات للإجراء الأساسي، والإجراءات النهائية تحت بنوافذ ── */}
       {atReview || r.cancelRequested || r.status === "issued" || canCancel || canIssue || canAssign ? (
-        <section className="card stack">
-          <h2>القرار</h2>
+        <section className="card nk-decide">
+          <div className="card-head"><h2>القرار</h2></div>
 
           {r.cancelRequested ? (
-            <div className="grid g2">
-              <form action={requestAction} className="stack">
-                <Hidden id={r.id} op="cancel_approve" />
-                <Field label="الرد على العميل" name="response" textarea required />
-                {r.supplierId ? <Field label="الاسترجاع" name="refund" options={[{ value: "full", label: "استرجاع كامل للعميل" }, { value: "none", label: "بدون استرجاع (حسب رد المورّد)" }]} defaultValue="full" /> : <p className="caption">قبل التحويل للمورّد: استرجاع كامل.</p>}
-                <div><Submit variant="danger" confirm="تعتمد الإلغاء؟">اعتمد الإلغاء</Submit></div>
-              </form>
-              <form action={requestAction} className="stack">
-                <Hidden id={r.id} op="cancel_decline" />
-                <Field label="سبب رفض الإلغاء" name="response" textarea required />
-                <div><Submit variant="secondary">ارفض طلب الإلغاء</Submit></div>
-              </form>
+            <div className="nk-decide-main">
+              <p style={{ margin: 0, flex: "1 1 260px" }}>العميل طلب إلغاء الطلب — قرّر:</p>
+              <ActionBar>
+                <ActionDialog label="اعتمد الإلغاء" variant="danger" icon={<Ban size={16} aria-hidden />} title="اعتماد إلغاء الطلب">
+                  <form action={requestAction} className="stack">
+                    <Hidden id={r.id} op="cancel_approve" />
+                    <Field label="الرد على العميل" name="response" textarea required />
+                    {r.supplierId ? <Field label="الاسترجاع" name="refund" options={[{ value: "full", label: "استرجاع كامل للعميل" }, { value: "none", label: "بدون استرجاع (حسب رد المورّد)" }]} defaultValue="full" /> : <p className="caption">قبل التحويل للمورّد: استرجاع كامل.</p>}
+                    <div><Submit variant="danger">اعتمد الإلغاء</Submit></div>
+                  </form>
+                </ActionDialog>
+                <ActionDialog label="ارفض طلب الإلغاء" icon={<X size={16} aria-hidden />}>
+                  <form action={requestAction} className="stack">
+                    <Hidden id={r.id} op="cancel_decline" />
+                    <Field label="سبب رفض الإلغاء" name="response" textarea required hint="يظهر للعميل." />
+                    <div><Submit variant="secondary">ارفض طلب الإلغاء</Submit></div>
+                  </form>
+                </ActionDialog>
+              </ActionBar>
             </div>
           ) : null}
 
-          {atReview && !r.cancelRequested ? (
-            <form action={requestAction} className="stack">
-              <Hidden id={r.id} op="forward" />
-              <Field label={r.status === "supplier_returned" ? "أعد التحويل إلى" : "حوّل إلى المورّد"} name="supplierId" defaultValue={r.supplierId}
-                search options={supplierPrices.map((s) => ({ value: s.id, label: `${s.name} — ${s.price !== null ? `${s.price} SAR` : "لا يوجد سعر شراء"}${s.supplierLink !== "PORTAL" ? " (API لاحقاً)" : ""}` }))} required />
-              <div><Submit>حوّل للمورّد</Submit></div>
-            </form>
+          {(canIssue || atReview) && !r.cancelRequested ? (
+            <DecisionTabs labels={[...(canIssue ? ["أصدر التأشيرة بنفسي"] : []), ...(atReview ? ["حوّل للمورّد", "أرجع للعميل للتعديل"] : [])]} initial={canIssue && atReview ? 1 : 0}>
+              {canIssue ? (
+                <form action={requestAction} className="stack">
+                  <Hidden id={r.id} op="issue" />
+                  <p className="caption">لو الشركة ما رفعتها. التأشيرة تصل العميل «مقبولة» مباشرة، ويُسجَّل أن الإدارة رفعتها.</p>
+                  <VisaDrop name="visaFile" label="ملف التأشيرة" required hint="PDF أو صورة — نقرأ منها الرقم والتاريخين تلقائياً." />
+                  <div className="grid g2">
+                    <Field label="رقم التأشيرة" name="visaNumber" required ltr autoComplete="off" />
+                    <Field label="رقم طلب التأشيرة (Application No.)" name="visaApplicationNo" required ltr autoComplete="off" />
+                    <Field label="تاريخ الإصدار" name="visaIssuedAt" type="date" />
+                    <Field label="صالحة حتى" name="visaExpiresAt" type="date" required />
+                  </div>
+                  <Field label="التأشيرة من أي شركة؟" name="supplierChoice" defaultValue={r.supplierId ?? "later"} search options={supplierChoices}
+                    hint="تقدر تحدد الشركة الآن أو بعدين. الإسناد يخصم سعر الشراء من حسابها." />
+                  <div className="nk-ret-foot"><Submit confirm="تصدر التأشيرة وترسلها للعميل؟ تأكد من الرقم والتواريخ.">أصدر التأشيرة</Submit></div>
+                </form>
+              ) : null}
+              {atReview ? (
+                <form action={requestAction} className="stack">
+                  <Hidden id={r.id} op="forward" />
+                  <Field label={r.status === "supplier_returned" ? "أعد التحويل إلى" : "حوّل إلى المورّد"} name="supplierId" defaultValue={r.supplierId}
+                    search options={supplierPrices.map((s) => ({ value: s.id, label: `${s.name} — ${s.price !== null ? `${s.price} SAR` : "لا يوجد سعر شراء"}${s.supplierLink !== "PORTAL" ? " (API لاحقاً)" : ""}` }))} required
+                    hint="يُثبَّت سعر الشراء من هذه الشركة، والعميل يرى الطلب «قيد الإجراء»." />
+                  <div className="nk-ret-foot"><Submit>حوّل للمورّد</Submit></div>
+                </form>
+              ) : null}
+              {atReview ? (
+                <ReturnForm action={requestAction} id={r.id} reasons={RETURN_REASONS} groups={RETURN_GROUPS} />
+              ) : null}
+            </DecisionTabs>
           ) : null}
 
           {r.status === "issued" ? (
-            <form action={requestAction} className="row">
+            <form action={requestAction} className="nk-decide-main">
               <Hidden id={r.id} op="deliver" />
-              <span>التأشيرة صادرة. راجع الملف ثم سلّمها للعميل.</span>
+              <span style={{ flex: "1 1 260px" }}>التأشيرة صادرة. راجع الملف ثم سلّمها للعميل.</span>
               <Submit>سلّم للعميل</Submit>
             </form>
           ) : null}
 
           {canAssign ? (
-            <form action={requestAction} className="stack">
+            <form action={requestAction} className="nk-decide-main">
               <Hidden id={r.id} op="assign" />
               <Field label="التأشيرة من أي شركة؟" name="supplierChoice" defaultValue={r.supplierId ?? (r.supplierLater ? "later" : "none")} search options={supplierChoices}
                 hint="الإسناد يخصم سعر الشراء من حساب الشركة، وتظهر لها التأشيرة للعلم." />
-              <div><Submit variant="secondary">احفظ الإسناد</Submit></div>
+              <Submit variant="secondary">احفظ الإسناد</Submit>
             </form>
           ) : null}
 
-          {canIssue ? (
-            <details className="box">
-              <summary>أصدر التأشيرة بنفسي (لو الشركة ما رفعتها)</summary>
-              <form action={requestAction} className="stack">
-                <Hidden id={r.id} op="issue" />
-                <VisaDrop name="visaFile" label="ملف التأشيرة" required hint="PDF أو صورة — نقرأ منها الرقم والتاريخين تلقائياً." />
-                <div className="grid g2">
-                  <Field label="رقم التأشيرة" name="visaNumber" required ltr autoComplete="off" />
-                  <Field label="رقم طلب التأشيرة (Application No.)" name="visaApplicationNo" required ltr autoComplete="off" />
-                  <Field label="تاريخ الإصدار" name="visaIssuedAt" type="date" />
-                  <Field label="صالحة حتى" name="visaExpiresAt" type="date" required />
-                </div>
-                <Field label="التأشيرة من أي شركة؟" name="supplierChoice" defaultValue={r.supplierId ?? "later"} search options={supplierChoices}
-                  hint="تقدر تحدد الشركة الآن أو بعدين. الإسناد يخصم سعر الشراء من حسابها." />
-                <p className="caption">التأشيرة تصل العميل «مقبولة» مباشرة، ويُسجَّل أن الإدارة رفعتها.</p>
-                <div><Submit confirm="تصدر التأشيرة وترسلها للعميل؟ تأكد من الرقم والتواريخ.">أصدر التأشيرة</Submit></div>
-              </form>
-            </details>
-          ) : null}
-
-          {atReview ? (
-            <details className="box">
-              <summary>أرجع للعميل للتعديل</summary>
-              <form action={requestAction} className="stack">
-                <Hidden id={r.id} op="return" />
-                <fieldset className="stack"><legend className="caption">السبب</legend>
-                  {RETURN_REASONS.map((x) => <label key={x} className="nk-check"><input type="checkbox" name="preset" value={x} /> {x}</label>)}
-                </fieldset>
-                <Field label="سبب آخر أو تفاصيل" name="reason" textarea />
-                <fieldset className="stack"><legend className="caption">الحقول والصور الناقصة (العميل يعدّلها فقط)</legend>
-                  <div className="grid g3">{Object.entries(RETURNABLE_FIELDS).map(([k, v]) => <label key={k} className="nk-check"><input type="checkbox" name="fields" value={k} /> {v}</label>)}</div>
-                </fieldset>
-                <div><Submit variant="secondary">أرجع الطلب</Submit></div>
-              </form>
-            </details>
-          ) : null}
-
-          {canReject ? (
-            <details className="box">
-              <summary>ارفض الطلب (استرجاع كامل)</summary>
-              <form action={requestAction} className="stack">
-                <Hidden id={r.id} op="reject" />
-                <Field label="سبب الرفض" name="reason" textarea required hint="يظهر للعميل." />
-                <div><Submit variant="danger" confirm="ترفض الطلب ويرجع المبلغ كاملاً؟">ارفض</Submit></div>
-              </form>
-            </details>
-          ) : null}
-
-          {canCancel && !r.cancelRequested ? (
-            <details className="box">
-              <summary>ألغِ الطلب</summary>
-              <form action={requestAction} className="stack">
-                <Hidden id={r.id} op="cancel" />
-                <Field label="سبب الإلغاء" name="reason" textarea required />
-                {PRE_SUPPLIER.includes(r.status) ? <p className="caption">قبل التحويل للمورّد: استرجاع كامل.</p> : <Field label="الاسترجاع" name="refund" options={[{ value: "full", label: "استرجاع كامل" }, { value: "none", label: "بدون استرجاع" }]} defaultValue="full" />}
-                <div><Submit variant="danger" confirm="تلغي الطلب؟">ألغِ</Submit></div>
-              </form>
-            </details>
+          {canReject || (canCancel && !r.cancelRequested) ? (
+            <div className="nk-final">
+              <div>
+                <strong>إجراءات نهائية</strong>
+                <p className="caption">كلاهما يطلب سبباً يظهر للعميل، وتأكيداً قبل التنفيذ.</p>
+              </div>
+              <ActionBar>
+                {canCancel && !r.cancelRequested ? (
+                  <ActionDialog label="ألغِ الطلب" icon={<Ban size={16} aria-hidden />} tone="danger">
+                    <form action={requestAction} className="stack">
+                      <Hidden id={r.id} op="cancel" />
+                      <Field label="سبب الإلغاء" name="reason" textarea required />
+                      {PRE_SUPPLIER.includes(r.status) ? <p className="caption">قبل التحويل للمورّد: استرجاع كامل.</p> : <Field label="الاسترجاع" name="refund" options={[{ value: "full", label: "استرجاع كامل" }, { value: "none", label: "بدون استرجاع" }]} defaultValue="full" />}
+                      <div><Submit variant="danger" confirm="تلغي الطلب؟">ألغِ</Submit></div>
+                    </form>
+                  </ActionDialog>
+                ) : null}
+                {canReject ? (
+                  <ActionDialog label="ارفض الطلب" variant="danger" icon={<XCircle size={16} aria-hidden />} title="ارفض الطلب (استرجاع كامل)">
+                    <form action={requestAction} className="stack">
+                      <Hidden id={r.id} op="reject" />
+                      <Field label="سبب الرفض" name="reason" textarea required hint="يظهر للعميل، والمبلغ يرجع لمحفظته كاملاً." />
+                      <div><Submit variant="danger" confirm="ترفض الطلب ويرجع المبلغ كاملاً؟">ارفض</Submit></div>
+                    </form>
+                  </ActionDialog>
+                ) : null}
+              </ActionBar>
+            </div>
           ) : null}
         </section>
       ) : null}
 
-      <div className="cols">
-        <section className="card wide stack">
+        <section className="card stack">
           <h2>بيانات المتقدم</h2>
           <div className="thumbs">
             <FileThumb id={r.photoFileId} label="الصورة الشخصية" mime={mime(r.photoFileId)} />
             {r.guarantorIdFileId ? <FileThumb id={r.guarantorIdFileId} label="هوية الضامن" mime={mime(r.guarantorIdFileId)} /> : null}
             {r.visaFileId ? <FileThumb id={r.visaFileId} label={`التأشيرة ${r.visaNumber ?? ""}`} mime={mime(r.visaFileId)} /> : null}
           </div>
-          <div className="nk-compare">
-            {r.passportFileId ? <aside className="nk-passport-side"><ImageViewer src={`/api/files/${r.passportFileId}`} mime={mime(r.passportFileId)} alt="صورة الجواز" tall /></aside> : <aside className="nk-passport-side"><div className="nk-viewer is-empty tall"><p>لا توجد صورة جواز.</p></div></aside>}
+          <div>
           {editable ? (
             <form action={editRequestAction} className="stack">
               <input type="hidden" name="id" value={r.id} />
@@ -249,7 +262,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
                 <Field label="المهنة" name="occupation" defaultValue={r.occupation} />
                 <Field label="الحالة الاجتماعية" name="maritalStatus" defaultValue={r.maritalStatus} />
                 <Field label="البريد" name="email" defaultValue={r.email} ltr />
-                <Field label="الهاتف" name="phone" defaultValue={r.phone} ltr />
+                <Field label="الهاتف" name="phone" type="tel" defaultValue={r.phone} />
                 <FileDrop name="passportFileId" kind="passport" label="استبدل صورة الجواز" compact />
                 <FileDrop name="photoFileId" kind="photo" label="استبدل الصورة الشخصية" compact />
                 <Field label="رقم هوية/إقامة الضامن" name="guarantorIdNo" defaultValue={r.guarantorIdNo} ltr />
@@ -283,13 +296,37 @@ export default async function AdminRequest({ params, searchParams }: { params: P
           <VisaHistory edits={visaEdits} />
         </section>
 
-        <div className="narrow stack">
+      </div>
+        <aside className="nk-proc-side">
+          <section className="card nk-sum">
+            <div className="nk-sum-head">
+              {r.photoFileId ? <img src={`/api/files/${r.photoFileId}`} alt="الصورة الشخصية" className="nk-sum-photo" /> : <div className="nk-sum-photo is-empty">الصورة الشخصية</div>}
+              <div>
+                <div className="nk-sum-name" dir="ltr">{r.fullName}</div>
+                <div className="caption"><Link href={`/admin/accounts/${r.accountId}`}>{r.account.name}</Link> · {r.account.kind === "PILGRIM" ? "عميل مباشر" : "وكالة"}</div>
+              </div>
+            </div>
+            <dl className="nk-sum-dl">
+              <dt>رقم الجواز</dt><dd className="num" dir="ltr">{r.passportNo}</dd>
+              <dt>الجنسية</dt><dd>{nat?.nameAr ?? r.nationality}</dd>
+              <dt>انتهاء الجواز</dt><dd className="num" dir="ltr">{isoDate(r.passportExpiry) || "—"}</dd>
+              <dt>تاريخ التقديم</dt><dd className="num" dir="ltr">{isoDate(r.submittedAt) || "—"}</dd>
+              <dt>المبلغ</dt><dd className="num" dir="ltr">{r.salePrice ? money(r.salePrice, r.currency) : "—"}</dd>
+            </dl>
+          </section>
+          <div className="nk-sum-passport">
+            {r.passportFileId ? <ImageViewer src={`/api/files/${r.passportFileId}`} mime={mime(r.passportFileId)} alt="صورة صفحة الجواز" /> : <div className="nk-viewer is-empty"><p>لا توجد صورة جواز.</p></div>}
+          </div>
+        </aside>
+      </div>
+
+      <div className="nk-proc-more">
         <section className="card stack">
           <h2>المالية</h2>
-        {canPrice ? (
-          <details className="box">
-            <summary>عدّل السعر يدوياً</summary>
-            <div className="stack">
+        <ActionBar>
+          {canPrice ? (
+            <ActionDialog label="عدّل السعر" icon={<Pencil size={16} aria-hidden />} title="تعديل السعر يدوياً"
+              desc="لو السعر الجديد أقل من الأصلي، يظهر للعميل «مخصوم … من السعر الأصلي». كل تعديل يُسجَّل بسببه.">
               {r.salePrice ? (
                 <form action={requestAction} className="stack">
                   <Hidden id={r.id} op="sale_price" />
@@ -307,36 +344,33 @@ export default async function AdminRequest({ params, searchParams }: { params: P
                   <div><Submit variant="secondary" confirm="تعدّل سعر الشراء؟">احفظ سعر الشراء</Submit></div>
                 </form>
               ) : null}
-            </div>
-            <p className="caption">لو السعر الجديد أقل من الأصلي، يظهر للعميل «مخصوم … من السعر الأصلي». كل تعديل يُسجَّل بسببه.</p>
-            <PriceHistory edits={priceEdits} />
-          </details>
-        ) : null}
-  
-        <details className="box">
-          <summary>تعويض يدوي للعميل</summary>
-          <form action={requestAction} className="stack">
-            <Hidden id={r.id} op="compensate" />
-            <div className="grid g2">
-              <Field label="المبلغ" name="amount" type="number" step="0.01" min="0" required />
-              <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue={r.currency ?? "SAR"} />
-            </div>
-            <Field label="السبب" name="reason" textarea required hint="قرار تجاري — يظهر في كشف حساب العميل." />
-            <div><Submit variant="secondary" confirm="تضيف التعويض لمحفظة العميل؟">أضف التعويض</Submit></div>
-          </form>
-        </details>
-        {r.status !== "cancelled" && r.status !== "rejected" ? (
-          <details className="box">
-            <summary>انقل الطلب لوكالة أخرى</summary>
-            <form action={transferRequestAction} className="stack">
-              <input type="hidden" name="id" value={r.id} />
-              <SearchSelect id="transfer-to" name="toAccountId" required placeholder="ابحث باسم الوكالة أو المعتمر"
-                options={owners.map((a) => ({ value: a.id, label: `${a.name} — ${a.kind === "AGENCY" ? "وكالة" : "معتمر"}` }))} />
-              <p className="caption">{r.charged && !r.refunded ? `المبلغ (${money(r.salePrice, r.currency)}) يرجع لـ ${r.account.name}، ويُخصم من الحساب الجديد بسعره — لازم رصيده يكفي.` : "الطلب ما اتخصم مبلغه بعد: ينتقل بدون حركة مالية ويتسعّر للحساب الجديد."} الملفات تنتقل معه، والحسابين يوصلهم إشعار.</p>
-              <div><Submit variant="secondary" confirm="تنقل الطلب للحساب الجديد؟">انقل الطلب</Submit></div>
+              {!r.salePrice && !r.purchasePrice ? <p className="caption">لا يوجد سعر بعد.</p> : null}
+            </ActionDialog>
+          ) : null}
+          <ActionDialog label="تعويض للعميل" icon={<HandCoins size={16} aria-hidden />} title="تعويض يدوي للعميل">
+            <form action={requestAction} className="stack">
+              <Hidden id={r.id} op="compensate" />
+              <div className="grid g2">
+                <Field label="المبلغ" name="amount" type="number" step="0.01" min="0" required />
+                <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue={r.currency ?? "SAR"} />
+              </div>
+              <Field label="السبب" name="reason" textarea required hint="قرار تجاري — يظهر في كشف حساب العميل." />
+              <div><Submit variant="secondary" confirm="تضيف التعويض لمحفظة العميل؟">أضف التعويض</Submit></div>
             </form>
-          </details>
-        ) : null}
+          </ActionDialog>
+          {r.status !== "cancelled" && r.status !== "rejected" ? (
+            <ActionDialog label="انقل لحساب آخر" icon={<ArrowLeftRight size={16} aria-hidden />} title="انقل الطلب لوكالة أخرى">
+              <form action={transferRequestAction} className="stack">
+                <input type="hidden" name="id" value={r.id} />
+                <SearchSelect id="transfer-to" name="toAccountId" required placeholder="ابحث باسم الوكالة أو المعتمر"
+                  options={owners.map((a) => ({ value: a.id, label: `${a.name} — ${a.kind === "AGENCY" ? "وكالة" : "معتمر"}` }))} />
+                <p className="caption">{r.charged && !r.refunded ? `المبلغ (${money(r.salePrice, r.currency)}) يرجع لـ ${r.account.name}، ويُخصم من الحساب الجديد بسعره — لازم رصيده يكفي.` : "الطلب ما اتخصم مبلغه بعد: ينتقل بدون حركة مالية ويتسعّر للحساب الجديد."} الملفات تنتقل معه، والحسابين يوصلهم إشعار.</p>
+                <div><Submit variant="secondary" confirm="تنقل الطلب للحساب الجديد؟">انقل الطلب</Submit></div>
+              </form>
+            </ActionDialog>
+          ) : null}
+        </ActionBar>
+        <PriceHistory edits={priceEdits} />
           </section>
         <section className="card stack">
           <h2>السجل الكامل</h2>
@@ -360,7 +394,6 @@ export default async function AdminRequest({ params, searchParams }: { params: P
             </>
           ) : null}
         </section>
-        </div>
       </div>
 
       <ExtraFiles id={r.id} rows={extraFiles} action={extraFileAdminAction} who="admin" open={r.status !== "cancelled"} />

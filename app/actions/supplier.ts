@@ -5,6 +5,7 @@ import { addExtraFile, editVisa, RuleError, supplierIssue, supplierMarkUmrah, su
 import { parseDate, str } from "@/lib/format";
 import { saveUpload, takeFile } from "@/lib/files";
 import { run } from "@/lib/run";
+import { readPhone } from "@/lib/phone-rule";
 import { notifyAdmin } from "@/lib/notify";
 
 /** القيم التي قرأها النظام آلياً من ملف التأشيرة (لمعرفة ما عُدّل يدوياً في السجل) */
@@ -62,8 +63,7 @@ export async function supplierAction(fd: FormData) {
 export async function supplierProfileAction(fd: FormData) {
   const u = await requireSupplier();
   await run("/supplier/account", async () => {
-    const phone = str(fd.get("phone")).replace(/[^\d+]/g, "");
-    if (!/^\+?\d{9,15}$/.test(phone)) throw new RuleError("اكتب رقم الجوال كاملاً مع رمز الدولة، مثل +249912345678.");
+    const phone = readPhone(fd.get("phone"), true, "رقم الجوال")!;
     await db.user.update({ where: { id: u.id }, data: { phone } });
     if (u.isOwner) await db.account.update({ where: { id: u.account.id }, data: { phone } });
     return "حُفظ رقم الجوال (واتساب).";

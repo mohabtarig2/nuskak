@@ -2,6 +2,8 @@ import type { VisaEdit, VisaRequest } from "@prisma/client";
 import { Field } from "./ui";
 import { Submit } from "./client";
 import { VisaDrop } from "./upload";
+import { ActionDialog } from "./action-dialog";
+import { Pencil } from "lucide-react";
 import { dateOnly, dateTime, isoDate } from "@/lib/format";
 
 const FIELD_LABELS: Record<string, string> = {
@@ -22,9 +24,8 @@ const show = (field: string, v: string | null) => {
 /** تعديل بيانات تأشيرة صادرة: الحقول بقيمها الحالية + رفع ملف بديل (يُقرأ آلياً) */
 export function VisaEditForm({ r, action, hidden }: { r: VisaRequest; action: (fd: FormData) => Promise<void>; hidden: Record<string, string> }) {
   return (
-    <details className="box">
-      <summary><strong>تعديل بيانات التأشيرة</strong> <span className="caption">— لو الرقم أو التواريخ غلط</span></summary>
-      <form action={action} className="stack" style={{ marginTop: 12 }}>
+    <div><ActionDialog label="عدّل بيانات التأشيرة" icon={<Pencil size={16} aria-hidden />} wide desc="لو الرقم أو التواريخ غلط.">
+      <form action={action} className="stack">
         {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         <VisaDrop name="visaFile" label="ملف تأشيرة بديل (اختياري)" hint="لو رفعت ملفاً جديداً نقرأ منه الرقم والتواريخ تلقائياً." />
         <div className="grid g2">
@@ -36,7 +37,7 @@ export function VisaEditForm({ r, action, hidden }: { r: VisaRequest; action: (f
         <p className="caption">كل تعديل يُحفظ في سجل التأشيرة بالقيمة القديمة والجديدة واسم من عدّل، ويُخطَر العميل.</p>
         <div><Submit confirm="تحفظ التعديل على بيانات التأشيرة؟">احفظ التعديل</Submit></div>
       </form>
-    </details>
+    </ActionDialog></div>
   );
 }
 

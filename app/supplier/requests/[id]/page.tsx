@@ -10,6 +10,8 @@ import { ExtraFiles } from "@/components/extra-files";
 import { VisaDrop } from "@/components/upload";
 import { VisaEditForm, VisaHistory } from "@/components/visa-panel";
 import { ImageViewer } from "@/components/viewer";
+import { ActionBar, ActionDialog } from "@/components/action-dialog";
+import { Undo2, XCircle } from "lucide-react";
 import { priceSourceLabel } from "@/lib/pricing";
 
 function Op({ id, op }: { id: string; op: string }) {
@@ -118,25 +120,25 @@ export default async function SupplierRequest({ params, searchParams }: { params
             <div><Submit size="lg" confirm="ترسل التأشيرة للعميل؟ تأكد من الرقم والتواريخ.">أرسل التأشيرة</Submit></div>
           </form>
 
+          <ActionBar label="أو:">
           {!r.inUmrahSystem ? (
-            <details className="box">
-              <summary>أرجعه لنُسُكَك للتصحيح</summary>
+            <ActionDialog label="أرجعه لنُسُكَك للتصحيح" icon={<Undo2 size={16} aria-hidden />}>
               <form action={supplierAction} className="stack">
                 <Op id={r.id} op="return" />
                 <Field label="المطلوب تصحيحه" name="reason" textarea required />
                 <div><Submit variant="secondary">أرجعه</Submit></div>
               </form>
-            </details>
+            </ActionDialog>
           ) : null}
 
-          <details className="box">
-            <summary>ارفض الطلب</summary>
+          <ActionDialog label="ارفض الطلب" variant="danger" icon={<XCircle size={16} aria-hidden />}>
             <form action={supplierAction} className="stack">
               <Op id={r.id} op="reject" />
               <Field label="سبب الرفض" name="reason" textarea required />
-              <div><Submit variant="danger" confirm="ترفض الطلب؟">ارفض</Submit></div>
+              <div><Submit variant="danger">ارفض</Submit></div>
             </form>
-          </details>
+          </ActionDialog>
+          </ActionBar>
         </section>
       ) : null}
 

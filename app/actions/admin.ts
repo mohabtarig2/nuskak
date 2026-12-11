@@ -18,6 +18,7 @@ import { accessNote, sendAccessEmail } from "@/lib/password-reset";
 import { removeAccountLogo, setAccountLogo } from "@/lib/logo";
 import { notifyAccount, notifyAdmin } from "@/lib/notify";
 import { checkOtp, issueOtp, savePrivacy } from "@/lib/privacy";
+import { readPhone } from "@/lib/phone-rule";
 import { mailSend } from "@/lib/channels";
 
 async function admin() {
@@ -396,7 +397,7 @@ export async function accountAction(fd: FormData) {
         if (await db.user.findUnique({ where: { email } })) throw new RuleError("البريد مستخدم.");
         const pw = randomPassword();
         const owner = !(await db.user.count({ where: { accountId: id, isOwner: true } }));
-        const nu = await db.user.create({ data: { email, name, phone: str(fd.get("phone")) || null, accountId: id, isOwner: owner, permissions: owner ? [] : DEFAULT_STAFF_PERMISSIONS, passwordHash: await hashPassword(pw) } });
+        const nu = await db.user.create({ data: { email, name, phone: readPhone(fd.get("phone")), accountId: id, isOwner: owner, permissions: owner ? [] : DEFAULT_STAFF_PERMISSIONS, passwordHash: await hashPassword(pw) } });
         return `أُنشئ المستخدم. ${accessNote(await sendAccessEmail(nu.id, "welcome", "إدارة نُسُكَك"), email, pw)}`;
       }
       case "supplier_link": {
@@ -415,7 +416,7 @@ export async function accountAction(fd: FormData) {
         return "حُذف الشعار.";
       }
       case "info": {
-        await db.account.update({ where: { id }, data: { name: str(fd.get("name")) || acc.name, phone: str(fd.get("phone")) || null, email: str(fd.get("email")) || null, city: str(fd.get("city")) || null, country: str(fd.get("country")) || null } });
+        await db.account.update({ where: { id }, data: { name: str(fd.get("name")) || acc.name, phone: readPhone(fd.get("phone")), email: str(fd.get("email")) || null, city: str(fd.get("city")) || null, country: str(fd.get("country")) || null } });
         return "حُفظت البيانات.";
       }
       default:
@@ -440,12 +441,12 @@ export async function createAccountAction(fd: FormData) {
     const pw = randomPassword();
     const acc = await db.account.create({
       data: {
-        kind, name, email, phone: str(fd.get("phone")) || null, contactName: str(fd.get("contactName")) || null,
+        kind, name, email, phone: readPhone(fd.get("phone")), contactName: str(fd.get("contactName")) || null,
         country: str(fd.get("country")) || null, city: str(fd.get("city")) || null,
         agencyType: kind === "AGENCY" ? (str(fd.get("agencyType")) === "COMPANY" ? "COMPANY" : "FREELANCER") : null,
         // الوكيل الجديد تصله إشعارات طلباته بالبريد من أول يوم (يقدر يغيّرها من إعدادات الإشعارات)
         ...(kind === "AGENCY" ? { notifyScope: "all" as const, notifyLevel: "every" as const, notifyChannels: ["email"], notifyEmail: email } : {}),
-        users: { create: { email, name: userName, phone: str(fd.get("phone")) || null, isOwner: true, passwordHash: await hashPassword(pw) } },
+        users: { create: { email, name: userName, phone: readPhone(fd.get("phone")), isOwner: true, passwordHash: await hashPassword(pw) } },
       },
     });
     for (const g of groups) {
@@ -585,7 +586,7 @@ export async function receivingAction(fd: FormData) {
     const data = {
       type, currency: str(fd.get("currency")), bankName: str(fd.get("bankName")), holderName: str(fd.get("holderName")),
       accountNumber: str(fd.get("accountNumber")) || null, iban: str(fd.get("iban")) || null, branch: str(fd.get("branch")) || null,
-      phone: str(fd.get("phone")) || null, note: str(fd.get("note")) || null,
+      phone: readPhone(fd.get("phone")), note: str(fd.get("note")) || null,
     };
     if (!data.type || !data.currency || !data.bankName || !data.holderName) throw new RuleError("النوع والعملة والاسم وصاحب الحساب مطلوبة.");
     if (!data.accountNumber && !data.iban && !data.phone) throw new RuleError("أدخل رقم الحساب أو IBAN أو رقم الهاتف.");
@@ -750,11 +751,10 @@ export async function advancedAction(fd: FormData) {
       case "admin_alerts": {
         const email = str(fd.get("email")).toLowerCase();
         const whatsapp = str(fd.get("whatsapp"));
-        const { waNumber } = await import("@/lib/channels");
         if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new RuleError("بريد المدير غير صحيح.");
-        if (whatsapp && !waNumber(whatsapp)) throw new RuleError("رقم واتساب المدير غير صحيح. اكتبه مع رمز الدولة، مثل +249912345678.");
+        if (whatsapp) readPhone(whatsapp, false, "واتساب المدير");
         await saveIntegration("int.admin", {
-          email, whatsapp: whatsapp ? `+${waNumber(whatsapp)}` : "",
+          email, whatsapp: whatsapp ? readPhone(whatsapp, false, "واتساب المدير") ?? "" : "",
           mode: str(fd.get("mode")) === "all" ? "all" : "custom",
           matrix: Object.fromEntries(ADMIN_EVENTS.map((e) => [e.key, ADMIN_CHANNELS.map((ch) => ch.key).filter((ch) => on(`am_${e.key}_${ch}`))])),
           channels: ["email", "whatsapp"].filter((k) => ADMIN_EVENTS.some((e) => on(`am_${e.key}_${k}`))),

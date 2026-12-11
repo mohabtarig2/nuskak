@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { money } from "@/lib/format";
 import { PageHead } from "@/components/shell";
 import { Empty, Flash } from "@/components/ui";
+import { ActionDialog } from "@/components/action-dialog";
+import { Plus } from "lucide-react";
 import { AccountCreateForm } from "@/components/account-form";
 
 const LINKS = { PORTAL: "البوابة", NUSKAK_API: "API نُسُكَك", CUSTOM_API: "API مخصّص" };
@@ -34,10 +36,9 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
             </tbody></table></div>
         ) : <Empty>لا يوجد موردون بعد.</Empty>}
       </section>
-      <details className="box">
-        <summary>أضف مورّداً</summary>
+      <div><ActionDialog label="أضف مورّداً" icon={<Plus size={16} aria-hidden />} wide>
         <AccountCreateForm kind="SUPPLIER" />
-      </details>
+      </ActionDialog></div>
     </>
   );
 }
