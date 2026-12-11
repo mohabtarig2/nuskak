@@ -1056,34 +1056,12 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
   .nk-drp-cal { width: auto; }
 }
 
-/* ── بطاقات تواريخ الجواز (تأكيد ✓ أو تعديل) ── */
-.nk-dcards { display: flex; flex-direction: column; gap: 12px; }
-.nk-dcard { position: relative; border: 1.5px solid var(--line); border-radius: 16px; padding: 14px 16px; background: var(--surface-field, #fff); display: flex; flex-direction: column; gap: 10px; transition: border-color .15s; }
-.nk-dcard.is-ok { border-color: #2F6B4A; }
-.nk-dcard.is-edit { border-color: var(--ink); }
-.nk-dcard.is-pending { border-color: var(--gold); }
-.nk-dcard.is-flag { box-shadow: 0 0 0 3px var(--gold-soft); }
-.nk-dcard.is-disabled { background: var(--surface-raised); }
-.nk-dcard-gate { position: absolute; top: 14px; inset-inline-start: 48px; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
-.nk-dcard-head { display: flex; align-items: center; gap: 10px; }
-.nk-dcard-title { font-weight: 700; }
-.nk-dcard-tick { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line-strong); background: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; color: #fff; flex: none; }
-.nk-dcard.is-ok .nk-dcard-tick { background: #2F6B4A; border-color: #2F6B4A; }
-.nk-dcard-tick:disabled { cursor: default; }
-.nk-dcard-tick:not(:disabled):hover { border-color: #2F6B4A; }
-.nk-dcard-tick:focus-visible { outline: 2px solid var(--gold-text); outline-offset: 2px; }
-.nk-dcard-src { margin-inline-start: auto; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
-.nk-dcard-src.is-mrz { background: var(--gold-soft); color: var(--gold-text); }
-.nk-dcard-src.is-page { background: #E3ECF6; color: #2C4F78; }
-.nk-dcard-src.is-manual { background: var(--surface); color: var(--ink-muted); }
-.nk-dcard-body { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.nk-dcard-body .caption { margin: 4px 0 0; }
-.nk-dcard-big { font-family: var(--font-mono, ui-monospace, "SF Mono", Menlo, monospace); font-size: 30px; font-weight: 800; letter-spacing: .5px; line-height: 1.1; text-align: right; }
-.nk-dcard-acts { display: flex; gap: 8px; align-items: center; }
-.nk-dcard-edit { display: flex; flex-direction: column; gap: 10px; }
-.nk-dcard-mrz { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px dashed var(--gold); background: #FBF4E6; border-radius: 12px; padding: 8px 12px; font-size: 14px; }
-.nk-dcard-use { background: var(--gold-soft); color: var(--gold-text); border: 0; font-weight: 700; }
-.nk-dcard-editrow { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-.nk-dcard-editrow .nk-date-wrap { flex: 0 1 300px; }
-.nk-dcard-human { font-weight: 700; padding-top: 10px; white-space: nowrap; }
-.nk-dcard-edit > .nk-date-msg { margin: 0; }
+/* ── حقول تواريخ الجواز: المصدر وعلامة ✓ ── */
+.nk-pdate-label { display: flex; align-items: center; gap: 4px; }
+.nk-pdate-meta { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 6px; }
+.nk-pdate-src { font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.nk-pdate-src.is-mrz { background: var(--gold-soft); color: var(--gold-text); }
+.nk-pdate-src.is-page { background: #E3ECF6; color: #2C4F78; }
+.nk-pdate-src.is-manual { background: var(--surface); color: var(--ink-muted); }
+.nk-pdate-ok { width: 18px; height: 18px; border-radius: 50%; background: #2F6B4A; color: #fff; display: inline-grid; place-items: center; flex: none; }
+.nk-pdate.is-good .nk-date .nk-input { border-color: #2F6B4A; }
