@@ -11,7 +11,7 @@ import { PrintMenu } from "@/components/print";
 import { SendMenu } from "@/components/send-menu";
 import { WatchBell } from "@/components/watch-bell";
 import { activeChannels, getIntegrations } from "@/lib/integrations";
-import { DateRange, ExportBar, Pager, visaMimes, withParams } from "@/components/list-tools";
+import { DateRange, SearchBox, ExportBar, Pager, visaMimes, withParams } from "@/components/list-tools";
 
 export const metadata = { title: "الطلبات" };
 
@@ -42,11 +42,11 @@ export default async function Requests({ searchParams }: { searchParams: Promise
       <nav className="tabs" aria-label="فلترة حسب الحالة">
         {CUSTOMER_FILTERS.map((x) => <Link key={x.key} href={withParams("/portal/requests", { q: sp.q, from: sp.from, to: sp.to }, { s: x.key || undefined })} aria-current={x.key === f.key ? "page" : undefined}>{x.label}</Link>)}
       </nav>
-      <form className="row" role="search">
+      <form className="nk-searchbar" role="search">
         {f.key ? <input type="hidden" name="s" value={f.key} /> : null}
-        <input className="nk-input" style={{ maxWidth: 300 }} name="q" defaultValue={sp.q} placeholder="رقم طلب، جواز، تأشيرة، أو اسم" aria-label="بحث" />
+        <SearchBox q={sp.q} placeholder="رقم طلب، جواز، تأشيرة، أو اسم" />
         <DateRange sp={sp} />
-        <button className="nk-btn nk-btn-secondary">ابحث</button>
+        <button className="nk-btn nk-btn-primary">ابحث</button>
       </form>
       <section className="card">
         <ExportBar sp={sp} total={total} />

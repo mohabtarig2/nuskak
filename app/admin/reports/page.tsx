@@ -47,9 +47,9 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     <>
       <PageHead title="كشوف الحساب والأرباح" sub="الإيراد = أسعار البيع المخصومة، التكلفة = أسعار الشراء، بدون الطلبات المسترجعة."><PrintButton /></PageHead>
       <Flash sp={sp} />
-      <form className="row" role="search">
-        <DateRange sp={{ from: isoDate(from), to: isoDate(to) }} label="الفترة" />
-        <button className="nk-btn nk-btn-secondary">اعرض</button>
+      <form className="nk-searchbar" role="search">
+        <DateRange sp={{ from: isoDate(from), to: isoDate(to) }} label="الفترة" allowAll={false} />
+        <button className="nk-btn nk-btn-primary">اعرض</button>
       </form>
 
       <section className="card stack">

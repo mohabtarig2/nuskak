@@ -7,7 +7,7 @@ import { adminWhere, LIST_INCLUDE, ORDER, pageOf, type SP } from "@/lib/request-
 import { PageHead } from "@/components/shell";
 import { Button, Flash, STATUS_KEYS, statusLabel } from "@/components/ui";
 import { AdminRequestTable } from "@/components/admin";
-import { DateRange, ExportBar, Pager, visaMimes, withParams } from "@/components/list-tools";
+import { DateRange, SearchBox, ExportBar, Pager, visaMimes, withParams } from "@/components/list-tools";
 
 export default async function AllRequests({ searchParams }: { searchParams: Promise<SP> }) {
   const channels = activeChannels(await getIntegrations());
@@ -37,16 +37,16 @@ export default async function AllRequests({ searchParams }: { searchParams: Prom
         {STATUS_KEYS.map((s) => <Link key={s} href={tab({ status: s })} aria-current={status === s ? "page" : undefined}>{statusLabel(s, "admin").split(" — ")[0]} <span className="caption num">{count(s)}</span></Link>)}
         <Link href={tab({ nosupplier: "1" })} aria-current={sp.nosupplier ? "page" : undefined}>تأشيرات بدون شركة <span className="caption num">{noSupplier}</span></Link>
       </nav>
-      <form className="row" role="search">
+      <form className="nk-searchbar" role="search">
         {status ? <input type="hidden" name="status" value={status} /> : null}
         {sp.nosupplier ? <input type="hidden" name="nosupplier" value="1" /> : null}
-        <input className="nk-input" style={{ maxWidth: 280 }} name="q" defaultValue={sp.q} placeholder="رقم طلب، جواز، تأشيرة، اسم، أو عميل" aria-label="بحث" />
+        <SearchBox q={sp.q} placeholder="رقم طلب، جواز، تأشيرة، اسم، أو عميل" />
         <select className="nk-input" style={{ maxWidth: 200 }} name="supplier" defaultValue={sp.supplier ?? ""} aria-label="المورّد">
           <option value="">كل الموردين</option>
           {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
         <DateRange sp={sp} />
-        <button className="nk-btn nk-btn-secondary">ابحث</button>
+        <button className="nk-btn nk-btn-primary">ابحث</button>
         {sp.q || sp.from || sp.to || sp.supplier ? <Link className="nk-btn nk-btn-ghost" href={tab({ status, nosupplier: sp.nosupplier })}>امسح البحث</Link> : null}
       </form>
       <section className="card">

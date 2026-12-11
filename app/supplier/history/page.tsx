@@ -4,7 +4,7 @@ import { requireSupplier } from "@/lib/auth";
 import { ORDER, pageOf, SUPPLIER_FILTERS, supplierWhere, type SP } from "@/lib/request-list";
 import { PageHead } from "@/components/shell";
 import { SupplierTable } from "@/components/supplier";
-import { DateRange, ExportBar, Pager, visaMimes, withParams } from "@/components/list-tools";
+import { DateRange, SearchBox, ExportBar, Pager, visaMimes, withParams } from "@/components/list-tools";
 
 export default async function SupplierHistory({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -23,11 +23,11 @@ export default async function SupplierHistory({ searchParams }: { searchParams: 
       <nav className="tabs" aria-label="فلترة حسب الحالة">
         {SUPPLIER_FILTERS.map((x) => <Link key={x.key} href={withParams("/supplier/history", { q: sp.q, from: sp.from, to: sp.to }, { s: x.key || undefined })} aria-current={x.key === f.key ? "page" : undefined}>{x.label}</Link>)}
       </nav>
-      <form className="row" role="search">
+      <form className="nk-searchbar" role="search">
         {f.key ? <input type="hidden" name="s" value={f.key} /> : null}
-        <input className="nk-input" style={{ maxWidth: 300 }} name="q" defaultValue={sp.q} placeholder="رقم طلب، جواز، تأشيرة، أو اسم" aria-label="بحث" />
+        <SearchBox q={sp.q} placeholder="رقم طلب، جواز، تأشيرة، أو اسم" />
         <DateRange sp={sp} label="تاريخ التحويل" />
-        <button className="nk-btn nk-btn-secondary">ابحث</button>
+        <button className="nk-btn nk-btn-primary">ابحث</button>
       </form>
       <section className="card">
         <ExportBar sp={sp} total={total} />

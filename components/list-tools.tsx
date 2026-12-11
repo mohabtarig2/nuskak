@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { db } from "@/lib/db";
 import { PAGE_SIZE, type SP } from "@/lib/request-list";
 import { PrintLink } from "./print";
-import { DateParts } from "./date-parts";
+import { DateRangePicker } from "./date-range-picker";
 
 /** رابط بنفس الفلترة مع تغيير بعض القيم (undefined = تُحذف) */
 export function withParams(path: string, sp: SP, patch: SP = {}) {
@@ -12,15 +13,19 @@ export function withParams(path: string, sp: SP, patch: SP = {}) {
   return `${path}${qs ? `?${qs}` : ""}`;
 }
 
-/** حقول البحث بالتاريخ (داخل فورم البحث) */
-export function DateRange({ sp, label = "تاريخ الطلب" }: { sp: SP; label?: string }) {
+/** خانة البحث النصي بأيقونة */
+export function SearchBox({ q, placeholder }: { q?: string; placeholder: string }) {
   return (
-    <fieldset className="nk-daterange">
-      <legend className="caption">{label}</legend>
-      <div className="nk-daterange-part"><label className="caption" htmlFor="f-from">من</label><DateParts id="f-from" name="from" defaultValue={sp.from} compact /></div>
-      <div className="nk-daterange-part"><label className="caption" htmlFor="f-to">إلى</label><DateParts id="f-to" name="to" defaultValue={sp.to} compact /></div>
-    </fieldset>
+    <label className="nk-searchq">
+      <Search size={18} aria-hidden />
+      <input className="nk-input" name="q" defaultValue={q} placeholder={placeholder} aria-label="بحث" />
+    </label>
   );
+}
+
+/** البحث بالتاريخ (داخل فورم البحث): اختيارات جاهزة + تقويم لفترة مخصصة */
+export function DateRange({ sp, label = "تاريخ الطلب", allowAll = true }: { sp: SP; label?: string; allowAll?: boolean }) {
+  return <DateRangePicker label={label} from={sp.from} to={sp.to} allowAll={allowAll} />;
 }
 
 /** تنزيل الجدول بالفلترة الحالية: Excel، أو PDF (نافذة الطباعة ← «حفظ PDF») */

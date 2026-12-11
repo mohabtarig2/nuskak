@@ -1011,3 +1011,47 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .nk-phone .nk-phone-cc { flex: 0 0 auto; width: 150px; max-width: 45%; }
 .nk-phone > input { flex: 1 1 auto; min-width: 0; }
 .nk-phone.is-bad .nk-input { border-color: var(--danger); }
+
+/* ── شريط البحث: نص + تاريخ + زر ── */
+.nk-searchbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface-raised); margin-bottom: 16px; }
+.nk-searchbar > .nk-btn-primary { min-width: 96px; }
+.nk-searchbar > select.nk-input { flex: 0 1 200px; }
+.nk-searchq { position: relative; flex: 1 1 260px; display: flex; align-items: center; }
+.nk-searchq svg { position: absolute; inset-inline-start: 12px; color: var(--ink-muted); pointer-events: none; }
+.nk-searchq .nk-input { padding-inline-start: 40px; width: 100%; max-width: none; }
+
+/* ── منتقي الفترة ── */
+.nk-drp { position: relative; flex: 0 0 auto; }
+.nk-drp-btn { display: inline-flex; align-items: center; gap: 8px; width: auto; min-width: 230px; cursor: pointer; text-align: start; background: var(--surface-field, #fff); }
+.nk-drp-btn > svg:first-child { color: var(--ink-muted); flex: none; }
+.nk-drp-k { color: var(--ink-muted); font-size: 14px; white-space: nowrap; }
+.nk-drp-v { font-weight: 700; white-space: nowrap; }
+.nk-drp-chev { margin-inline-start: auto; color: var(--ink-muted); flex: none; }
+.nk-drp-pop { position: absolute; top: calc(100% + 8px); inset-inline-start: 0; z-index: 60; display: flex; background: var(--paper, #FBF7EF); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 20px 50px rgba(20, 35, 28, .18); overflow: hidden; max-width: calc(100vw - 24px); }
+.nk-drp-presets { list-style: none; margin: 0; padding: 10px; display: flex; flex-direction: column; gap: 2px; border-inline-end: 1px solid var(--line); min-width: 150px; }
+.nk-drp-presets button { width: 100%; text-align: start; border: 0; background: transparent; padding: 10px 14px; border-radius: 10px; font: inherit; cursor: pointer; color: var(--ink); white-space: nowrap; }
+.nk-drp-presets button:hover { background: var(--surface); }
+.nk-drp-presets button.is-on { background: var(--gold-soft); font-weight: 700; }
+.nk-drp-cal { padding: 14px 16px; width: 300px; display: flex; flex-direction: column; gap: 10px; }
+.nk-drp-head { display: flex; align-items: center; justify-content: space-between; }
+.nk-drp-head strong { font-size: 16px; }
+.nk-drp-nav { border: 0; background: transparent; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; cursor: pointer; color: var(--ink); }
+.nk-drp-nav:hover { background: var(--surface); }
+.nk-drp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.nk-drp-dow { font-size: 11px; color: var(--ink-muted); text-align: center; padding-bottom: 4px; }
+.nk-drp-day { border: 0; background: transparent; height: 36px; border-radius: 9px; font: inherit; cursor: pointer; color: var(--ink); }
+.nk-drp-day:hover { background: var(--surface); }
+.nk-drp-day.is-in { background: var(--gold-soft); }
+.nk-drp-day.is-edge { background: var(--ink); color: #fff; font-weight: 700; }
+.nk-drp-day.is-today:not(.is-edge) { box-shadow: inset 0 0 0 1px var(--gold-text); }
+.nk-drp-day:focus-visible, .nk-drp-presets button:focus-visible, .nk-drp-nav:focus-visible { outline: 2px solid var(--gold-text); outline-offset: 1px; }
+.nk-drp-foot { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; }
+.nk-drp-foot .caption { margin: 0; }
+.nk-drp-range { color: var(--gold-text); font-weight: 600; text-align: end; }
+@media (max-width: 560px) {
+  .nk-drp, .nk-drp-btn { width: 100%; }
+  .nk-drp-pop { flex-direction: column; }
+  .nk-drp-presets { flex-direction: row; flex-wrap: wrap; border-inline-end: 0; border-bottom: 1px solid var(--line); }
+  .nk-drp-presets li { flex: 0 0 auto; }
+  .nk-drp-cal { width: auto; }
+}
