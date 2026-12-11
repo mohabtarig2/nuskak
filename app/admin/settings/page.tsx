@@ -7,7 +7,8 @@ import { Field, Flash } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { ActionDialog } from "@/components/action-dialog";
 import { UserPlus } from "lucide-react";
-import { adminPasswordAction, adminUserAction, nationalityAction, pilgrimsAction, settingsAction } from "@/app/actions/admin";
+import { adminPasswordAction, adminUserAction, nationalityAction, pilgrimsAction, servicesAction, settingsAction } from "@/app/actions/admin";
+import { SERVICES } from "@/lib/services";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
@@ -36,6 +37,16 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <div><Submit>احفظ</Submit></div>
         </form>
       </section>
+      <section className="card stack">
+        <h2>الخدمات</h2>
+        <p className="caption">الخدمة المقفولة ما تظهر لأي عميل. كمان تقدر تحدد لكل وكيل ومورّد خدماته من صفحة حسابه — المورّد يستلم طلبات خدماته فقط.</p>
+        <form action={servicesAction} className="stack">
+          <label className="nk-check"><input type="checkbox" name="serviceSdOn" defaultChecked={s.serviceSdOn} /> {SERVICES.SD.label} — {SERVICES.SD.hint}</label>
+          <label className="nk-check"><input type="checkbox" name="serviceAeOn" defaultChecked={s.serviceAeOn} /> {SERVICES.AE.label} — {SERVICES.AE.hint}</label>
+          <Field label="أقل صلاحية متبقية للإقامة الإماراتية (أشهر)" name="minResidenceMonths" type="number" min="0" defaultValue={s.minResidenceMonths} hint="طلب الإمارات ما يُرسل لو الهوية/الإقامة تنتهي قبلها. 0 = بدون فحص." />
+          <div><Submit>احفظ</Submit></div>
+        </form>
+      </section>
       <div className="grid g2">
         <section className="card stack">
           <h2>قواعد المنصة</h2>
@@ -60,13 +71,22 @@ export default async function Settings({ searchParams }: { searchParams: Promise
 
         <section className="card stack">
           <h2>الجنسيات</h2>
-          <p className="caption">الجنسية لا تظهر للعملاء إلا بعد تفعيلها، ولا تُفعَّل قبل وجود سعر شراء وسعر بيع لها.</p>
+          <p className="caption">كل خدمة لها تفعيل منفصل. الجنسية لا تظهر في الخدمة إلا بعد تفعيلها فيها، ولا تُفعَّل قبل وجود سعر شراء وسعر بيع لها في نفس الخدمة.</p>
           <div className="stack-6">{nats.map((n) => (
-            <form key={n.code} action={nationalityAction} className="row between">
-              <input type="hidden" name="op" value="toggle" /><input type="hidden" name="code" value={n.code} />
+            <div key={n.code} className="row between">
               <span>{n.nameAr} <span className="caption num">{n.code}</span></span>
-              <Submit variant={n.enabled ? "ghost" : "secondary"} size="sm">{n.enabled ? "مفعّلة — أوقف" : "فعّل"}</Submit>
-            </form>
+              <div className="row" style={{ gap: 6 }}>
+                {(["SD", "AE"] as const).map((k) => {
+                  const on = k === "AE" ? n.enabledAe : n.enabled;
+                  return (
+                    <form key={k} action={nationalityAction}>
+                      <input type="hidden" name="op" value="toggle" /><input type="hidden" name="code" value={n.code} /><input type="hidden" name="service" value={k} />
+                      <Submit variant={on ? "secondary" : "ghost"} size="sm">{SERVICES[k].short}: {on ? "مفعّلة ✓" : "موقوفة"}</Submit>
+                    </form>
+                  );
+                })}
+              </div>
+            </div>
           ))}</div>
           <form action={nationalityAction} className="row" style={{ alignItems: "end" }}>
             <input type="hidden" name="op" value="add" />

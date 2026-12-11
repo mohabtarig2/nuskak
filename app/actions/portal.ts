@@ -10,7 +10,8 @@ import { readApplicant, readElig, sources, toLatinDigits } from "@/lib/applicant
 import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
 import { accessNote, sendAccessEmail } from "@/lib/password-reset";
-import { getSettings, pilgrimsClosed } from "@/lib/settings";
+import { getSettings, openServices, pilgrimsClosed } from "@/lib/settings";
+import { isService } from "@/lib/services";
 import { removeAccountLogo, setAccountLogo } from "@/lib/logo";
 import { notifyAdmin } from "@/lib/notify";
 import { currentRate, readLock } from "@/lib/rates";
@@ -27,6 +28,7 @@ export async function createRequestAction(fd: FormData) {
     if (u.account.kind === "PILGRIM") { const closed = await pilgrimsClosed(); if (closed) throw new RuleError(closed); }
     const issues: string[] = [];
     const data = await readApplicant(fd, u.account.id, undefined, undefined, issues);
+    if (isService(data.service) && !(await openServices(u.account)).includes(data.service)) throw new RuleError("هذه الخدمة غير مفعّلة لهذا الحساب.");
     if (!data.fullName || !data.passportNo || !data.nationality) throw new RuleError([...issues, "الاسم ورقم الجواز والجنسية مطلوبة حتى لحفظ المسودة."].join(" "));
     const r = await db.visaRequest.create({
       data: {

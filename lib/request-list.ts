@@ -65,6 +65,7 @@ export function adminWhere(sp: SP): Prisma.VisaRequestWhereInput {
     ...(status ? { status } : {}),
     ...(sp.supplier ? { supplierId: sp.supplier } : {}),
     ...(sp.account ? { accountId: sp.account } : {}),
+    ...(sp.service === "SD" || sp.service === "AE" ? { service: sp.service } : {}),
     ...(sp.nosupplier ? { issuedByAdmin: true, supplierId: null, supplierLater: true } : {}),
     ...(dates ? { createdAt: dates } : {}),
     ...(q ? { OR: [...textSearch(q), { clientMark: { contains: q, mode: "insensitive" } }, { account: { name: { contains: q, mode: "insensitive" } } }] } : {}),

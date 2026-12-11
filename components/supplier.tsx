@@ -12,7 +12,7 @@ export function SupplierTable({ rows, empty, mimes = {} }: { rows: VisaRequest[]
       <thead><tr><th>المتقدم</th><th>رقم الطلب</th><th>الحالة</th><th>سعر الشراء</th><th>حُوّل</th><th className="no-print">طباعة</th></tr></thead>
       <tbody>{rows.map((r) => (
         <tr key={r.id}>
-          <td><Link className="rowlink" href={`/supplier/requests/${r.id}`}><div style={{ fontWeight: 600 }} dir="ltr">{r.fullName}</div></Link><div className="num caption">{r.passportNo} · {r.nationality}</div></td>
+          <td><Link className="rowlink" href={`/supplier/requests/${r.id}`}><div style={{ fontWeight: 600 }} dir="ltr">{r.fullName}</div></Link><div className="num caption">{r.passportNo} · {r.nationality} {r.service === "AE" ? <span className="nk-svc-tag" title="عمرة لمقيمي الإمارات">الإمارات</span> : null}</div></td>
           <td className="num caption">{reqNo(r.number)}</td>
           <td><StatusBadge audience="supplier" status={r.status} inUmrahSystem={r.inUmrahSystem} /></td>
           <td className="num">{r.purchasePrice ? money(r.purchasePrice, r.purchaseCurrency) : "—"}</td>

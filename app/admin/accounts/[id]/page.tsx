@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SERVICE_KEYS, SERVICES } from "@/lib/services";
 import { activeChannels, getIntegrations } from "@/lib/integrations";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -124,6 +125,22 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
             </form>
           </section>
 
+          {a.kind !== "PILGRIM" ? (
+            <section className="card stack">
+              <h2>الخدمات</h2>
+              <p className="caption">{supplier ? "المورّد يظهر في التحويل لطلبات الخدمات المفعّلة له فقط — عشان ما يحصل تداخل بين مورّد السودان ومورّد الإمارات." : "الخدمات اللي يقدر الوكيل يقدّم عليها (لازم تكون مفتوحة كمان من الإعدادات)."}</p>
+              <form action={accountAction} className="stack">
+                <Op id={a.id} op="services" back={back} />
+                <div className="stack-6">
+                  {SERVICE_KEYS.map((k) => (
+                    <label key={k} className="nk-check"><input type="checkbox" name={`svc_${k}`} defaultChecked={(a.services.length ? a.services : ["SD"]).includes(k)} /> <span>{SERVICES[k].label}</span></label>
+                  ))}
+                </div>
+                <div><Submit variant="secondary" size="sm">احفظ</Submit></div>
+              </form>
+            </section>
+          ) : null}
+
           {supplier ? (
             <section className="card stack">
               <h2>طريقة الربط</h2>
@@ -133,9 +150,10 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                 <div><Submit variant="secondary" size="sm">احفظ</Submit></div>
               </form>
               <h3>أسعار الشراء</h3>
-              {purchase.length ? <ul className="stack-6">{purchase.map((p) => <li key={p.id} className="row between"><span>{p.nationality} · من {dateOnly(p.effectiveFrom)}</span><span className="num">{money(p.amount, p.currency)}</span></li>)}</ul> : <Empty>لا توجد أسعار.</Empty>}
+              {purchase.length ? <ul className="stack-6">{purchase.map((p) => <li key={p.id} className="row between"><span><span className="nk-svc-tag">{SERVICES[p.service].short}</span> {p.nationality} · من {dateOnly(p.effectiveFrom)}</span><span className="num">{money(p.amount, p.currency)}</span></li>)}</ul> : <Empty>لا توجد أسعار.</Empty>}
               <form action={priceAction} className="stack">
                 <input type="hidden" name="target" value="supplier" /><input type="hidden" name="supplierId" value={a.id} />
+                <Field label="الخدمة" name="service" options={SERVICE_KEYS.filter((k) => (a.services.length ? a.services : ["SD"]).includes(k)).map((k) => ({ value: k, label: SERVICES[k].label }))} />
                 <Field label="الجنسية" name="nationality" options={natOpts} search required />
                 <input type="hidden" name="currency" value="SAR" />
                 <Field label="سعر الشراء (SAR)" name="amount" type="number" step="0.01" min="0" required />
@@ -167,9 +185,10 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                 </form>
               ) : null}
               <h3>سعر خاص (يتقدّم على القروب)</h3>
-              {special.length ? <ul className="stack-6">{special.map((p) => <li key={p.id} className="row between"><span>{p.nationality} · من {dateOnly(p.effectiveFrom)}</span><span className="num">{money(p.amount, p.currency)}</span></li>)}</ul> : null}
+              {special.length ? <ul className="stack-6">{special.map((p) => <li key={p.id} className="row between"><span><span className="nk-svc-tag">{SERVICES[p.service].short}</span> {p.nationality} · من {dateOnly(p.effectiveFrom)}</span><span className="num">{money(p.amount, p.currency)}</span></li>)}</ul> : null}
               <form action={accountAction} className="stack">
                 <Op id={a.id} op="special_price" back={back} />
+                <Field label="الخدمة" name="service" options={SERVICE_KEYS.map((k) => ({ value: k, label: SERVICES[k].label }))} />
                 <Field label="الجنسية" name="nationality" options={natOpts} search required />
                 <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue="SAR" />
                 <Field label="السعر" name="amount" type="number" step="0.01" min="0" required />

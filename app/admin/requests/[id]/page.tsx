@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { AeDetails } from "@/components/ae-details";
+import { AE_FILES, EMIRATES, fmtEid, REQUEST_FILE_KEYS, SERVICES } from "@/lib/services";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { dateOnly, dateTime, isoDate, money, reqNo } from "@/lib/format";
-import { FINAL, PRE_SUPPLIER, REOPENABLE, RETURNABLE_FIELDS, RETURN_REASONS } from "@/lib/requests";
+import { FINAL, PRE_SUPPLIER, REOPENABLE, RETURNABLE_FIELDS, RETURN_REASONS, SERVICE_ONLY_FIELDS } from "@/lib/requests";
 import { priceSourceLabel, resolvePurchasePrice } from "@/lib/pricing";
 import { PageHead } from "@/components/shell";
 import { Button, Field, FileThumb, Flash, Notice, StatusBadge, statusLabel } from "@/components/ui";
@@ -33,11 +35,16 @@ const ACTIONS: Record<string, string> = {
 
 /** حقول الإرجاع مجمّعة كما في تصميم المعالجة */
 const RETURN_GROUPS = [
-  { title: "الصور والمستندات", keys: ["passportFileId", "photoFileId", "guarantorIdFileId"] },
+  { title: "الصور والمستندات", keys: ["passportFileId", "photoFileId", "guarantorIdFileId", "eidFrontFileId", "eidBackFileId", "ticketFileId", "hotelFileId", "insuranceFileId"] },
   { title: "بيانات الجواز", keys: ["passportNo", "passportIssuedAt", "passportExpiry", "issuer"] },
   { title: "البيانات الشخصية", keys: ["fullName", "birthDate", "gender", "birthPlace", "occupation", "maritalStatus"] },
+  { title: "الإقامة الإماراتية", keys: ["eidNo", "eidExpiry", "emirate"] },
   { title: "التواصل والضامن", keys: ["email", "phone", "guarantorIdNo", "guarantorPhone"] },
-].map((g) => ({ title: g.title, fields: g.keys.filter((k) => k in RETURNABLE_FIELDS).map((k) => [k, RETURNABLE_FIELDS[k]] as [string, string]) }));
+];
+const returnGroups = (service: "SD" | "AE") => RETURN_GROUPS
+  .map((g) => ({ title: g.title, fields: g.keys.filter((k) => k in RETURNABLE_FIELDS && (!SERVICE_ONLY_FIELDS[k] || SERVICE_ONLY_FIELDS[k] === service)).map((k) => [k, RETURNABLE_FIELDS[k]] as [string, string]) }))
+  .filter((g) => g.fields.length)
+  .map((g) => (service === "AE" && g.title === "التواصل والضامن" ? { ...g, title: "التواصل" } : g));
 
 function Hidden({ id, op }: { id: string; op: string }) {
   return <><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} /></>;
@@ -52,8 +59,8 @@ export default async function AdminRequest({ params, searchParams }: { params: P
   if (!r) notFound();
   const [nat, files, suppliers, ledger, visaEdits, priceEdits, extraFiles, owners] = await Promise.all([
     db.nationality.findUnique({ where: { code: r.nationality } }),
-    db.storedFile.findMany({ where: { id: { in: [r.passportFileId, r.photoFileId, r.visaFileId, r.guarantorIdFileId].filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
-    db.account.findMany({ where: { kind: "SUPPLIER", active: true }, orderBy: { name: "asc" } }),
+    db.storedFile.findMany({ where: { id: { in: REQUEST_FILE_KEYS.map((k) => r[k]).filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
+    db.account.findMany({ where: { kind: "SUPPLIER", active: true, services: { has: r.service } }, orderBy: { name: "asc" } }),
     db.ledgerEntry.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" }, include: { account: { select: { name: true } } } }),
     db.visaEdit.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } }),
     db.priceEdit.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } }),
@@ -61,7 +68,10 @@ export default async function AdminRequest({ params, searchParams }: { params: P
     db.account.findMany({ where: { kind: { in: ["AGENCY", "PILGRIM"] }, active: true, id: { not: r.accountId } }, select: { id: true, name: true, kind: true }, orderBy: [{ kind: "asc" }, { name: "asc" }] }),
   ]);
   const mime = (fid?: string | null) => files.find((f) => f.id === fid)?.mime;
-  const supplierPrices = await Promise.all(suppliers.map(async (s) => ({ ...s, price: await resolvePurchasePrice(s.id, r.nationality, "SAR") })));
+  const supplierPrices = await Promise.all(suppliers.map(async (s) => {
+    for (const cur of ["SAR", "AED"]) { const p = await resolvePurchasePrice(s.id, r.nationality, cur, r.service); if (p !== null) return { ...s, price: `${p} ${cur}` as string | null }; }
+    return { ...s, price: null as string | null };
+  }));
 
   const atReview = r.status === "under_review" || r.status === "supplier_returned";
   const canReject = PRE_SUPPLIER.includes(r.status) && r.status !== "draft";
@@ -73,13 +83,13 @@ export default async function AdminRequest({ params, searchParams }: { params: P
   const supplierChoices = [
     { value: "later", label: "حدّد الشركة لاحقاً" },
     { value: "none", label: "بدون شركة (أصدرتها نُسُكَك)" },
-    ...supplierPrices.map((s) => ({ value: s.id, label: `${s.name} — ${s.price !== null ? `${s.price} SAR` : "لا يوجد سعر شراء"}` })),
+    ...supplierPrices.map((s) => ({ value: s.id, label: `${s.name} — ${s.price ?? "لا يوجد سعر شراء"}` })),
   ];
   const profit = r.salePrice && r.purchasePrice ? Number(r.salePrice) - Number(r.purchasePrice) : null;
 
   return (
     <>
-      <PageHead title={`طلب ${reqNo(r.number)}`} sub={<span dir="ltr">{r.fullName} · {r.passportNo}</span>}>
+      <PageHead title={`طلب ${reqNo(r.number)}`} sub={<><span dir="ltr">{r.fullName} · {r.passportNo}</span> <span className="nk-svc-tag">{SERVICES[r.service].label}</span></>}>
         <PrintMenu id={r.id} visaFileId={r.visaFileId} visaMime={mime(r.visaFileId)} supplier={!!r.supplierId} admin />
         {r.status !== "draft" ? <SendMenu id={r.id} channels={activeChannels(await getIntegrations())} phone={r.account.phone || r.phone} email={r.account.notifyEmail || r.account.email || r.email} visa={r.status === "approved" && !!r.visaFileId} /> : null}
         <PrintButton />
@@ -179,13 +189,13 @@ export default async function AdminRequest({ params, searchParams }: { params: P
                 <form action={requestAction} className="stack">
                   <Hidden id={r.id} op="forward" />
                   <Field label={r.status === "supplier_returned" ? "أعد التحويل إلى" : "حوّل إلى المورّد"} name="supplierId" defaultValue={r.supplierId}
-                    search options={supplierPrices.map((s) => ({ value: s.id, label: `${s.name} — ${s.price !== null ? `${s.price} SAR` : "لا يوجد سعر شراء"}${s.supplierLink !== "PORTAL" ? " (API لاحقاً)" : ""}` }))} required
+                    search options={supplierPrices.map((s) => ({ value: s.id, label: `${s.name} — ${s.price ?? "لا يوجد سعر شراء"}${s.supplierLink !== "PORTAL" ? " (API لاحقاً)" : ""}` }))} required
                     hint="يُثبَّت سعر الشراء من هذه الشركة، والعميل يرى الطلب «قيد الإجراء»." />
                   <div className="nk-ret-foot"><Submit>حوّل للمورّد</Submit></div>
                 </form>
               ) : null}
               {atReview ? (
-                <ReturnForm action={requestAction} id={r.id} reasons={RETURN_REASONS} groups={RETURN_GROUPS} />
+                <ReturnForm action={requestAction} id={r.id} reasons={RETURN_REASONS} groups={returnGroups(r.service)} />
               ) : null}
             </DecisionTabs>
           ) : null}
@@ -265,9 +275,20 @@ export default async function AdminRequest({ params, searchParams }: { params: P
                 <Field label="الهاتف" name="phone" type="tel" defaultValue={r.phone} />
                 <FileDrop name="passportFileId" kind="passport" label="استبدل صورة الجواز" compact />
                 <FileDrop name="photoFileId" kind="photo" label="استبدل الصورة الشخصية" compact />
-                <Field label="رقم هوية/إقامة الضامن" name="guarantorIdNo" defaultValue={r.guarantorIdNo} ltr />
-                <Field label="جوال الضامن (المربوط بالإقامة)" name="guarantorPhone" defaultValue={r.guarantorPhone} ltr placeholder="05XXXXXXXX" />
-                <FileDrop name="guarantorIdFileId" kind="doc" label={r.guarantorIdFileId ? "استبدل هوية الضامن" : "صورة هوية الضامن"} compact />
+                {r.service === "AE" ? (
+                  <>
+                    <Field label="رقم الهوية الإماراتية" name="eidNo" defaultValue={r.eidNo ? fmtEid(r.eidNo) : null} ltr placeholder="784-XXXX-XXXXXXX-X" />
+                    <Field label="انتهاء الهوية / الإقامة" name="eidExpiry" type="date" defaultValue={isoDate(r.eidExpiry)} />
+                    <Field label="الإمارة" name="emirate" defaultValue={r.emirate} options={EMIRATES} placeholder="اختر الإمارة" />
+                    {AE_FILES.map((f) => <FileDrop key={f.key} name={f.key} kind="doc" label={r[f.key] ? `استبدل ${f.label}` : f.label} compact />)}
+                  </>
+                ) : (
+                  <>
+                    <Field label="رقم هوية/إقامة الضامن" name="guarantorIdNo" defaultValue={r.guarantorIdNo} ltr />
+                    <Field label="جوال الضامن (المربوط بالإقامة)" name="guarantorPhone" defaultValue={r.guarantorPhone} ltr placeholder="05XXXXXXXX" />
+                    <FileDrop name="guarantorIdFileId" kind="doc" label={r.guarantorIdFileId ? "استبدل هوية الضامن" : "صورة هوية الضامن"} compact />
+                  </>
+                )}
               </div>
               <p className="caption">الجنسية: {nat?.nameAr ?? r.nationality} (لا تتغير بعد الإرسال لأنها تحدد السعر).</p>
               <div><Submit variant="secondary">احفظ التعديلات</Submit></div>
@@ -285,12 +306,13 @@ export default async function AdminRequest({ params, searchParams }: { params: P
               <dt>المهنة</dt><dd>{r.occupation}</dd>
               <dt>الحالة الاجتماعية</dt><dd>{r.maritalStatus}</dd>
               <dt>البريد / الهاتف</dt><dd dir="ltr" style={{ textAlign: "right" }}>{r.email} · {r.phone}</dd>
-              <dt>هوية الضامن</dt><dd className="num" style={{ textAlign: "right" }}>{r.guarantorIdNo ?? "—"}</dd>
-              <dt>جوال الضامن (نفاذ)</dt><dd className="num" style={{ textAlign: "right" }}>{r.guarantorPhone ?? "—"}</dd>
+              {r.service === "SD" ? <><dt>هوية الضامن</dt><dd className="num" style={{ textAlign: "right" }}>{r.guarantorIdNo ?? "—"}</dd>
+              <dt>جوال الضامن (نفاذ)</dt><dd className="num" style={{ textAlign: "right" }}>{r.guarantorPhone ?? "—"}</dd></> : null}
               {r.visaNumber ? <><dt>رقم التأشيرة</dt><dd className="num">{r.visaNumber}</dd><dt>رقم طلب التأشيرة</dt><dd className="num">{r.visaApplicationNo ?? "—"}</dd><dt>إصدار / انتهاء التأشيرة</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></> : null}
             </dl>
           )}
           </div>
+          {r.service === "AE" ? <><h3>الإقامة الإماراتية</h3><AeDetails r={r} mime={mime} /></> : null}
           <p className="caption">الإقرار: {r.eligAck ? `لم يُرحَّل: ${r.eligDeported === false ? "نعم" : "لا"} · لا تأشيرة سارية: ${r.eligActiveVisa === false ? "نعم" : "لا"} — ${r.eligByName}${r.eligAgencyName ? ` (${r.eligAgencyName})` : ""} · ${dateTime(r.eligAt)}` : "—"}</p>
           {r.visaFileId && (r.status === "issued" || r.status === "approved") ? <VisaEditForm r={r} action={editVisaAction} hidden={{ id: r.id }} /> : null}
           <VisaHistory edits={visaEdits} />

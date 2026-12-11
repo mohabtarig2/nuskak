@@ -10,7 +10,7 @@ const REASON_FIELDS: Record<string, string[]> = {
   "الصورة الشخصية غير مطابقة": ["photoFileId"],
   "صلاحية الجواز أقل من المطلوب": ["passportFileId", "passportNo", "passportIssuedAt", "passportExpiry"],
   "بيانات لا تطابق الجواز": ["fullName", "passportNo", "birthDate"],
-  "مستند ناقص": ["guarantorIdFileId"],
+  "مستند ناقص": ["guarantorIdFileId", "eidFrontFileId", "eidBackFileId"],
 };
 
 /** فورم الإرجاع للعميل: أسباب كأزرار، الحقول مجمّعة، ومعاينة للي يوصل العميل */

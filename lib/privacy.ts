@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomInt } from "node:crypto";
 import { Prisma, type RequestStatus } from "@prisma/client";
 import { db } from "./db";
+import { REQUEST_FILE_KEYS } from "./services";
 
 /**
  * الخصوصية: حذف صور الجوازات والهويات والصور الشخصية تلقائياً بعد مدة من انتهاء الطلب.
@@ -56,25 +57,29 @@ function cutoff(months: number) {
   return d;
 }
 
+/** مستندات المتقدم (كل ملفات الطلب ما عدا التأشيرة) */
+const DOC_KEYS = REQUEST_FILE_KEYS.filter((k) => k !== "visaFileId");
+const DOC_SELECT = Object.fromEntries(DOC_KEYS.map((k) => [k, true])) as Record<(typeof DOC_KEYS)[number], true>;
+
 /** الملفات التي ستُحذف الآن بالإعدادات المعطاة */
 export async function purgeCandidates(cfg: Pick<PrivacyCfg, "months" | "includeVisa" | "includeExtra">) {
   const before = cutoff(cfg.months);
   // الطلب منتهٍ، وآخر تحديث له قبل المدة، والتأشيرة (إن وجدت) انتهت قبل المدة
   const reqs = await db.visaRequest.findMany({
     where: { status: { in: DONE }, updatedAt: { lt: before }, OR: [{ visaExpiresAt: null }, { visaExpiresAt: { lt: before } }] },
-    select: { passportFileId: true, photoFileId: true, guarantorIdFileId: true, visaFileId: true, extraFiles: { select: { fileId: true } } },
+    select: { ...DOC_SELECT, visaFileId: true, extraFiles: { select: { fileId: true } } },
   });
   const ids = new Set<string>();
   for (const r of reqs) {
-    for (const id of [r.passportFileId, r.photoFileId, r.guarantorIdFileId, cfg.includeVisa ? r.visaFileId : null]) if (id) ids.add(id);
+    for (const id of [...DOC_KEYS.map((k) => r[k]), cfg.includeVisa ? r.visaFileId : null]) if (id) ids.add(id);
     if (cfg.includeExtra) for (const x of r.extraFiles) if (x.fileId) ids.add(x.fileId);
   }
   if (!ids.size) return [];
   // ملف مستعمل في طلب مفتوح (مسودة منسوخة مثلاً) لا يُحذف
   const all = [...ids];
   const live = await db.visaRequest.findMany({
-    where: { status: { notIn: DONE }, OR: [{ passportFileId: { in: all } }, { photoFileId: { in: all } }, { guarantorIdFileId: { in: all } }, { visaFileId: { in: all } }] },
-    select: { passportFileId: true, photoFileId: true, guarantorIdFileId: true, visaFileId: true },
+    where: { status: { notIn: DONE }, OR: REQUEST_FILE_KEYS.map((k) => ({ [k]: { in: all } })) },
+    select: { ...DOC_SELECT, visaFileId: true },
   });
   for (const l of live) for (const id of Object.values(l)) if (id) ids.delete(id);
   const files = await db.storedFile.findMany({ where: { id: { in: [...ids] }, purgedAt: null }, select: { id: true, size: true } });

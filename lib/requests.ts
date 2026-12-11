@@ -3,7 +3,8 @@ import { Prisma, type RequestStatus, type VisaRequest } from "@prisma/client";
 import { db } from "./db";
 import { addEntry, balanceOf, lockAccount } from "./wallet";
 import { resolvePurchase, resolveSalePrice } from "./pricing";
-import { getSettings } from "./settings";
+import { getSettings, openServices } from "./settings";
+import { REQUEST_FILE_KEYS, SERVICES } from "./services";
 import { reqNo } from "./format";
 import { eventKeyOf, queueNotify, notifyAdmin } from "./notify";
 import { reviewDocs } from "./doc-checks";
@@ -36,6 +37,21 @@ export const RETURNABLE_FIELDS: Record<string, string> = {
   guarantorIdFileId: "صورة هوية الضامن",
   guarantorIdNo: "رقم هوية/إقامة الضامن",
   guarantorPhone: "جوال الضامن المربوط بالإقامة",
+  // خدمة مقيمي الإمارات
+  eidFrontFileId: "الهوية الإماراتية — الوجه",
+  eidBackFileId: "الهوية الإماراتية — الظهر",
+  eidNo: "رقم الهوية الإماراتية",
+  eidExpiry: "انتهاء الهوية / الإقامة",
+  emirate: "الإمارة",
+  ticketFileId: "تذكرة الطيران",
+  hotelFileId: "حجز الفندق",
+  insuranceFileId: "التأمين الطبي",
+};
+
+/** حقول كل خدمة في شاشة الإرجاع: الضامن للسودان، والهوية الإماراتية للإمارات */
+export const SERVICE_ONLY_FIELDS: Record<string, "SD" | "AE"> = {
+  guarantorIdFileId: "SD", guarantorIdNo: "SD", guarantorPhone: "SD",
+  eidFrontFileId: "AE", eidBackFileId: "AE", eidNo: "AE", eidExpiry: "AE", emirate: "AE", ticketFileId: "AE", hotelFileId: "AE", insuranceFileId: "AE",
 };
 
 export const RETURN_REASONS = [
@@ -107,6 +123,16 @@ export function passportDateProblem(r: Pick<VisaRequest, "birthDate" | "passport
   return null;
 }
 
+/** خدمة الإمارات: الإقامة (الهوية الإماراتية) لازم تكون سارية مدة كافية */
+export function residenceProblem(r: Pick<VisaRequest, "service" | "eidExpiry">, minMonths: number) {
+  if (r.service !== "AE" || !r.eidExpiry) return null;
+  const today = new Date(new Date().toISOString().slice(0, 10));
+  if (r.eidExpiry < today) return "الإقامة الإماراتية (الهوية) منتهية. لا يمكن التقديم بها.";
+  const min = new Date(today); min.setMonth(min.getMonth() + Math.max(0, minMonths));
+  if (minMonths > 0 && r.eidExpiry < min) return `الإقامة الإماراتية لازم تكون سارية ${minMonths} أشهر على الأقل. تنتهي ${r.eidExpiry.toISOString().slice(0, 10)}.`;
+  return null;
+}
+
 const REQUIRED: (keyof VisaRequest)[] = [
   "passportFileId", "photoFileId", "fullName", "passportNo", "nationality", "birthDate", "gender", "birthPlace",
   "passportIssuedAt", "passportExpiry", "issuer", "occupation", "maritalStatus", "email", "phone",
@@ -115,8 +141,12 @@ const REQUIRED: (keyof VisaRequest)[] = [
 /** بيانات الضامن: إلزامية للطلبات الجديدة (لا تُفرض على الطلبات القديمة عند إعادة الإرسال) */
 export const GUARANTOR_FIELDS: (keyof VisaRequest)[] = ["guarantorIdFileId", "guarantorIdNo", "guarantorPhone"];
 
+/** بيانات مقيم الإمارات: إلزامية دائماً لخدمة الإمارات */
+export const AE_REQUIRED: (keyof VisaRequest)[] = ["eidFrontFileId", "eidBackFileId", "eidNo", "eidExpiry"];
+
 export function missingFields(r: VisaRequest, withGuarantor = false) {
-  return (withGuarantor ? [...REQUIRED, ...GUARANTOR_FIELDS] : REQUIRED).filter((k) => r[k] === null || r[k] === undefined || r[k] === "").map((k) => RETURNABLE_FIELDS[k as string] ?? (k === "nationality" ? "الجنسية" : String(k)));
+  const extra = r.service === "AE" ? AE_REQUIRED : withGuarantor ? GUARANTOR_FIELDS : [];
+  return [...REQUIRED, ...extra].filter((k) => r[k] === null || r[k] === undefined || r[k] === "").map((k) => RETURNABLE_FIELDS[k as string] ?? (k === "nationality" ? "الجنسية" : String(k)));
 }
 
 /** يخصم المبلغ إن كفى الرصيد. يرجع true لو اتخصم */
@@ -151,11 +181,15 @@ export async function submitRequest(id: string, currency: string, actor: Actor) 
     need(r.eligDeported === false && r.eligActiveVisa === false, "المتقدم غير مؤهل حسب شروط التقديم. الطلب لن يُرسل.");
     need(r.eligAck, "الإقرار إلزامي قبل الإرسال.");
     const nat = await tx.nationality.findUnique({ where: { code: r.nationality } });
-    need(nat?.enabled, "هذه الجنسية غير مفعّلة حالياً.");
+    need(r.service === "AE" ? nat?.enabledAe : nat?.enabled, r.service === "AE" ? "هذه الجنسية غير مفعّلة حالياً لخدمة مقيمي الإمارات." : "هذه الجنسية غير مفعّلة حالياً.");
     const check = await passportChecks(tx, r.passportNo, r.id);
     need(!check, check!);
     const account = await tx.account.findUniqueOrThrow({ where: { id: r.accountId } });
-    const price = await resolveSalePrice(account, r.nationality, currency);
+    const st = await getSettings();
+    need((await openServices(account, st)).includes(r.service), `خدمة «${SERVICES[r.service].label}» غير متاحة لحسابك حالياً. تواصل مع نُسُكَك.`);
+    const resErr = residenceProblem(r, st.minResidenceMonths);
+    need(!resErr, resErr!);
+    const price = await resolveSalePrice(account, r.nationality, currency, r.service);
     if (!price) {
       await notifyAdmin("no_price", "طلب بدون سعر", [`لا يوجد سعر بيع لـ ${account.name} — جنسية ${r.nationality} بعملة ${currency}.`], `/admin/accounts/${account.id}`, tx);
       throw new RuleError(`لا يوجد سعر لهذه الجنسية بعملة ${currency}. تواصل مع نُسُكَك.`);
@@ -195,12 +229,15 @@ export async function processAwaiting(accountId: string) {
 
 /** يربط الطلب بمورّد بسعر الشراء من جدول أسعاره (ويلغي ربط المورّد السابق إن وُجد) */
 async function chargeSupplier(tx: Tx, r: VisaRequest, supplierId: string, actor: Actor): Promise<Prisma.VisaRequestUpdateInput> {
-  const found = await resolvePurchase(supplierId, r.nationality, "SAR");
+  // سعر الشراء بعملة المورّد: ريال أولاً، ولو ما في (مورّد الإمارات غالباً) درهم
+  let cur = "SAR";
+  let found = await resolvePurchase(supplierId, r.nationality, "SAR", r.service);
+  if (!found) { found = await resolvePurchase(supplierId, r.nationality, "AED", r.service); cur = "AED"; }
   const price = found?.amount ?? null;
-  need(price !== null, `لا يوجد سعر شراء لهذا المورّد لجنسية ${r.nationality}. أضفه من شاشة الأسعار.`);
+  need(price !== null, `لا يوجد سعر شراء لهذا المورّد لجنسية ${r.nationality}${r.service === "AE" ? " (خدمة الإمارات)" : ""}. أضفه من شاشة الأسعار.`);
   if (r.supplierId) await reversePurchase(tx, r, actor, `نُقل إلى مورّد آخر — ${reqNo(r.number)}`);
-  await addEntry(tx, { accountId: supplierId, currency: "SAR", amount: -price!, type: "PURCHASE", requestId: r.id, actorName: actor.name, note: reqNo(r.number) });
-  return { purchasePrice: new Prisma.Decimal(price!), purchaseCurrency: "SAR", purchaseSource: found!.source, originalPurchasePrice: null };
+  await addEntry(tx, { accountId: supplierId, currency: cur, amount: -price!, type: "PURCHASE", requestId: r.id, actorName: actor.name, note: reqNo(r.number) });
+  return { purchasePrice: new Prisma.Decimal(price!), purchaseCurrency: cur, purchaseSource: found!.source, originalPurchasePrice: null };
 }
 
 export async function adminForward(id: string, supplierId: string, actor: Actor) {
@@ -210,6 +247,7 @@ export async function adminForward(id: string, supplierId: string, actor: Actor)
     need(!r.cancelRequested, "على الطلب طلب إلغاء معلّق. قرّر فيه أولاً.");
     const supplier = await tx.account.findFirst({ where: { id: supplierId, kind: "SUPPLIER", active: true } });
     need(supplier, "اختر مورّداً مفعّلاً.");
+    need(supplier.services.includes(r.service), "هذا المورّد غير مفعّل لخدمة هذا الطلب.");
     const changed = r.supplierId !== supplierId;
     let data: Prisma.VisaRequestUpdateInput = { status: "in_progress", forwardedAt: new Date(), supplier: { connect: { id: supplierId } } };
     if (changed) data = { ...data, ...(await chargeSupplier(tx, r, supplierId, actor)) };
@@ -341,6 +379,8 @@ export async function reopenAsDraft(id: string, actor: Actor) {
         issuer: r.issuer, occupation: r.occupation, maritalStatus: r.maritalStatus,
         email: r.email, phone: r.phone, fieldSources: r.fieldSources ?? undefined,
         guarantorIdFileId: r.guarantorIdFileId, guarantorIdNo: r.guarantorIdNo, guarantorPhone: r.guarantorPhone,
+        service: r.service, eidNo: r.eidNo, eidExpiry: r.eidExpiry, emirate: r.emirate,
+        eidFrontFileId: r.eidFrontFileId, eidBackFileId: r.eidBackFileId, ticketFileId: r.ticketFileId, hotelFileId: r.hotelFileId, insuranceFileId: r.insuranceFileId,
       },
     });
     await event(tx, r, null, "reopened", actor, `فُتح كمسودة جديدة ${reqNo(n.number)}`);
@@ -371,7 +411,7 @@ export async function transferRequest(id: string, toId: string, actor: Actor) {
     };
     const money: string[] = [];
     if (r.charged && !r.refunded && r.salePrice && r.currency) {
-      const price = await resolveSalePrice(to, r.nationality, r.currency);
+      const price = await resolveSalePrice(to, r.nationality, r.currency, r.service);
       need(price, `لا يوجد سعر بيع لـ ${to.name} لهذه الجنسية بعملة ${r.currency}.`);
       await lockAccount(tx, toId);
       const bal = await balanceOf(tx, toId, r.currency);
@@ -381,13 +421,13 @@ export async function transferRequest(id: string, toId: string, actor: Actor) {
       Object.assign(data, { salePrice: new Prisma.Decimal(price.amount), salePriceSource: price.source, originalSalePrice: null });
       money.push(`رجع ${Number(r.salePrice)} ${r.currency} لـ ${from.name}`, `خُصم ${price.amount} ${r.currency} من ${to.name}`);
     } else if (r.status === "awaiting_balance" && r.currency) {
-      const price = await resolveSalePrice(to, r.nationality, r.currency);
+      const price = await resolveSalePrice(to, r.nationality, r.currency, r.service);
       need(price, `لا يوجد سعر بيع لـ ${to.name} لهذه الجنسية بعملة ${r.currency}.`);
       Object.assign(data, { salePrice: new Prisma.Decimal(price.amount), salePriceSource: price.source, originalSalePrice: null });
     }
     await tx.visaRequest.update({ where: { id }, data });
     const extra = await tx.requestFile.findMany({ where: { requestId: id, fileId: { not: null } }, select: { fileId: true } });
-    const files = [r.passportFileId, r.photoFileId, r.visaFileId, r.guarantorIdFileId, ...extra.map((x) => x.fileId)].filter((x): x is string => !!x);
+    const files = [...REQUEST_FILE_KEYS.map((k) => r[k]), ...extra.map((x) => x.fileId)].filter((x): x is string => !!x);
     if (files.length) await tx.storedFile.updateMany({ where: { id: { in: files }, ownerId: r.accountId }, data: { ownerId: toId } });
     await event(tx, r, null, "transferred", actor, [`من ${from.name} إلى ${to.name}`, ...money].join(" · "), true);
     await notify(tx, r.accountId, `نُقل الطلب ${reqNo(r.number)} من حسابك`, money.length ? `رجع ${Number(r.salePrice)} ${r.currency} لمحفظتك.` : r.fullName, "/portal/requests");
@@ -454,6 +494,8 @@ export async function customerResubmit(id: string, actor: Actor) {
     need(!miss.length, `أكمل الحقول: ${miss.join("، ")}.`);
     const dateErr = passportDateProblem(r);
     need(!dateErr, dateErr!);
+    const resErr = residenceProblem(r, (await getSettings()).minResidenceMonths);
+    need(!resErr, resErr!);
     const check = await passportChecks(tx, r.passportNo, r.id);
     need(!check, check!);
     await tx.visaRequest.update({ where: { id }, data: { status: "under_review", returnedFields: [], returnDeadline: null } });
@@ -628,6 +670,7 @@ async function setSupplier(tx: Tx, r: VisaRequest, choice: SupplierChoice, actor
   }
   const supplier = await tx.account.findFirst({ where: { id: choice, kind: "SUPPLIER", active: true } });
   need(supplier, "اختر شركة مفعّلة.");
+  need(supplier.services.includes(r.service), "هذه الشركة غير مفعّلة لخدمة هذا الطلب.");
   const data = r.supplierId === choice ? {} : await chargeSupplier(tx, r, choice, actor);
   await tx.visaRequest.update({ where: { id: r.id }, data: { ...data, supplier: { connect: { id: choice } }, supplierLater: false, forwardedAt: r.forwardedAt ?? new Date() } });
   if (r.supplierId !== choice) await notify(tx, choice, `أُسندت لك تأشيرة ${reqNo(r.number)}`, `${r.fullName} — رفعتها نُسُكَك بالنيابة عنكم`, `/supplier/requests/${r.id}`);

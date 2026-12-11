@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SERVICE_KEYS, SERVICES } from "@/lib/services";
 import { activeChannels, getIntegrations } from "@/lib/integrations";
 import type { RequestStatus } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -45,9 +46,13 @@ export default async function AllRequests({ searchParams }: { searchParams: Prom
           <option value="">كل الموردين</option>
           {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
+        <select className="nk-input" style={{ maxWidth: 200 }} name="service" defaultValue={sp.service ?? ""} aria-label="الخدمة">
+          <option value="">كل الخدمات</option>
+          {SERVICE_KEYS.map((k) => <option key={k} value={k}>{SERVICES[k].label}</option>)}
+        </select>
         <DateRange sp={sp} />
         <button className="nk-btn nk-btn-primary">ابحث</button>
-        {sp.q || sp.from || sp.to || sp.supplier ? <Link className="nk-btn nk-btn-ghost" href={tab({ status, nosupplier: sp.nosupplier })}>امسح البحث</Link> : null}
+        {sp.q || sp.from || sp.to || sp.supplier || sp.service ? <Link className="nk-btn nk-btn-ghost" href={tab({ status, nosupplier: sp.nosupplier })}>امسح البحث</Link> : null}
       </form>
       <section className="card">
         <ExportBar sp={sp} total={total} />

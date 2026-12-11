@@ -18,6 +18,12 @@ enum AccountKind {
   SUPPLIER // مورّد
 }
 
+/** الخدمة: عمرة من السودان (بالجواز والجنسية) أو عمرة لمقيمي الإمارات (بالهوية الإماراتية) */
+enum VisaService {
+  SD // عمرة من السودان
+  AE // عمرة لمقيمي الإمارات — تأشيرة إلكترونية
+}
+
 enum AgencyType {
   FREELANCER
   COMPANY
@@ -42,6 +48,7 @@ model Account {
   active         Boolean      @default(true)
   disabledReason String?
   logoFileId     String?      // شعار الوكيل: يظهر بجانب إشعاراته وفي القوائم
+  services       VisaService[] @default([SD]) // الوكيل: الخدمات المتاحة له · المورّد: الخدمات اللي ينفّذها
   invoiceCfg     Json?        // فاتورة الوكيل لعملائه: اسم الشركة وبياناتها والهامش (lib/agency-invoice.ts)
   // المورّد
   supplierLink   SupplierLink @default(PORTAL)
@@ -195,9 +202,10 @@ model StoredFile {
 // ─── الجنسيات والأسعار والقروبات ─────────────────────
 
 model Nationality {
-  code    String  @id // SD
-  nameAr  String
-  enabled Boolean @default(false)
+  code      String  @id // SD
+  nameAr    String
+  enabled   Boolean @default(false) // مفعّلة لخدمة السودان
+  enabledAe Boolean @default(false) // مفعّلة لخدمة مقيمي الإمارات
 }
 
 model PricingGroup {
@@ -233,6 +241,7 @@ model SalePrice {
   group         PricingGroup? @relation(fields: [groupId], references: [id], onDelete: Cascade)
   accountId     String?
   account       Account?      @relation(fields: [accountId], references: [id])
+  service       VisaService   @default(SD)
   nationality   String
   currency      String        // SAR | AED
   amount        Decimal       @db.Decimal(12, 2)
@@ -249,6 +258,7 @@ model PurchasePrice {
   id            String   @id @default(cuid())
   supplierId    String
   supplier      Account  @relation(fields: [supplierId], references: [id])
+  service       VisaService @default(SD)
   nationality   String
   currency      String
   amount        Decimal  @db.Decimal(12, 2)
@@ -284,6 +294,7 @@ model VisaRequest {
   createdById      String
   createdByName    String
   status           RequestStatus @default(draft)
+  service          VisaService   @default(SD)
   reason           String?       // آخر سبب إرجاع / رفض / إلغاء
   returnedFields   String[]
   returnDeadline   DateTime?
@@ -308,6 +319,15 @@ model VisaRequest {
   guarantorIdFileId String?
   guarantorIdNo     String?
   guarantorPhone    String?   // الجوال المربوط بالإقامة (أبشر)
+  // مقيم الإمارات (خدمة AE): الهوية الإماراتية = الإقامة
+  eidNo            String?   // 784-YYYY-NNNNNNN-C (15 رقم)
+  eidExpiry        DateTime? // انتهاء الهوية/الإقامة
+  emirate          String?
+  eidFrontFileId   String?
+  eidBackFileId    String?
+  ticketFileId     String?   // اختياري
+  hotelFileId      String?   // اختياري
+  insuranceFileId  String?   // اختياري
   clientMark       String?       // علامة حرة من الوكالة: لمن هذه التأشيرة من عملائها
   expiryRemindedAt DateTime?     // أُرسل تذكير قرب انتهاء التأشيرة
   fieldSources     Json?         // { fullName: "manual" | "ocr" | "whatsapp", ... }
@@ -370,6 +390,7 @@ model VisaRequest {
   @@index([status])
   @@index([supplierId, status])
   @@index([clientMark])
+  @@index([service, status])
 }
 
 /** ملفات إضافية للطلب: مطلوبة (fileId فاضي) أو مرفوعة */

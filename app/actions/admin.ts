@@ -7,7 +7,8 @@ import {
 } from "@/lib/requests";
 import { addEntry } from "@/lib/wallet";
 import { membershipConflict, priceEditConflicts } from "@/lib/pricing";
-import { setSettings, type Settings } from "@/lib/settings";
+import { openServices, setSettings, type Settings } from "@/lib/settings";
+import { AE_FILES, cleanEid, EID_ERROR, EMIRATES, isService, serviceOf, SERVICE_KEYS, SERVICES } from "@/lib/services";
 import { MARITAL } from "@/lib/options";
 import { parseDate, str } from "@/lib/format";
 import { run } from "@/lib/run";
@@ -106,6 +107,7 @@ export async function adminNewRequestAction(fd: FormData) {
     if (!owner) throw new RuleError("هذا الحساب ما عنده مستخدم.");
     const issues: string[] = [];
     const data = await readApplicant(fd, null, undefined, acc.id, issues);
+    if (isService(data.service) && !(await openServices(acc)).includes(data.service)) throw new RuleError("هذه الخدمة غير مفعّلة لهذا الحساب.");
     if (!data.fullName || !data.passportNo || !data.nationality) throw new RuleError([...issues, "الاسم ورقم الجواز والجنسية مطلوبة حتى لحفظ المسودة."].join(" "));
     const r = await db.visaRequest.create({
       data: {
@@ -234,6 +236,25 @@ export async function editRequestAction(fd: FormData) {
     }
     const gf = await takeFile(fd, "guarantorIdFileId", { owner: null, moveTo: r.accountId, label: "صورة هوية الضامن", pdf: true });
     if (gf) { data.guarantorIdFileId = gf; changed.push(RETURNABLE_FIELDS.guarantorIdFileId); }
+    // الإقامة الإماراتية
+    if (fd.has("eidNo")) {
+      const v = cleanEid(str(fd.get("eidNo")));
+      if (v === false) throw new RuleError(EID_ERROR);
+      if (v !== r.eidNo) { data.eidNo = v; changed.push(RETURNABLE_FIELDS.eidNo); }
+    }
+    if (fd.has("eidExpiry")) {
+      const v = parseDate(fd.get("eidExpiry"));
+      if (v?.getTime() !== r.eidExpiry?.getTime()) { data.eidExpiry = v; changed.push(RETURNABLE_FIELDS.eidExpiry); }
+    }
+    if (fd.has("emirate")) {
+      const v = str(fd.get("emirate"));
+      const e = EMIRATES.includes(v) ? v : null;
+      if (e !== r.emirate) { data.emirate = e; changed.push(RETURNABLE_FIELDS.emirate); }
+    }
+    for (const f of AE_FILES) {
+      const id2 = await takeFile(fd, f.key, { owner: null, moveTo: r.accountId, label: f.label, pdf: true });
+      if (id2) { data[f.key] = id2; changed.push(f.label); }
+    }
     if (!changed.length) return "لا توجد تغييرات.";
     const sources = { ...((r.fieldSources as Record<string, string>) ?? {}) };
     for (const k of Object.keys(data)) sources[k] = "admin";
@@ -376,9 +397,17 @@ export async function accountAction(fd: FormData) {
       }
       case "special_price": {
         await db.salePrice.create({
-          data: { scope: "AGENT", accountId: id, nationality: str(fd.get("nationality")), currency: str(fd.get("currency")), amount: num(fd.get("amount")), effectiveFrom: parseDate(fd.get("effectiveFrom")) ?? new Date(), createdBy: actor.name },
+          data: { scope: "AGENT", accountId: id, service: serviceOf(fd.get("service")), nationality: str(fd.get("nationality")), currency: str(fd.get("currency")), amount: num(fd.get("amount")), effectiveFrom: parseDate(fd.get("effectiveFrom")) ?? new Date(), createdBy: actor.name },
         });
         return "حُفظ السعر الخاص.";
+      }
+      case "services": {
+        if (acc.kind === "PILGRIM") throw new RuleError("المعتمر خدمته «عمرة من السودان» فقط.");
+        const list = SERVICE_KEYS.filter((k) => fd.get("svc_" + k));
+        if (!list.length) throw new RuleError("اختر خدمة واحدة على الأقل.");
+        await db.account.update({ where: { id }, data: { services: list } });
+        await log("services", list.map((k) => SERVICES[k].label).join("، "));
+        return acc.kind === "SUPPLIER" ? `المورّد صار يستلم: ${list.map((k) => SERVICES[k].label).join(" + ")}.` : "حُفظت خدمات الحساب.";
       }
       case "adjust": {
         const amount = Number(str(fd.get("amount")));
@@ -522,25 +551,26 @@ export async function priceAction(fd: FormData) {
     const currency = str(fd.get("currency"));
     const amount = num(fd.get("amount"));
     const effectiveFrom = parseDate(fd.get("effectiveFrom")) ?? new Date();
+    const service = serviceOf(fd.get("service"));
     if (!nationality || !currency) throw new RuleError("الجنسية والعملة مطلوبتان.");
     if (target === "supplier") {
       const supplierId = str(fd.get("supplierId"));
       if (!supplierId) throw new RuleError("اختر المورّد.");
-      await db.purchasePrice.create({ data: { supplierId, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
+      await db.purchasePrice.create({ data: { supplierId, service, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
       return "حُفظ سعر الشراء.";
     }
     const scope = str(fd.get("scope"));
     if (scope === "GROUP") {
       const groupId = str(fd.get("groupId"));
-      const clashes = await priceEditConflicts(groupId, nationality, currency);
+      const clashes = await priceEditConflicts(groupId, nationality, currency, service);
       if (clashes.length) throw new RuleError(`التعديل ممنوع: ${clashes.join("، ")}`);
-      await db.salePrice.create({ data: { scope: "GROUP", groupId, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
+      await db.salePrice.create({ data: { scope: "GROUP", groupId, service, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
     } else if (scope === "AGENT") {
       const accountId = str(fd.get("accountId"));
       if (!accountId) throw new RuleError("اختر الوكيل.");
-      await db.salePrice.create({ data: { scope: "AGENT", accountId, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
+      await db.salePrice.create({ data: { scope: "AGENT", accountId, service, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
     } else if (scope === "DEFAULT" || scope === "PILGRIM") {
-      await db.salePrice.create({ data: { scope, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
+      await db.salePrice.create({ data: { scope, service, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
     } else throw new RuleError("اختر نوع السعر.");
     return "حُفظ سعر البيع.";
   });
@@ -631,19 +661,34 @@ export async function pilgrimsAction(fd: FormData) {
   });
 }
 
+/** الخدمتان: فتح وقفل كل خدمة للمنصة كلها، وأقل مدة متبقية للإقامة الإماراتية */
+export async function servicesAction(fd: FormData) {
+  await admin();
+  await run("/admin/settings", async () => {
+    await setSettings({
+      serviceSdOn: fd.get("serviceSdOn") === "on",
+      serviceAeOn: fd.get("serviceAeOn") === "on",
+      minResidenceMonths: Math.max(0, Math.min(24, Math.round(Number(str(fd.get("minResidenceMonths")))) || 0)),
+    });
+    return "حُفظت الخدمات.";
+  });
+}
+
 export async function nationalityAction(fd: FormData) {
   await admin();
   await run("/admin/settings", async () => {
     const code = str(fd.get("code")).toUpperCase();
     if (str(fd.get("op")) === "toggle") {
+      const service = serviceOf(fd.get("service"));
       const n = await db.nationality.findUniqueOrThrow({ where: { code } });
-      if (!n.enabled) {
-        // لا تظهر للعملاء قبل ما يكون لها سعر شراء وسعر بيع
-        const [buy, sell] = await Promise.all([db.purchasePrice.count({ where: { nationality: code, active: true } }), db.salePrice.count({ where: { nationality: code, active: true } })]);
-        if (!buy || !sell) throw new RuleError("أضف سعر شراء وسعر بيع لهذه الجنسية قبل تفعيلها.");
+      const on = service === "AE" ? n.enabledAe : n.enabled;
+      if (!on) {
+        // لا تظهر للعملاء قبل ما يكون لها سعر شراء وسعر بيع في نفس الخدمة
+        const [buy, sell] = await Promise.all([db.purchasePrice.count({ where: { nationality: code, service, active: true } }), db.salePrice.count({ where: { nationality: code, service, active: true } })]);
+        if (!buy || !sell) throw new RuleError(`أضف سعر شراء وسعر بيع لهذه الجنسية في خدمة «${SERVICES[service].label}» قبل تفعيلها.`);
       }
-      await db.nationality.update({ where: { code }, data: { enabled: !n.enabled } });
-      return n.enabled ? "أُوقفت الجنسية." : "فُعّلت الجنسية.";
+      await db.nationality.update({ where: { code }, data: service === "AE" ? { enabledAe: !on } : { enabled: !on } });
+      return `${on ? "أُوقفت" : "فُعّلت"} الجنسية في «${SERVICES[service].label}».`;
     }
     const nameAr = str(fd.get("nameAr"));
     if (!/^[A-Z]{2,3}$/.test(code) || !nameAr) throw new RuleError("الرمز (حرفان أو ثلاثة) والاسم مطلوبان.");

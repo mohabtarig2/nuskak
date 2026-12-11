@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AE_FILES, fmtEid, SERVICES } from "@/lib/services";
 import { notFound } from "next/navigation";
 import { can, requireCustomer } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -128,9 +129,10 @@ export default async function RequestDetail({ params, searchParams }: { params: 
               <dt>الهاتف</dt><dd className="num" style={{ textAlign: "right" }}>{r.phone}</dd>
               {r.guarantorIdNo ? <><dt>هوية الضامن</dt><dd className="num" style={{ textAlign: "right" }}>{r.guarantorIdNo}</dd></> : null}
               {r.guarantorPhone ? <><dt>جوال الضامن</dt><dd className="num" style={{ textAlign: "right" }}>{r.guarantorPhone}</dd></> : null}
+              {r.service === "AE" ? <><dt>الخدمة</dt><dd>{SERVICES.AE.label}</dd><dt>الهوية الإماراتية</dt><dd className="num" dir="ltr" style={{ textAlign: "right" }}>{r.eidNo ? fmtEid(r.eidNo) : "—"}</dd><dt>انتهاء الإقامة</dt><dd>{r.eidExpiry ? dateOnly(r.eidExpiry) : "—"}</dd>{r.emirate ? <><dt>الإمارة</dt><dd>{r.emirate}</dd></> : null}</> : null}
               <dt>الإقرار</dt><dd>{r.eligAck ? `${r.eligByName}${r.eligAgencyName ? ` — ${r.eligAgencyName}` : ""} · ${dateTime(r.eligAt)}` : "—"}</dd>
             </dl>
-            <div className="thumbs"><FileThumb id={r.passportFileId} label="الجواز" /><FileThumb id={r.photoFileId} label="الصورة الشخصية" />{r.guarantorIdFileId ? <FileThumb id={r.guarantorIdFileId} label="هوية الضامن" /> : null}</div>
+            <div className="thumbs"><FileThumb id={r.passportFileId} label="الجواز" /><FileThumb id={r.photoFileId} label="الصورة الشخصية" />{r.guarantorIdFileId ? <FileThumb id={r.guarantorIdFileId} label="هوية الضامن" /> : null}{AE_FILES.filter((f) => r[f.key]).map((f) => <FileThumb key={f.key} id={r[f.key]} label={f.label} />)}</div>
           </section>
           <section className="card narrow">
             <h2>سجل الطلب</h2>

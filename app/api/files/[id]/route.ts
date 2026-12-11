@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { can, currentUser } from "@/lib/auth";
+import { REQUEST_FILE_KEYS } from "@/lib/services";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -15,7 +16,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (acc.kind === "SUPPLIER") {
       // المورّد يرى ملفات الطلبات المحوّلة له فقط
       ok = !!(await db.visaRequest.findFirst({
-        where: { supplierId: acc.id, OR: [{ passportFileId: id }, { photoFileId: id }, { visaFileId: id }, { guarantorIdFileId: id }, { extraFiles: { some: { fileId: id } } }] },
+        where: { supplierId: acc.id, OR: [...REQUEST_FILE_KEYS.map((k) => ({ [k]: id })), { extraFiles: { some: { fileId: id } } }] },
       }));
     } else if (f.ownerId === acc.id) {
       const visaOf = await db.visaRequest.findFirst({ where: { visaFileId: id } });

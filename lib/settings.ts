@@ -7,6 +7,9 @@ export const DEFAULT_SETTINGS = {
   returnDeadlineDays: 7, // مدة إصلاح الطلب المُرجع قبل الإلغاء التلقائي
   directCancelBeforeSupplier: false, // إلغاء مباشر بدون اعتماد قبل التحويل للمورّد
   manualDelivery: false, // «صادرة — بانتظار التسليم» قبل «مقبولة»
+  serviceSdOn: true, // خدمة «عمرة من السودان» مفتوحة
+  serviceAeOn: false, // خدمة «عمرة لمقيمي الإمارات» — تتفعّل من الإعدادات
+  minResidenceMonths: 3, // أقل صلاحية للإقامة الإماراتية عند التقديم
   customerInvoiceOn: true, // فاتورة نُسُكَك للعميل (الوكيل/المعتمر) تظهر في بوابته
   agencyInvoiceOn: true, // الوكيل يطبع فاتورة باسم شركته لعملائه
   sdgMarginPct: 3, // هامش الأمان على سعر الجنيه
@@ -52,4 +55,13 @@ export async function registerClosed(): Promise<string | null> {
 /** رسالة الإيقاف لطلبات انضمام الوكلاء، وإلا null */
 export async function joinClosed(): Promise<string | null> {
   return (await getSettings()).joinOpen ? null : SIGNUP_CLOSED;
+}
+
+/** الخدمات المفتوحة للوكيل: المفعّلة من الإعدادات ∩ المسموحة لحسابه. المعتمر: السودان فقط */
+export async function openServices(account: { kind: string; services?: string[] | null }, s?: Settings) {
+  const st = s ?? (await getSettings());
+  const on = (["SD", "AE"] as const).filter((k) => (k === "SD" ? st.serviceSdOn : st.serviceAeOn));
+  if (account.kind === "PILGRIM") return on.filter((k) => k === "SD");
+  const mine = account.services?.length ? account.services : ["SD"];
+  return on.filter((k) => mine.includes(k));
 }

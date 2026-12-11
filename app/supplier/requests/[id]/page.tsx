@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { AeDetails } from "@/components/ae-details";
+import { REQUEST_FILE_KEYS, SERVICES } from "@/lib/services";
 import { db } from "@/lib/db";
 import { requireSupplier } from "@/lib/auth";
 import { dateOnly, dateTime, isoDate, money, reqNo } from "@/lib/format";
@@ -25,7 +27,7 @@ export default async function SupplierRequest({ params, searchParams }: { params
   if (!r) notFound();
   const [nat, files, visaEdits] = await Promise.all([
     db.nationality.findUnique({ where: { code: r.nationality } }),
-    db.storedFile.findMany({ where: { id: { in: [r.passportFileId, r.photoFileId, r.visaFileId, r.guarantorIdFileId].filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
+    db.storedFile.findMany({ where: { id: { in: REQUEST_FILE_KEYS.map((k) => r[k]).filter(Boolean) as string[] } }, select: { id: true, mime: true } }),
     db.visaEdit.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } }),
   ]);
   const mime = (fid?: string | null) => files.find((f) => f.id === fid)?.mime;
@@ -66,6 +68,12 @@ export default async function SupplierRequest({ params, searchParams }: { params
         </div>
       </section>
 
+      {r.service === "AE" ? (
+        <section className="card stack">
+          <h2>الإقامة الإماراتية — {SERVICES.AE.label}</h2>
+          <AeDetails r={r} mime={mime} big />
+        </section>
+      ) : (
       <section className="card stack">
         <h2>الضامن — سند نفاذ</h2>
         {r.guarantorIdNo || r.guarantorPhone || r.guarantorIdFileId ? (
@@ -78,6 +86,7 @@ export default async function SupplierRequest({ params, searchParams }: { params
           </div>
         ) : <p className="caption">طلب قديم بدون بيانات ضامن — اطلبها من نُسُكَك أو ارفعها في «ملفات إضافية».</p>}
       </section>
+      )}
 
       <section className="card stack">
         <div className="card-head">

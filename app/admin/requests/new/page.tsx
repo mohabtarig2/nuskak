@@ -2,7 +2,9 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { resolveSalePrice } from "@/lib/pricing";
 import { balances } from "@/lib/wallet";
-import { getSettings } from "@/lib/settings";
+import { getSettings, openServices } from "@/lib/settings";
+import { isService } from "@/lib/services";
+import { ServicePick } from "@/components/service-pick";
 import { money } from "@/lib/format";
 import { PageHead } from "@/components/shell";
 import { Button, Flash, Notice } from "@/components/ui";
@@ -40,8 +42,10 @@ export default async function AdminNewRequest({ searchParams }: { searchParams: 
   }
 
   const [nationalities, s, bal] = await Promise.all([db.nationality.findMany({ orderBy: { nameAr: "asc" } }), getSettings(), balances(acc.id)]);
-  const first = nationalities.find((n) => n.enabled);
-  const prices = first ? await Promise.all(["SAR", "AED"].map(async (c) => ({ currency: c, amount: (await resolveSalePrice(acc, first.code, c))?.amount ?? null }))) : null;
+  const open = await openServices(acc, s);
+  const service = isService(sp.service) && open.includes(sp.service) ? sp.service : open[0] ?? "SD";
+  const first = nationalities.find((n) => (service === "AE" ? n.enabledAe : n.enabled));
+  const prices = first ? await Promise.all(["SAR", "AED"].map(async (c) => ({ currency: c, amount: (await resolveSalePrice(acc, first.code, c, service))?.amount ?? null }))) : null;
   const priced = prices?.filter((p) => p.amount !== null) ?? [];
   const balText = bal.filter((b) => b.amount !== 0).map((b) => money(b.amount, b.currency)).join(" · ") || "صفر";
 
@@ -55,8 +59,10 @@ export default async function AdminNewRequest({ searchParams }: { searchParams: 
       <Notice tone="info" title={`رصيد ${acc.name}: ${balText}`}>
         عند «أرسل» يُثبَّت سعر الحساب ويُخصم من رصيده. لو الرصيد ما كفى، يُرسل ويبقى «بانتظار الرصيد» ويكمل تلقائياً بعد الشحن. «احفظ كمسودة» ما بيخصم شي.
       </Notice>
+      {open.length > 1 ? <ServicePick services={open} current={service} href={(k) => `/admin/requests/new?account=${acc.id}&service=${k}`} /> : null}
+      {!open.length ? <Notice tone="warning" title="لا توجد خدمة مفتوحة لهذا الحساب">فعّل خدمة من الإعدادات أو من صفحة الحساب.</Notice> : null}
       {!priced.length ? <Notice tone="warning" title="لا يوجد سعر بيع لهذا الحساب">تقدر تحفظ كمسودة. حدد سعره من «الأسعار» قبل الإرسال.</Notice> : null}
-      <RequestForm action={adminNewRequestAction} mode="new" nationalities={nationalities} hidden={{ accountId: acc.id }}
+      <RequestForm key={service} action={adminNewRequestAction} mode="new" service={service} nationalities={nationalities} hidden={{ accountId: acc.id }}
         prices={priced.length ? priced : prices}
         agencyName={acc.kind === "AGENCY" ? acc.name : null}
         defaults={{ occupation: s.defaultOccupation, maritalStatus: s.defaultMaritalStatus }}

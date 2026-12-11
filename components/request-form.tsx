@@ -8,6 +8,7 @@ import { MARITAL } from "@/lib/options";
 import { ContactFields } from "./contact-fields";
 import { FormGuard } from "./form-guard";
 import { PassportDates } from "./passport-dates";
+import { AE_FILES, EMIRATES, SERVICES, fmtEid, type Service } from "@/lib/services";
 
 type Mode = "new" | "draft" | "returned";
 
@@ -19,7 +20,7 @@ const GENDERS = [{ value: "M", label: "ذكر" }, { value: "F", label: "أنثى
  * فورم بيانات المتقدم — الحقول بترتيب القسم 1 من قواعد المنصة.
  * عند الإرجاع: الحقول المحددة فقط قابلة للتعديل.
  */
-export function RequestForm({ action, r, mode, nationalities, prices, agencyName, defaults, contact, hidden }: {
+export function RequestForm({ action, r, mode, nationalities, prices, agencyName, defaults, contact, hidden, service: svc }: {
   action: (fd: FormData) => Promise<void>;
   r?: VisaRequest | null;
   mode: Mode;
@@ -32,12 +33,16 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
   contact?: { email: string | null; phone: string | null } | null;
   /** حقول مخفية إضافية (مثلاً الحساب عند تقديم الإدارة باسم وكالة) */
   hidden?: Record<string, string>;
+  /** الخدمة: SD عمرة من السودان (افتراضي) · AE مقيم الإمارات */
+  service?: Service;
 }) {
+  const service: Service = r?.service ?? svc ?? "SD";
+  const ae = service === "AE";
   const editable = (k: string) => mode !== "returned" || (r?.returnedFields ?? []).includes(k);
   const dis = (k: string) => !editable(k);
   const flag = (k: string) => mode === "returned" && editable(k);
   const d = (k: keyof VisaRequest) => (r ? (r[k] instanceof Date ? isoDate(r[k] as Date) : (r[k] as string | null)) : null);
-  const enabled = nationalities.filter((n) => n.enabled);
+  const enabled = nationalities.filter((n) => (ae ? n.enabledAe : n.enabled));
   const currencies = prices?.length ? prices : [{ currency: "SAR", amount: null }, { currency: "AED", amount: null }];
 
   return (
@@ -45,6 +50,8 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
       <FormGuard storeKey={r ? r.id : `new${hidden?.accountId ? `:${hidden.accountId}` : ""}`} />
       {r ? <input type="hidden" name="id" value={r.id} /> : null}
       {hidden ? Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />) : null}
+      <input type="hidden" name="service" value={service} />
+      {ae ? <div className="nk-svc-banner"><b>{SERVICES.AE.label}</b><span className="caption">{SERVICES.AE.hint}. الإقامة لازم تكون سارية 3 أشهر على الأقل.</span></div> : null}
 
       <section className="card stack">
         <div>
@@ -97,6 +104,37 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
         ) : null}
       </section>
 
+      {ae ? (
+        <>
+          <section className="card stack">
+            <div>
+              <h2>الإقامة الإماراتية</h2>
+              <p className="caption">الهوية الإماراتية هي الإقامة: ارفع الوجه والظهر، واكتب رقمها وتاريخ انتهائها كما فيها.</p>
+            </div>
+            <div className="grid g2">
+              {AE_FILES.filter((f) => f.required).map((f) => (
+                <FileDrop key={f.key} name={f.key} kind="doc" label={f.label} required={!r?.[f.key] && mode !== "returned"} disabled={dis(f.key)} flag={flag(f.key)}
+                  existing={r?.[f.key] ? { id: r[f.key] as string } : null} hint="صورة واضحة أو PDF." />
+              ))}
+              <Field label="رقم الهوية الإماراتية" name="eidNo" ltr star inputMode="numeric" defaultValue={r?.eidNo ? fmtEid(r.eidNo) : null} disabled={dis("eidNo")} flag={flag("eidNo")} placeholder="784-XXXX-XXXXXXX-X" hint="15 رقم يبدأ بـ 784." autoComplete="off" />
+              <Field label="تاريخ انتهاء الهوية / الإقامة" name="eidExpiry" type="date" star defaultValue={d("eidExpiry")} disabled={dis("eidExpiry")} flag={flag("eidExpiry")} hint="لازم تكون سارية 3 أشهر على الأقل من تاريخ التقديم." />
+              <Field label="الإمارة" name="emirate" defaultValue={d("emirate")} disabled={dis("emirate")} flag={flag("emirate")} options={EMIRATES} placeholder="اختر الإمارة" />
+            </div>
+          </section>
+          <section className="card stack">
+            <div>
+              <h2>مستندات إضافية (اختيارية)</h2>
+              <p className="caption">لو متوفرة تساعد في سرعة الإصدار. الطلب يمشي من غيرها.</p>
+            </div>
+            <div className="grid g3">
+              {AE_FILES.filter((f) => !f.required).map((f) => (
+                <FileDrop key={f.key} name={f.key} kind="doc" label={f.label} disabled={dis(f.key)} flag={flag(f.key)}
+                  existing={r?.[f.key] ? { id: r[f.key] as string } : null} hint="صورة أو PDF." />
+              ))}
+            </div>
+          </section>
+        </>
+      ) : (
       <section className="card stack">
         <div>
           <h2>بيانات الضامن</h2>
@@ -111,6 +149,7 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
           </div>
         </div>
       </section>
+      )}
 
       {mode !== "returned" ? (
         <section className="card stack">

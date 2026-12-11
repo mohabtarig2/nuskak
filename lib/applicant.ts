@@ -4,6 +4,7 @@ import { RETURNABLE_FIELDS, RuleError } from "./requests";
 import { takeFile } from "./files";
 import { intlPhone, PHONE_ERROR } from "./phone";
 import { parseDate, str } from "./format";
+import { AE_FILES, cleanEid, EID_ERROR, EMIRATES, isService } from "./services";
 
 /**
  * يقرأ بيانات المتقدم من الفورم. allowed = الحقول المسموح تعديلها (عند الإرجاع).
@@ -50,6 +51,20 @@ export async function readApplicant(fd: FormData, ownerId: string | null, allowe
   if (ok("guarantorIdFileId")) {
     const id = await file("guarantorIdFileId", { owner: ownerId, label: "صورة هوية الضامن", pdf: true, ...(moveTo ? { moveTo } : {}) });
     if (id) data.guarantorIdFileId = id;
+  }
+  // مقيم الإمارات: الهوية الإماراتية والمستندات
+  if (!allowed && isService(fd.get("service"))) data.service = fd.get("service") as "SD" | "AE";
+  if (ok("eidNo") && fd.has("eidNo")) {
+    const v = cleanEid(str(fd.get("eidNo")));
+    if (v === false) bad(EID_ERROR);
+    else data.eidNo = v;
+  }
+  if (ok("eidExpiry") && fd.has("eidExpiry")) data.eidExpiry = parseDate(fd.get("eidExpiry"));
+  if (ok("emirate") && fd.has("emirate")) { const v = str(fd.get("emirate")); data.emirate = EMIRATES.includes(v) ? v : null; }
+  for (const f of AE_FILES) {
+    if (!ok(f.key)) continue;
+    const id = await file(f.key, { owner: ownerId, label: f.label, pdf: true, ...(moveTo ? { moveTo } : {}) });
+    if (id) (data as Record<string, unknown>)[f.key] = id;
   }
   if (fd.has("clientMark")) data.clientMark = str(fd.get("clientMark")).slice(0, 80) || null;
   if (data.phone) {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SERVICE_KEYS, SERVICES } from "@/lib/services";
 import { db } from "@/lib/db";
 import { dateOnly, isoDate, money } from "@/lib/format";
 import { underpricedAlerts } from "@/lib/pricing";
@@ -63,6 +64,7 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
               <Field label="النوع" name="scope" required options={Object.entries(SCOPE).map(([value, label]) => ({ value, label }))} hint="للقروب اختر القروب، وللسعر الخاص اختر الوكيل." />
               <Field label="القروب" name="groupId" search options={groups.map((g) => ({ value: g.id, label: g.name }))} />
               <Field label="الوكيل" name="accountId" search options={agencies.map((a) => ({ value: a.id, label: a.name }))} />
+              <Field label="الخدمة" name="service" options={SERVICE_KEYS.map((k) => ({ value: k, label: SERVICES[k].label }))} required />
               <Field label="الجنسية" name="nationality" options={natOpts} search required />
               <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue="SAR" required />
               <Field label="السعر" name="amount" type="number" step="0.01" min="0" required />
@@ -73,12 +75,12 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
           <section className="card">
             {sales.length ? (
               <div className="tbl-wrap"><table className="tbl">
-                <thead><tr><th>النوع</th><th>لمن</th><th>الجنسية</th><th>السعر</th><th>يسري من</th><th>بواسطة</th><th></th></tr></thead>
+                <thead><tr><th>النوع</th><th>لمن</th><th>الخدمة · الجنسية</th><th>السعر</th><th>يسري من</th><th>بواسطة</th><th></th></tr></thead>
                 <tbody>{sales.map((p) => (
                   <tr key={p.id} style={{ opacity: !p.active ? 0.5 : p.effectiveFrom > now ? 0.7 : 1 }}>
                     <td>{SCOPE[p.scope]}{!p.active ? <span className="nk-badge nk-badge-neutral" style={{ marginInlineStart: 6 }}>معطّل</span> : null}</td>
                     <td>{p.group ? <Link href={`/admin/groups/${p.groupId}`}>{p.group.name}</Link> : p.account ? <Link href={`/admin/accounts/${p.accountId}`}>{p.account.name}</Link> : "—"}</td>
-                    <td>{p.nationality}</td>
+                    <td><span className="nk-svc-tag">{SERVICES[p.service].short}</span> {p.nationality}</td>
                     <td className="num">{money(p.amount, p.currency)}</td>
                     <td className="caption">{dateOnly(p.effectiveFrom)}{p.effectiveFrom > now ? " (قادم)" : ""}</td>
                     <td className="caption">{p.createdBy}</td>
@@ -95,9 +97,10 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
             <form action={priceAction} className="grid g3" style={{ alignItems: "end" }}>
               <input type="hidden" name="target" value="supplier" />
               <Field label="المورّد" name="supplierId" search options={suppliers.map((s) => ({ value: s.id, label: s.name }))} required />
+              <Field label="الخدمة" name="service" options={SERVICE_KEYS.map((k) => ({ value: k, label: SERVICES[k].label }))} required />
               <Field label="الجنسية" name="nationality" options={natOpts} search required />
-              <input type="hidden" name="currency" value="SAR" />
-              <Field label="السعر (SAR)" name="amount" type="number" step="0.01" min="0" required />
+              <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue="SAR" required />
+              <Field label="السعر" name="amount" type="number" step="0.01" min="0" required />
               <Field label="يسري من" name="effectiveFrom" type="date" defaultValue={isoDate(now)} />
               <div><Submit>احفظ</Submit></div>
             </form>
@@ -105,9 +108,9 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
           <section className="card">
             {buys.length ? (
               <div className="tbl-wrap"><table className="tbl">
-                <thead><tr><th>المورّد</th><th>الجنسية</th><th>السعر</th><th>يسري من</th><th>المصدر</th><th>بواسطة</th><th></th></tr></thead>
+                <thead><tr><th>المورّد</th><th>الخدمة · الجنسية</th><th>السعر</th><th>يسري من</th><th>المصدر</th><th>بواسطة</th><th></th></tr></thead>
                 <tbody>{buys.map((p) => (
-                  <tr key={p.id} style={{ opacity: p.active ? 1 : 0.5 }}><td><Link href={`/admin/suppliers/${p.supplierId}`}>{p.supplier.name}</Link>{!p.active ? <span className="nk-badge nk-badge-neutral" style={{ marginInlineStart: 6 }}>معطّل</span> : null}</td><td>{p.nationality}</td><td className="num">{money(p.amount, p.currency)}</td><td className="caption">{dateOnly(p.effectiveFrom)}</td><td><span className={`nk-src nk-src-${p.source === "supplier" ? "sup" : "adm"}`}>{priceSourceLabel(p.source)}</span></td><td className="caption">{p.createdBy}</td><td><EditPrice target="supplier" id={p.id} amount={p.amount.toString()} from={p.effectiveFrom} active={p.active} /></td></tr>
+                  <tr key={p.id} style={{ opacity: p.active ? 1 : 0.5 }}><td><Link href={`/admin/suppliers/${p.supplierId}`}>{p.supplier.name}</Link>{!p.active ? <span className="nk-badge nk-badge-neutral" style={{ marginInlineStart: 6 }}>معطّل</span> : null}</td><td><span className="nk-svc-tag">{SERVICES[p.service].short}</span> {p.nationality}</td><td className="num">{money(p.amount, p.currency)}</td><td className="caption">{dateOnly(p.effectiveFrom)}</td><td><span className={`nk-src nk-src-${p.source === "supplier" ? "sup" : "adm"}`}>{priceSourceLabel(p.source)}</span></td><td className="caption">{p.createdBy}</td><td><EditPrice target="supplier" id={p.id} amount={p.amount.toString()} from={p.effectiveFrom} active={p.active} /></td></tr>
                 ))}</tbody></table></div>
             ) : <Empty>لا توجد أسعار شراء.</Empty>}
           </section>

@@ -1,5 +1,5 @@
 import { db } from "./db";
-import type { Account } from "@prisma/client";
+import type { Account, VisaService } from "@prisma/client";
 
 const now = () => new Date();
 
@@ -8,8 +8,8 @@ const now = () => new Date();
  * سعر خاص بالوكيل ← سعر القروب الذي يسعّر هذه الجنسية والعملة ← السعر الافتراضي.
  * المعتمر له سعر مستقل.
  */
-export async function resolveSalePrice(account: Pick<Account, "id" | "kind">, nationality: string, currency: string) {
-  const base = { nationality, currency, active: true, effectiveFrom: { lte: now() } };
+export async function resolveSalePrice(account: Pick<Account, "id" | "kind">, nationality: string, currency: string, service: VisaService = "SD") {
+  const base = { service, nationality, currency, active: true, effectiveFrom: { lte: now() } };
   const order = { effectiveFrom: "desc" as const };
   if (account.kind === "PILGRIM") {
     const p = await db.salePrice.findFirst({ where: { ...base, scope: "PILGRIM" }, orderBy: order });
@@ -30,14 +30,14 @@ export async function resolveSalePrice(account: Pick<Account, "id" | "kind">, na
   return d ? { amount: Number(d.amount), source: "افتراضي" } : null;
 }
 
-export async function resolvePurchasePrice(supplierId: string, nationality: string, currency = "SAR") {
-  return (await resolvePurchase(supplierId, nationality, currency))?.amount ?? null;
+export async function resolvePurchasePrice(supplierId: string, nationality: string, currency = "SAR", service: VisaService = "SD") {
+  return (await resolvePurchase(supplierId, nationality, currency, service))?.amount ?? null;
 }
 
 /** سعر الشراء الساري ومن سعّره (آخر سعر يسري، سواء أدخلته الإدارة أو المورّد) */
-export async function resolvePurchase(supplierId: string, nationality: string, currency = "SAR") {
+export async function resolvePurchase(supplierId: string, nationality: string, currency = "SAR", service: VisaService = "SD") {
   const p = await db.purchasePrice.findFirst({
-    where: { supplierId, nationality, currency, active: true, effectiveFrom: { lte: now() } },
+    where: { supplierId, service, nationality, currency, active: true, effectiveFrom: { lte: now() } },
     orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
   });
   return p ? { amount: Number(p.amount), source: p.source } : null;
@@ -48,8 +48,8 @@ export const priceSourceLabel = (s?: string | null) => (s === "supplier" ? "مس
 
 /** أزواج (جنسية، عملة) التي يسعّرها قروب */
 async function groupPairs(groupId: string) {
-  const rows = await db.salePrice.findMany({ where: { groupId, scope: "GROUP", active: true }, select: { nationality: true, currency: true }, distinct: ["nationality", "currency"] });
-  return new Set(rows.map((r) => `${r.nationality}|${r.currency}`));
+  const rows = await db.salePrice.findMany({ where: { groupId, scope: "GROUP", active: true }, select: { service: true, nationality: true, currency: true }, distinct: ["service", "nationality", "currency"] });
+  return new Set(rows.map((r) => `${r.nationality}|${r.currency}|${r.service}`));
 }
 
 /**
@@ -65,8 +65,8 @@ export async function membershipConflict(accountId: string, targetGroupId: strin
     const pairs = await groupPairs(m.groupId);
     for (const p of pairs) {
       if (target.has(p)) {
-        const [nat, cur] = p.split("|");
-        return `الوكيل موجود في قروب «${m.group.name}» وفيه سعر لجنسية ${natName(nat)} بعملة ${cur}. أخرجه منه أولاً أو عدّل التسعيرة.`;
+        const [nat, cur, svc] = p.split("|");
+        return `الوكيل موجود في قروب «${m.group.name}» وفيه سعر لجنسية ${natName(nat)} بعملة ${cur}${svc === "AE" ? " (خدمة الإمارات)" : ""}. أخرجه منه أولاً أو عدّل التسعيرة.`;
       }
     }
   }
@@ -74,12 +74,12 @@ export async function membershipConflict(accountId: string, targetGroupId: strin
 }
 
 /** عند تعديل تسعيرة قروب: الوكلاء المشتركين مع قروب آخر يسعّر نفس الجنسية والعملة */
-export async function priceEditConflicts(groupId: string, nationality: string, currency: string) {
+export async function priceEditConflicts(groupId: string, nationality: string, currency: string, service: VisaService = "SD") {
   const members = await db.groupMember.findMany({ where: { groupId }, include: { account: true } });
   const out: string[] = [];
   for (const m of members) {
     const clash = await db.salePrice.findFirst({
-      where: { scope: "GROUP", nationality, currency, active: true, groupId: { not: groupId }, group: { members: { some: { accountId: m.accountId } } } },
+      where: { scope: "GROUP", service, nationality, currency, active: true, groupId: { not: groupId }, group: { members: { some: { accountId: m.accountId } } } },
       include: { group: true },
     });
     if (clash) out.push(`${m.account.name} (قروب ${clash.group?.name})`);
@@ -92,15 +92,15 @@ export async function underpricedAlerts() {
   const sales = await db.salePrice.findMany({ where: { active: true, effectiveFrom: { lte: now() } }, orderBy: { effectiveFrom: "desc" }, include: { group: true, account: true } });
   const latest = new Map<string, (typeof sales)[number]>();
   for (const s of sales) {
-    const k = `${s.scope}|${s.groupId ?? ""}|${s.accountId ?? ""}|${s.nationality}|${s.currency}`;
+    const k = `${s.service}|${s.scope}|${s.groupId ?? ""}|${s.accountId ?? ""}|${s.nationality}|${s.currency}`;
     if (!latest.has(k)) latest.set(k, s);
   }
   const alerts: string[] = [];
   for (const s of latest.values()) {
-    const p = await db.purchasePrice.findFirst({ where: { nationality: s.nationality, currency: s.currency, active: true, effectiveFrom: { lte: now() } }, orderBy: { effectiveFrom: "desc" } });
+    const p = await db.purchasePrice.findFirst({ where: { service: s.service, nationality: s.nationality, currency: s.currency, active: true, effectiveFrom: { lte: now() } }, orderBy: { effectiveFrom: "desc" } });
     if (p && Number(s.amount) < Number(p.amount)) {
       const who = s.scope === "GROUP" ? `قروب «${s.group?.name}»` : s.scope === "AGENT" ? `الوكيل ${s.account?.name}` : s.scope === "PILGRIM" ? "سعر المعتمر" : "السعر الافتراضي";
-      alerts.push(`${who} — ${s.nationality} بـ ${s.currency}: ${Number(s.amount)} أقل من الشراء ${Number(p.amount)}`);
+      alerts.push(`${who}${s.service === "AE" ? " (الإمارات)" : ""} — ${s.nationality} بـ ${s.currency}: ${Number(s.amount)} أقل من الشراء ${Number(p.amount)}`);
     }
   }
   return alerts;

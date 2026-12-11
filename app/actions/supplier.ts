@@ -1,4 +1,5 @@
 "use server";
+import { serviceOf, SERVICES } from "@/lib/services";
 import { db } from "@/lib/db";
 import { actorName, checkPassword, hashPassword, requireSupplier } from "@/lib/auth";
 import { addExtraFile, editVisa, RuleError, supplierIssue, supplierMarkUmrah, supplierReject, supplierReturn, type VisaOcr } from "@/lib/requests";
@@ -86,6 +87,8 @@ export async function supplierPriceAction(fd: FormData) {
   const u = await requireSupplier();
   await run("/supplier/prices", async () => {
     const nationality = str(fd.get("nationality"));
+    const service = serviceOf(fd.get("service"));
+    if (!(u.account.services.length ? u.account.services : ["SD"]).includes(service)) throw new RuleError("هذه الخدمة غير مفعّلة لحسابك.");
     const amount = Number(str(fd.get("amount")));
     const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z"); // نفس توقيت parseDate (UTC)
     const from = parseDate(fd.get("effectiveFrom")) ?? new Date();
@@ -93,10 +96,10 @@ export async function supplierPriceAction(fd: FormData) {
     if (!Number.isFinite(amount) || amount <= 0) throw new RuleError("أدخل سعراً صحيحاً أكبر من صفر.");
     if (from < today) throw new RuleError("تاريخ السريان لا يكون في الماضي.");
     const effectiveFrom = from < new Date() ? new Date() : from;
-    const prev = await db.purchasePrice.findFirst({ where: { supplierId: u.account.id, nationality, currency: "SAR", active: true, effectiveFrom: { lte: new Date() } }, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }] });
-    await db.purchasePrice.create({ data: { supplierId: u.account.id, nationality, currency: "SAR", amount: amount.toFixed(2), effectiveFrom, createdBy: actorName(u), source: "supplier" } });
+    const prev = await db.purchasePrice.findFirst({ where: { supplierId: u.account.id, service, nationality, currency: "SAR", active: true, effectiveFrom: { lte: new Date() } }, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }] });
+    await db.purchasePrice.create({ data: { supplierId: u.account.id, service, nationality, currency: "SAR", amount: amount.toFixed(2), effectiveFrom, createdBy: actorName(u), source: "supplier" } });
     const natName = (await db.nationality.findUnique({ where: { code: nationality } }))?.nameAr ?? nationality;
-    await notifyAdmin("supplier_price", `${u.account.name} سعّر ${natName}: ${amount.toFixed(2)} SAR`, [
+    await notifyAdmin("supplier_price", `${u.account.name} سعّر ${natName} (${SERVICES[service].short}): ${amount.toFixed(2)} SAR`, [
       `المورّد: ${u.account.name}`,
       `الجنسية: ${natName} (${nationality})`,
       `السعر الجديد: ${amount.toFixed(2)} SAR`,

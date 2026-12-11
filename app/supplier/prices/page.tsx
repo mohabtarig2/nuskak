@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { SERVICE_KEYS, SERVICES } from "@/lib/services";
 import { requireSupplier } from "@/lib/auth";
 import { dateOnly, isoDate, money } from "@/lib/format";
 import { priceSourceLabel } from "@/lib/pricing";
@@ -21,16 +22,19 @@ export default async function SupplierPrices({ searchParams }: { searchParams: P
     db.purchasePrice.findMany({ where: { supplierId: u.account.id }, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }], take: 300 }),
   ]);
   const name = (c: string) => nats.find((n) => n.code === c)?.nameAr ?? c;
+  const mine = SERVICE_KEYS.filter((k) => (u.account.services.length ? u.account.services : ["SD"]).includes(k));
+  const both = mine.length > 1;
+  const key = (r: { service: string; nationality: string }) => `${r.service}:${r.nationality}`;
   const now = new Date();
   // السعر الساري لكل جنسية + سعر قادم إن وُجد
   const current = new Map<string, (typeof rows)[number]>();
   const upcoming = new Map<string, (typeof rows)[number]>();
   for (const r of rows) {
     if (!r.active) continue;
-    if (r.effectiveFrom <= now) { if (!current.has(r.nationality)) current.set(r.nationality, r); }
-    else upcoming.set(r.nationality, r);
+    if (r.effectiveFrom <= now) { if (!current.has(key(r))) current.set(key(r), r); }
+    else upcoming.set(key(r), r);
   }
-  const codes = [...new Set([...current.keys(), ...upcoming.keys()])].sort((a, b) => name(a).localeCompare(name(b), "ar"));
+  const codes = [...new Set([...current.keys(), ...upcoming.keys()])].sort((a, b) => a.slice(0, 2).localeCompare(b.slice(0, 2)) || name(a.slice(3)).localeCompare(name(b.slice(3)), "ar"));
 
   return (
     <>
@@ -40,6 +44,7 @@ export default async function SupplierPrices({ searchParams }: { searchParams: P
       <section className="card stack">
         <h2>أضف أو عدّل سعراً</h2>
         <form action={supplierPriceAction} className="grid g3" style={{ alignItems: "end" }}>
+          {both ? <Field label="الخدمة" name="service" required options={mine.map((k) => ({ value: k, label: SERVICES[k].label }))} /> : <input type="hidden" name="service" value={mine[0]} />}
           <Field label="الجنسية" name="nationality" search required options={nats.map((n) => ({ value: n.code, label: `${n.nameAr} (${n.code})` }))} />
           <Field label="السعر (SAR)" name="amount" type="number" step="0.01" min="0.01" required />
           <Field label="يسري من" name="effectiveFrom" type="date" defaultValue={isoDate(now)} min={isoDate(now)} />
@@ -56,7 +61,7 @@ export default async function SupplierPrices({ searchParams }: { searchParams: P
               const cur = current.get(c), next = upcoming.get(c);
               return (
                 <tr key={c}>
-                  <td>{name(c)} <span className="caption">({c})</span></td>
+                  <td>{both ? <span className="nk-svc-tag">{SERVICES[c.slice(0, 2) as "SD" | "AE"].short}</span> : null} {name(c.slice(3))} <span className="caption">({c.slice(3)})</span></td>
                   <td className="num">{cur ? money(cur.amount, cur.currency) : "—"}</td>
                   <td>{cur ? <Source s={cur.source} /> : "—"}</td>
                   <td className="caption">{cur ? dateOnly(cur.effectiveFrom) : "—"}</td>
@@ -74,7 +79,7 @@ export default async function SupplierPrices({ searchParams }: { searchParams: P
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th>الجنسية</th><th>السعر</th><th>يسري من</th><th>المصدر</th><th>بواسطة</th></tr></thead>
             <tbody>{rows.map((r) => (
-              <tr key={r.id}><td>{name(r.nationality)}</td><td className="num">{money(r.amount, r.currency)}</td><td className="caption">{dateOnly(r.effectiveFrom)}</td><td><Source s={r.source} /></td><td className="caption">{r.source === "supplier" ? r.createdBy : "إدارة نُسُكَك"}</td></tr>
+              <tr key={r.id}><td>{both ? <span className="nk-svc-tag">{SERVICES[r.service].short}</span> : null} {name(r.nationality)}</td><td className="num">{money(r.amount, r.currency)}</td><td className="caption">{dateOnly(r.effectiveFrom)}</td><td><Source s={r.source} /></td><td className="caption">{r.source === "supplier" ? r.createdBy : "إدارة نُسُكَك"}</td></tr>
             ))}</tbody>
           </table></div>
         </details>
