@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { SERVICE_KEYS, SERVICES, type Service } from "./services";
 
 // إعدادات يتحكم فيها الأدمن
 export const DEFAULT_SETTINGS = {
@@ -7,8 +8,7 @@ export const DEFAULT_SETTINGS = {
   returnDeadlineDays: 7, // مدة إصلاح الطلب المُرجع قبل الإلغاء التلقائي
   directCancelBeforeSupplier: false, // إلغاء مباشر بدون اعتماد قبل التحويل للمورّد
   manualDelivery: false, // «صادرة — بانتظار التسليم» قبل «مقبولة»
-  serviceSdOn: true, // خدمة «عمرة من السودان» مفتوحة
-  serviceAeOn: false, // خدمة «عمرة لمقيمي الإمارات» — تتفعّل من الإعدادات
+  servicesOn: {} as Partial<Record<Service, boolean>>, // تفعيل كل خدمة للمنصة (الغائب = defaultOn في سجل الخدمات)
   minResidenceMonths: 3, // أقل صلاحية للإقامة الإماراتية عند التقديم
   customerInvoiceOn: true, // فاتورة نُسُكَك للعميل (الوكيل/المعتمر) تظهر في بوابته
   agencyInvoiceOn: true, // الوكيل يطبع فاتورة باسم شركته لعملائه
@@ -30,7 +30,18 @@ export async function getSettings(): Promise<Settings> {
   const rows = await db.setting.findMany();
   const s: Record<string, unknown> = { ...DEFAULT_SETTINGS };
   for (const r of rows) if (r.key in s) s[r.key] = r.value;
+  // توافق مع المفتاحين القديمين (serviceSdOn/serviceAeOn) لو اتحفظوا قبل سجل الخدمات
+  if (!rows.some((r) => r.key === "servicesOn")) {
+    const legacy: Record<string, boolean> = {};
+    for (const r of rows) if (r.key === "serviceSdOn" || r.key === "serviceAeOn") legacy[r.key === "serviceSdOn" ? "SD" : "AE"] = r.value === true;
+    s.servicesOn = legacy;
+  }
   return s as Settings;
+}
+
+/** هل الخدمة مفتوحة للمنصة كلها */
+export function serviceOn(s: Settings, k: Service) {
+  return s.servicesOn?.[k] ?? SERVICES[k].defaultOn;
 }
 
 export async function setSettings(patch: Partial<Settings>) {
@@ -60,8 +71,8 @@ export async function joinClosed(): Promise<string | null> {
 /** الخدمات المفتوحة للوكيل: المفعّلة من الإعدادات ∩ المسموحة لحسابه. المعتمر: السودان فقط */
 export async function openServices(account: { kind: string; services?: string[] | null }, s?: Settings) {
   const st = s ?? (await getSettings());
-  const on = (["SD", "AE"] as const).filter((k) => (k === "SD" ? st.serviceSdOn : st.serviceAeOn));
-  if (account.kind === "PILGRIM") return on.filter((k) => k === "SD");
-  const mine = account.services?.length ? account.services : ["SD"];
+  const on = SERVICE_KEYS.filter((k) => serviceOn(st, k));
+  if (account.kind === "PILGRIM") return on.filter((k) => SERVICES[k].pilgrims);
+  const mine = account.services ?? [];
   return on.filter((k) => mine.includes(k));
 }

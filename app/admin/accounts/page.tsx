@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SERVICES } from "@/lib/services";
 import { db } from "@/lib/db";
 import { dateOnly, money } from "@/lib/format";
 import { PageHead } from "@/components/shell";
@@ -34,11 +35,11 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
       <section className="card">
         {rows.length ? (
           <div className="tbl-wrap"><table className="tbl">
-            <thead><tr><th>الاسم</th>{kind === "AGENCY" ? <><th>النوع</th><th>القروب</th></> : null}<th>الطلبات</th><th>الرصيد</th><th>الحالة</th><th>منذ</th></tr></thead>
+            <thead><tr><th>الاسم</th>{kind === "AGENCY" ? <><th>النوع</th><th>القروب</th><th>الخدمات</th></> : null}<th>الطلبات</th><th>الرصيد</th><th>الحالة</th><th>منذ</th></tr></thead>
             <tbody>{rows.map((a) => (
               <tr key={a.id}>
                 <td><div className="row" style={{ gap: 10, flexWrap: "nowrap" }}><Avatar name={a.name} logo={a.logoFileId ? `/api/files/${a.logoFileId}` : null} size={34} /><div><Link className="rowlink" href={`/admin/accounts/${a.id}`}>{a.name}</Link><div className="caption ltr">{a.email ? <a href={`mailto:${a.email}`} title="راسل بالإيميل">{a.email}</a> : null} {a.phone}</div></div></div></td>
-                {kind === "AGENCY" ? <><td className="caption">{a.agencyType === "COMPANY" ? "شركة" : "فري لانسر"} · {a._count.users} مستخدم</td><td className="caption">{a.groups.map((g) => g.group.name).join("، ") || "—"}</td></> : null}
+                {kind === "AGENCY" ? <><td className="caption">{a.agencyType === "COMPANY" ? "شركة" : "فري لانسر"} · {a._count.users} مستخدم</td><td className="caption">{a.groups.map((g) => g.group.name).join("، ") || "—"}</td><td>{a.services.length ? a.services.map((k) => <span key={k} className="nk-svc-tag" style={{ marginInlineEnd: 4 }}>{SERVICES[k].short}</span>) : <span className="caption">بدون</span>}</td></> : null}
                 <td className="num">{a._count.requests}</td>
                 <td className="num caption">{balOf(a.id)}</td>
                 <td>{a.active ? <span className="nk-badge nk-badge-success"><span className="nk-dot" />مفعّل</span> : <span className="nk-badge nk-badge-danger"><span className="nk-dot" />معطّل</span>}</td>

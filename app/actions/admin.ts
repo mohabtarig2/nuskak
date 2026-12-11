@@ -7,7 +7,7 @@ import {
 } from "@/lib/requests";
 import { addEntry } from "@/lib/wallet";
 import { membershipConflict, priceEditConflicts } from "@/lib/pricing";
-import { openServices, setSettings, type Settings } from "@/lib/settings";
+import { getSettings, openServices, serviceOn, setSettings, type Settings } from "@/lib/settings";
 import { AE_FILES, cleanEid, EID_ERROR, EMIRATES, isService, serviceOf, SERVICE_KEYS, SERVICES } from "@/lib/services";
 import { MARITAL } from "@/lib/options";
 import { parseDate, str } from "@/lib/format";
@@ -402,12 +402,13 @@ export async function accountAction(fd: FormData) {
         return "حُفظ السعر الخاص.";
       }
       case "services": {
-        if (acc.kind === "PILGRIM") throw new RuleError("المعتمر خدمته «عمرة من السودان» فقط.");
+        if (acc.kind === "PILGRIM") throw new RuleError("خدمات المعتمرين تُحدَّد من الإعدادات.");
         const list = SERVICE_KEYS.filter((k) => fd.get("svc_" + k));
-        if (!list.length) throw new RuleError("اختر خدمة واحدة على الأقل.");
         await db.account.update({ where: { id }, data: { services: list } });
         await log("services", list.map((k) => SERVICES[k].label).join("، "));
-        return acc.kind === "SUPPLIER" ? `المورّد صار يستلم: ${list.map((k) => SERVICES[k].label).join(" + ")}.` : "حُفظت خدمات الحساب.";
+        const names = list.map((k) => SERVICES[k].label).join(" + ");
+        if (acc.kind === "SUPPLIER") return list.length ? `المورّد صار يستلم: ${names}.` : "المورّد ما بيستلم أي خدمة حالياً.";
+        return list.length ? `خدمات الوكيل: ${names}.` : "قُفلت كل الخدمات لهذا الوكيل — ما بيقدر يقدّم طلبات جديدة.";
       }
       case "adjust": {
         const amount = Number(str(fd.get("amount")));
@@ -661,16 +662,34 @@ export async function pilgrimsAction(fd: FormData) {
   });
 }
 
-/** الخدمتان: فتح وقفل كل خدمة للمنصة كلها، وأقل مدة متبقية للإقامة الإماراتية */
+/** الخدمات: فتح وقفل كل خدمة للمنصة، وتفعيلها أو قفلها لكل الوكلاء دفعة واحدة */
 export async function servicesAction(fd: FormData) {
-  await admin();
+  const { actor } = await admin();
   await run("/admin/settings", async () => {
-    await setSettings({
-      serviceSdOn: fd.get("serviceSdOn") === "on",
-      serviceAeOn: fd.get("serviceAeOn") === "on",
-      minResidenceMonths: Math.max(0, Math.min(24, Math.round(Number(str(fd.get("minResidenceMonths")))) || 0)),
-    });
-    return "حُفظت الخدمات.";
+    const op = str(fd.get("op"));
+    if (op === "residence") {
+      await setSettings({ minResidenceMonths: Math.max(0, Math.min(24, Math.round(Number(str(fd.get("minResidenceMonths")))) || 0)) });
+      return "حُفظت مدة الإقامة.";
+    }
+    const k = str(fd.get("service"));
+    if (!isService(k)) throw new RuleError("خدمة غير معروفة.");
+    const label = SERVICES[k].label;
+    if (op === "platform") {
+      const s = await getSettings();
+      const on = !serviceOn(s, k);
+      await setSettings({ servicesOn: { ...s.servicesOn, [k]: on } });
+      return on ? `فُتحت «${label}» للمنصة. تظهر للوكلاء المفعّلة لهم.` : `قُفلت «${label}» للمنصة كلها. الطلبات القائمة تكمل عادي.`;
+    }
+    if (op === "agents_on" || op === "agents_off") {
+      const on = op === "agents_on";
+      const ids = (await db.account.findMany({ where: { kind: "AGENCY", ...(on ? { NOT: { services: { has: k } } } : { services: { has: k } }) }, select: { id: true, services: true } }));
+      for (const a of ids) {
+        await db.account.update({ where: { id: a.id }, data: { services: on ? [...a.services, k] : a.services.filter((x) => x !== k) } });
+        await db.accountEvent.create({ data: { accountId: a.id, action: "services", reason: `${on ? "فُعّلت" : "قُفلت"} «${label}» (لكل الوكلاء)`, actorName: actor.name } });
+      }
+      return `${on ? "فُعّلت" : "قُفلت"} «${label}» لـ ${ids.length} وكيل.`;
+    }
+    throw new RuleError("عملية غير معروفة.");
   });
 }
 

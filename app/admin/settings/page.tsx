@@ -8,7 +8,8 @@ import { Submit } from "@/components/client";
 import { ActionDialog } from "@/components/action-dialog";
 import { UserPlus } from "lucide-react";
 import { adminPasswordAction, adminUserAction, nationalityAction, pilgrimsAction, servicesAction, settingsAction } from "@/app/actions/admin";
-import { SERVICES } from "@/lib/services";
+import { SERVICE_KEYS, SERVICES } from "@/lib/services";
+import { serviceOn } from "@/lib/settings";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
@@ -18,6 +19,11 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     db.nationality.findMany({ orderBy: [{ enabled: "desc" }, { nameAr: "asc" }] }),
     db.user.findMany({ where: { role: "ADMIN" }, orderBy: { createdAt: "asc" } }),
   ]);
+  const [agentsTotal, ...agentsOn] = await Promise.all([
+    db.account.count({ where: { kind: "AGENCY" } }),
+    ...SERVICE_KEYS.map((k) => db.account.count({ where: { kind: "AGENCY", services: { has: k } } })),
+  ]);
+  const suppliersOn = await Promise.all(SERVICE_KEYS.map((k) => db.account.count({ where: { kind: "SUPPLIER", active: true, services: { has: k } } })));
   return (
     <>
       <PageHead title="الإعدادات" />
@@ -39,12 +45,39 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </section>
       <section className="card stack">
         <h2>الخدمات</h2>
-        <p className="caption">الخدمة المقفولة ما تظهر لأي عميل. كمان تقدر تحدد لكل وكيل ومورّد خدماته من صفحة حسابه — المورّد يستلم طلبات خدماته فقط.</p>
-        <form action={servicesAction} className="stack">
-          <label className="nk-check"><input type="checkbox" name="serviceSdOn" defaultChecked={s.serviceSdOn} /> {SERVICES.SD.label} — {SERVICES.SD.hint}</label>
-          <label className="nk-check"><input type="checkbox" name="serviceAeOn" defaultChecked={s.serviceAeOn} /> {SERVICES.AE.label} — {SERVICES.AE.hint}</label>
-          <Field label="أقل صلاحية متبقية للإقامة الإماراتية (أشهر)" name="minResidenceMonths" type="number" min="0" defaultValue={s.minResidenceMonths} hint="طلب الإمارات ما يُرسل لو الهوية/الإقامة تنتهي قبلها. 0 = بدون فحص." />
-          <div><Submit>احفظ</Submit></div>
+        <p className="caption">كل خدمة لها مفتاحين: <b>للمنصة</b> (لو مقفولة ما تظهر لأي حد) و<b>لكل وكيل</b> (من هنا لكل الوكلاء دفعة واحدة، أو من صفحة الوكيل لوحده). الوكيل يشوف الخدمة لو مفتوحة في الاتنين. الطلبات القائمة ما بتتأثر بالقفل.</p>
+        <div className="nk-svc-admin">
+          {SERVICE_KEYS.map((k, i) => {
+            const on = serviceOn(s, k);
+            return (
+              <div key={k} className={`nk-svc-row${on ? " is-on" : ""}`}>
+                <div className="nk-svc-info">
+                  <b>{SERVICES[k].label}</b>
+                  <span className="caption">{SERVICES[k].hint}{SERVICES[k].pilgrims ? " · متاحة للمعتمرين كمان" : " · للوكلاء فقط"}</span>
+                  <span className="caption">مفعّلة لـ <b className="num">{agentsOn[i]}</b> من <span className="num">{agentsTotal}</span> وكيل · <span className="num">{suppliersOn[i]}</span> مورّد{suppliersOn[i] ? "" : " — أضف مورّداً لها من صفحة المورّد"}</span>
+                </div>
+                <div className="nk-svc-acts">
+                  <form action={servicesAction}>
+                    <input type="hidden" name="op" value="platform" /><input type="hidden" name="service" value={k} />
+                    <Submit size="sm" variant={on ? "secondary" : "primary"} confirm={on ? `تقفل «${SERVICES[k].label}» للمنصة كلها؟` : undefined}>{on ? "مفتوحة ✓ — اقفلها" : "مقفولة — افتحها"}</Submit>
+                  </form>
+                  <form action={servicesAction}>
+                    <input type="hidden" name="op" value="agents_on" /><input type="hidden" name="service" value={k} />
+                    <Submit size="sm" variant="ghost" confirm={`تفعّل «${SERVICES[k].label}» لكل الوكلاء (${agentsTotal})؟`}>فعّل لكل الوكلاء</Submit>
+                  </form>
+                  <form action={servicesAction}>
+                    <input type="hidden" name="op" value="agents_off" /><input type="hidden" name="service" value={k} />
+                    <Submit size="sm" variant="ghost" confirm={`تقفل «${SERVICES[k].label}» لكل الوكلاء؟`}>اقفل لكل الوكلاء</Submit>
+                  </form>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <form action={servicesAction} className="row" style={{ alignItems: "end" }}>
+          <input type="hidden" name="op" value="residence" />
+          <Field label="أقل صلاحية متبقية للإقامة الإماراتية (أشهر)" name="minResidenceMonths" type="number" min="0" defaultValue={s.minResidenceMonths} hint="طلب الإمارات ما يُرسل لو الإقامة تنتهي قبلها. 0 = بدون فحص." />
+          <Submit variant="secondary" size="sm">احفظ</Submit>
         </form>
       </section>
       <div className="grid g2">

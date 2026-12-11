@@ -88,7 +88,7 @@ export async function supplierPriceAction(fd: FormData) {
   await run("/supplier/prices", async () => {
     const nationality = str(fd.get("nationality"));
     const service = serviceOf(fd.get("service"));
-    if (!(u.account.services.length ? u.account.services : ["SD"]).includes(service)) throw new RuleError("هذه الخدمة غير مفعّلة لحسابك.");
+    if (!u.account.services.includes(service)) throw new RuleError("هذه الخدمة غير مفعّلة لحسابك.");
     const amount = Number(str(fd.get("amount")));
     const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z"); // نفس توقيت parseDate (UTC)
     const from = parseDate(fd.get("effectiveFrom")) ?? new Date();

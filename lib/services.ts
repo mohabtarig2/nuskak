@@ -6,9 +6,14 @@ import type { VisaService } from "@prisma/client";
  */
 export type Service = VisaService;
 export const SERVICE_KEYS: Service[] = ["SD", "AE"];
-export const SERVICES: Record<Service, { label: string; short: string; hint: string }> = {
-  SD: { label: "عمرة من السودان", short: "السودان", hint: "بالجواز — مع بيانات الضامن (سند نفاذ)" },
-  AE: { label: "عمرة لمقيمي الإمارات", short: "الإمارات", hint: "تأشيرة إلكترونية بالهوية الإماراتية" },
+/**
+ * سجل الخدمات — خدمة جديدة مستقبلاً تُضاف هنا (وفي enum VisaService) فتظهر لها تلقائياً
+ * مفاتيح التفعيل في الإعدادات، وفي صفحة كل وكيل ومورّد، وفي الأسعار والجنسيات.
+ * defaultOn: حالتها للمنصة قبل ما يغيّرها الأدمن · pilgrims: متاحة للمعتمرين الأفراد
+ */
+export const SERVICES: Record<Service, { label: string; short: string; hint: string; defaultOn: boolean; pilgrims: boolean }> = {
+  SD: { label: "عمرة من السودان", short: "السودان", hint: "بالجواز — مع بيانات الضامن (سند نفاذ)", defaultOn: true, pilgrims: true },
+  AE: { label: "عمرة لمقيمي الإمارات", short: "الإمارات", hint: "تأشيرة إلكترونية بالهوية الإماراتية", defaultOn: false, pilgrims: false },
 };
 export const isService = (v: unknown): v is Service => v === "SD" || v === "AE";
 export const serviceOf = (v: unknown): Service => (isService(v) ? v : "SD");

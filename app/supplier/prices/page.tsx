@@ -22,7 +22,7 @@ export default async function SupplierPrices({ searchParams }: { searchParams: P
     db.purchasePrice.findMany({ where: { supplierId: u.account.id }, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }], take: 300 }),
   ]);
   const name = (c: string) => nats.find((n) => n.code === c)?.nameAr ?? c;
-  const mine = SERVICE_KEYS.filter((k) => (u.account.services.length ? u.account.services : ["SD"]).includes(k));
+  const mine = SERVICE_KEYS.filter((k) => u.account.services.includes(k));
   const both = mine.length > 1;
   const key = (r: { service: string; nationality: string }) => `${r.service}:${r.nationality}`;
   const now = new Date();
@@ -43,6 +43,7 @@ export default async function SupplierPrices({ searchParams }: { searchParams: P
 
       <section className="card stack">
         <h2>أضف أو عدّل سعراً</h2>
+        {!mine.length ? <p className="caption">ما في خدمة مفعّلة لحسابك حالياً. تواصل مع نُسُكَك.</p> : (
         <form action={supplierPriceAction} className="grid g3" style={{ alignItems: "end" }}>
           {both ? <Field label="الخدمة" name="service" required options={mine.map((k) => ({ value: k, label: SERVICES[k].label }))} /> : <input type="hidden" name="service" value={mine[0]} />}
           <Field label="الجنسية" name="nationality" search required options={nats.map((n) => ({ value: n.code, label: `${n.nameAr} (${n.code})` }))} />
@@ -50,6 +51,7 @@ export default async function SupplierPrices({ searchParams }: { searchParams: P
           <Field label="يسري من" name="effectiveFrom" type="date" defaultValue={isoDate(now)} min={isoDate(now)} />
           <div><Submit confirm="تحفظ السعر؟ يُطبَّق على الطلبات الجديدة من تاريخ السريان.">احفظ السعر</Submit></div>
         </form>
+        )}
       </section>
 
       <section className="card stack">

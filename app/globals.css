@@ -1103,3 +1103,8 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .nk-svc-card { display: flex; flex-direction: column; gap: 6px; padding: 20px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface-field, #fff); color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
 .nk-svc-card:hover { border-color: var(--gold); box-shadow: 0 4px 14px rgba(20, 35, 28, .08); }
 .nk-svc-card b { font-size: 18px; }
+.nk-svc-admin { display: flex; flex-direction: column; gap: 10px; }
+.nk-svc-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 14px; border-inline-start: 5px solid #D6C9B1; }
+.nk-svc-row.is-on { border-inline-start-color: var(--success); }
+.nk-svc-info { display: flex; flex-direction: column; gap: 3px; min-width: 220px; }
+.nk-svc-acts { display: flex; flex-wrap: wrap; gap: 6px; }

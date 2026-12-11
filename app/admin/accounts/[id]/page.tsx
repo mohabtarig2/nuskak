@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SERVICE_KEYS, SERVICES } from "@/lib/services";
+import { getSettings, serviceOn } from "@/lib/settings";
 import { activeChannels, getIntegrations } from "@/lib/integrations";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -37,7 +38,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
   if (!a) notFound();
   const supplier = a.kind === "SUPPLIER";
   const back = supplier ? `/admin/suppliers/${a.id}` : `/admin/accounts/${a.id}`;
-  const [bal, ledger, requests, allGroups, special, purchase, nats] = await Promise.all([
+  const [bal, ledger, requests, allGroups, special, purchase, nats, st] = await Promise.all([
     balances(a.id),
     db.ledgerEntry.findMany({ where: { accountId: a.id }, orderBy: { createdAt: "desc" }, take: 100 }),
     db.visaRequest.findMany({ where: supplier ? { supplierId: a.id } : { accountId: a.id }, orderBy: { updatedAt: "desc" }, take: 20, include: REQ_INCLUDE }),
@@ -45,6 +46,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
     a.kind === "AGENCY" ? db.salePrice.findMany({ where: { scope: "AGENT", accountId: a.id }, orderBy: { effectiveFrom: "desc" } }) : Promise.resolve([]),
     supplier ? db.purchasePrice.findMany({ where: { supplierId: a.id }, orderBy: { effectiveFrom: "desc" } }) : Promise.resolve([]),
     db.nationality.findMany({ orderBy: { nameAr: "asc" } }),
+    getSettings(),
   ]);
   const natOpts = nats.map((n) => ({ value: n.code, label: `${n.nameAr} (${n.code})${n.enabled ? "" : " — غير مفعّلة"}` }));
   const memberOf = new Set(a.groups.map((g) => g.groupId));
@@ -128,12 +130,16 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
           {a.kind !== "PILGRIM" ? (
             <section className="card stack">
               <h2>الخدمات</h2>
-              <p className="caption">{supplier ? "المورّد يظهر في التحويل لطلبات الخدمات المفعّلة له فقط — عشان ما يحصل تداخل بين مورّد السودان ومورّد الإمارات." : "الخدمات اللي يقدر الوكيل يقدّم عليها (لازم تكون مفتوحة كمان من الإعدادات)."}</p>
+              <p className="caption">{supplier ? "المورّد يظهر في التحويل لطلبات الخدمات المفعّلة له فقط — عشان ما يحصل تداخل بين مورّد السودان ومورّد الإمارات." : "الخدمات اللي يقدر الوكيل يقدّم عليها. لازم تكون مفتوحة كمان للمنصة من الإعدادات."}</p>
               <form action={accountAction} className="stack">
                 <Op id={a.id} op="services" back={back} />
                 <div className="stack-6">
                   {SERVICE_KEYS.map((k) => (
-                    <label key={k} className="nk-check"><input type="checkbox" name={`svc_${k}`} defaultChecked={(a.services.length ? a.services : ["SD"]).includes(k)} /> <span>{SERVICES[k].label}</span></label>
+                    <label key={k} className="nk-switch">
+                      <input type="checkbox" name={`svc_${k}`} defaultChecked={a.services.includes(k)} />
+                      <span className="nk-switch-track" aria-hidden><span /></span>
+                      <span>{SERVICES[k].label}{!serviceOn(st, k) ? <span className="caption"> (مقفولة للمنصة)</span> : null}</span>
+                    </label>
                   ))}
                 </div>
                 <div><Submit variant="secondary" size="sm">احفظ</Submit></div>
@@ -153,7 +159,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
               {purchase.length ? <ul className="stack-6">{purchase.map((p) => <li key={p.id} className="row between"><span><span className="nk-svc-tag">{SERVICES[p.service].short}</span> {p.nationality} · من {dateOnly(p.effectiveFrom)}</span><span className="num">{money(p.amount, p.currency)}</span></li>)}</ul> : <Empty>لا توجد أسعار.</Empty>}
               <form action={priceAction} className="stack">
                 <input type="hidden" name="target" value="supplier" /><input type="hidden" name="supplierId" value={a.id} />
-                <Field label="الخدمة" name="service" options={SERVICE_KEYS.filter((k) => (a.services.length ? a.services : ["SD"]).includes(k)).map((k) => ({ value: k, label: SERVICES[k].label }))} />
+                <Field label="الخدمة" name="service" options={SERVICE_KEYS.filter((k) => a.services.includes(k)).map((k) => ({ value: k, label: SERVICES[k].label }))} />
                 <Field label="الجنسية" name="nationality" options={natOpts} search required />
                 <input type="hidden" name="currency" value="SAR" />
                 <Field label="سعر الشراء (SAR)" name="amount" type="number" step="0.01" min="0" required />
