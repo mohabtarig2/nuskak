@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ShowWhen } from "@/components/show-when";
 import { SERVICE_KEYS, SERVICES } from "@/lib/services";
 import { db } from "@/lib/db";
 import { dateOnly, isoDate, money } from "@/lib/format";
@@ -38,7 +39,7 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
     db.nationality.findMany({ orderBy: { nameAr: "asc" } }),
     db.pricingGroup.findMany({ orderBy: { name: "asc" } }),
     db.account.findMany({ where: { kind: "AGENCY" }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    db.account.findMany({ where: { kind: "SUPPLIER" }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.account.findMany({ where: { kind: "SUPPLIER" }, orderBy: { name: "asc" }, select: { id: true, name: true, services: true } }),
     db.salePrice.findMany({ orderBy: { effectiveFrom: "desc" }, take: 200, include: { group: true, account: true } }),
     db.purchasePrice.findMany({ orderBy: { effectiveFrom: "desc" }, take: 200, include: { supplier: true } }),
     underpricedAlerts(),
@@ -61,9 +62,9 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
             <h2>أضف سعر بيع</h2>
             <form action={priceAction} className="grid g3" style={{ alignItems: "end" }}>
               <input type="hidden" name="target" value="sale" />
-              <Field label="النوع" name="scope" required options={Object.entries(SCOPE).map(([value, label]) => ({ value, label }))} hint="للقروب اختر القروب، وللسعر الخاص اختر الوكيل." />
-              <Field label="القروب" name="groupId" search options={groups.map((g) => ({ value: g.id, label: g.name }))} />
-              <Field label="الوكيل" name="accountId" search options={agencies.map((a) => ({ value: a.id, label: a.name }))} />
+              <Field label="النوع" name="scope" required options={Object.entries(SCOPE).map(([value, label]) => ({ value, label }))} />
+              <ShowWhen name="scope" is="GROUP"><Field label="القروب" name="groupId" search required options={groups.map((g) => ({ value: g.id, label: g.name }))} /></ShowWhen>
+              <ShowWhen name="scope" is="AGENT"><Field label="الوكيل" name="accountId" search required options={agencies.map((a) => ({ value: a.id, label: a.name }))} /></ShowWhen>
               <Field label="الخدمة" name="service" options={SERVICE_KEYS.map((k) => ({ value: k, label: SERVICES[k].label }))} required />
               <Field label="الجنسية" name="nationality" options={natOpts} search required />
               <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue="SAR" required />
@@ -96,8 +97,17 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
             <h2>أضف سعر شراء</h2>
             <form action={priceAction} className="grid g3" style={{ alignItems: "end" }}>
               <input type="hidden" name="target" value="supplier" />
-              <Field label="المورّد" name="supplierId" search options={suppliers.map((s) => ({ value: s.id, label: s.name }))} required />
               <Field label="الخدمة" name="service" options={SERVICE_KEYS.map((k) => ({ value: k, label: SERVICES[k].label }))} required />
+              {SERVICE_KEYS.map((k) => {
+                const list = suppliers.filter((s) => s.services.includes(k));
+                return (
+                  <ShowWhen key={k} name="service" is={k}>
+                    {list.length
+                      ? <Field id={`f-supplier-${k}`} label="المورّد" name="supplierId" search required options={list.map((s) => ({ value: s.id, label: s.name }))} hint={`مورّدو «${SERVICES[k].short}» فقط.`} />
+                      : <p className="caption" style={{ alignSelf: "center" }}>ما في مورّد مفعّل لـ«{SERVICES[k].label}». فعّلها لمورّد من صفحته.</p>}
+                  </ShowWhen>
+                );
+              })}
               <Field label="الجنسية" name="nationality" options={natOpts} search required />
               <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue="SAR" required />
               <Field label="السعر" name="amount" type="number" step="0.01" min="0" required />

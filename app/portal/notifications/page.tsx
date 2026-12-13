@@ -1,4 +1,5 @@
 import { BellOff, BellRing, Layers, Mail, MessageCircle, ScanLine, X } from "lucide-react";
+import { ShowWhen } from "@/components/show-when";
 import { db } from "@/lib/db";
 import { requireCustomer } from "@/lib/auth";
 import { activeChannels, CUSTOMER_EVENTS, customerChannels, getIntegrations } from "@/lib/integrations";
@@ -52,6 +53,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
             ))}
           </div>
 
+          <ShowWhen name="scope" is="none" not keep initial={acc.notifyScope !== "none"}>
           <h2 style={{ marginTop: 8 }}>الإشعارات اللي تصلك</h2>
           <p className="caption" style={{ margin: 0 }}>شيل العلامة من أي حدث ما عايز يوصلك.</p>
           <div className="nk-ev-list">
@@ -83,9 +85,10 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
               ) : <span className="nk-err-text">ما في رقم مسجّل للحساب.</span>}
               <span className="caption">الرسائل تصل لرقم الحساب فقط. لتغييره تواصل مع الإدارة.</span>
             </div>
-            <Field label="بريد الإشعارات" name="notifyEmail" type="email" ltr defaultValue={acc.notifyEmail ?? ""} placeholder={acc.email ?? ""} hint="فاضي = بريد الحساب." />
+            <ShowWhen name="ch_email" checked keep initial={acc.notifyChannels.includes("email")}><Field label="بريد الإشعارات" name="notifyEmail" type="email" ltr defaultValue={acc.notifyEmail ?? ""} placeholder={acc.email ?? ""} hint="فاضي = بريد الحساب." /></ShowWhen>
           </div>
-          <Field label="أضف جوازات للمتابعة" name="add" ltr placeholder="P1234567, A7654321" hint="رقم أو أكثر، افصل بينها بفاصلة أو مسافة. تقدر كمان تضغط 🔔 جنب أي طلب في جدول الطلبات." />
+          </ShowWhen>
+          <ShowWhen name="scope" is="selected" initial={acc.notifyScope === "selected"}><Field label="أضف جوازات للمتابعة" name="add" ltr placeholder="P1234567, A7654321" hint="رقم أو أكثر، افصل بينها بفاصلة أو مسافة. تقدر كمان تضغط 🔔 جنب أي طلب في جدول الطلبات." /></ShowWhen>
           {owner ? <div><Submit>احفظ</Submit></div> : <p className="caption">صاحب الحساب فقط يقدر يغيّر هذه الإعدادات.</p>}
         </fieldset>
       </form>

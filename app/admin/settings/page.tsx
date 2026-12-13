@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { ShowWhen } from "@/components/show-when";
 import { getSettings } from "@/lib/settings";
 import { MARITAL } from "@/lib/options";
 import { requireAdmin } from "@/lib/auth";
@@ -44,7 +45,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <label className="nk-check"><input type="checkbox" name="registerOpen" defaultChecked={s.registerOpen} /> تسجيل المعتمرين الجدد مفتوح (صفحة «أنشئ حسابك» والدخول بـ Google لأول مرة)</label>
           <label className="nk-check"><input type="checkbox" name="joinOpen" defaultChecked={s.joinOpen} /> نموذج «سجّل بيانات وكالتك» مفتوح (تجيك بياناتهم وتنشئ حساباتهم يدوياً)</label>
           <label className="nk-check"><input type="checkbox" name="pilgrimsOpen" defaultChecked={s.pilgrimsOpen} /> المعتمرون يقدروا يقدّموا طلبات جديدة</label>
-          <Field label="الرسالة التي تظهر للمعتمر عند الإيقاف" name="pilgrimsClosedMsg" defaultValue={s.pilgrimsClosedMsg} />
+          <ShowWhen name="pilgrimsOpen" checked={false} keep initial={!s.pilgrimsOpen}><Field label="الرسالة التي تظهر للمعتمر عند الإيقاف" name="pilgrimsClosedMsg" defaultValue={s.pilgrimsClosedMsg} /></ShowWhen>
           <div><Submit>احفظ</Submit></div>
         </form>
       </section>
