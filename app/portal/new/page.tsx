@@ -39,7 +39,7 @@ export default async function NewRequest({ searchParams }: { searchParams: Promi
       <PageHead title={`طلب جديد — ${SERVICES[service].label}`} sub="كل متقدم له طلب منفصل. الحقول المعلّمة بـ * إلزامية للإرسال." />
       <Flash sp={sp} />
       {open.length > 1 ? <ServicePick services={open} current={service} href={(k) => `/portal/new?service=${k}`} /> : null}
-      {!first ? <Notice tone="warning">لا توجد جنسيات مفعّلة حالياً. تواصل مع نُسُكَك.</Notice> : null}
+      {!first ? <Notice tone="warning">لا توجد جنسيات مفعّلة حالياً في «{SERVICES[service].label}». تواصل مع نُسُكَك.</Notice> : null}
       {first && !priced.length ? <Notice tone="warning" title="لا يوجد سعر لحسابك بعد">تقدر تحفظ الطلب كمسودة، والإرسال يتفعّل بعد ما تحدد نُسُكَك سعرك.</Notice> : null}
       <RequestForm key={service} action={createRequestAction} mode="new" nationalities={nationalities} service={service}
         prices={can(u, "wallet") ? (priced.length ? priced : prices) : (priced.length ? priced.map((p) => ({ currency: p.currency, amount: null })) : null)}

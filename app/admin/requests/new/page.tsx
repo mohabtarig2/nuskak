@@ -61,6 +61,7 @@ export default async function AdminNewRequest({ searchParams }: { searchParams: 
       </Notice>
       {open.length > 1 ? <ServicePick services={open} current={service} href={(k) => `/admin/requests/new?account=${acc.id}&service=${k}`} /> : null}
       {!open.length ? <Notice tone="warning" title="لا توجد خدمة مفتوحة لهذا الحساب">فعّل خدمة من الإعدادات أو من صفحة الحساب.</Notice> : null}
+      {!first ? <Notice tone="warning" title="لا توجد جنسية مفعّلة لهذه الخدمة">فعّل الجنسية للخدمة من الإعدادات ← الجنسيات (تحتاج سعر بيع وسعر شراء في نفس الخدمة).</Notice> : null}
       {!priced.length ? <Notice tone="warning" title="لا يوجد سعر بيع لهذا الحساب">تقدر تحفظ كمسودة. حدد سعره من «الأسعار» قبل الإرسال.</Notice> : null}
       <RequestForm key={service} action={adminNewRequestAction} mode="new" service={service} nationalities={nationalities} hidden={{ accountId: acc.id }}
         prices={priced.length ? priced : prices}

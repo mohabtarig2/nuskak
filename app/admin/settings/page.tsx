@@ -19,6 +19,11 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     db.nationality.findMany({ orderBy: [{ enabled: "desc" }, { nameAr: "asc" }] }),
     db.user.findMany({ where: { role: "ADMIN" }, orderBy: { createdAt: "asc" } }),
   ]);
+  const [sellPairs, buyPairs] = await Promise.all([
+    db.salePrice.groupBy({ by: ["nationality", "service"], where: { active: true } }),
+    db.purchasePrice.groupBy({ by: ["nationality", "service"], where: { active: true } }),
+  ]);
+  const has = (rows: { nationality: string; service: string }[], code: string, k: string) => rows.some((r) => r.nationality === code && r.service === k);
   const [agentsTotal, ...agentsOn] = await Promise.all([
     db.account.count({ where: { kind: "AGENCY" } }),
     ...SERVICE_KEYS.map((k) => db.account.count({ where: { kind: "AGENCY", services: { has: k } } })),
@@ -109,12 +114,14 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <div key={n.code} className="row between">
               <span>{n.nameAr} <span className="caption num">{n.code}</span></span>
               <div className="row" style={{ gap: 6 }}>
-                {(["SD", "AE"] as const).map((k) => {
+                {SERVICE_KEYS.map((k) => {
                   const on = k === "AE" ? n.enabledAe : n.enabled;
+                  const missing = [!has(sellPairs, n.code, k) ? "سعر بيع" : "", !has(buyPairs, n.code, k) ? "سعر شراء" : ""].filter(Boolean);
                   return (
-                    <form key={k} action={nationalityAction}>
+                    <form key={k} action={nationalityAction} className="nk-nat-svc">
                       <input type="hidden" name="op" value="toggle" /><input type="hidden" name="code" value={n.code} /><input type="hidden" name="service" value={k} />
-                      <Submit variant={on ? "secondary" : "ghost"} size="sm">{SERVICES[k].short}: {on ? "مفعّلة ✓" : "موقوفة"}</Submit>
+                      <Submit variant={on ? "secondary" : missing.length ? "ghost" : "primary"} size="sm">{SERVICES[k].short}: {on ? "مفعّلة ✓" : missing.length ? "موقوفة" : "جاهزة — فعّل"}</Submit>
+                      {!on && missing.length && (has(sellPairs, n.code, k) || has(buyPairs, n.code, k)) ? <span className="nk-nat-miss">ناقص {missing.join(" و")}</span> : null}
                     </form>
                   );
                 })}

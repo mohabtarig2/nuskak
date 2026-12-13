@@ -557,8 +557,10 @@ export async function priceAction(fd: FormData) {
     if (target === "supplier") {
       const supplierId = str(fd.get("supplierId"));
       if (!supplierId) throw new RuleError("اختر المورّد.");
+      const sup = await db.account.findUnique({ where: { id: supplierId }, select: { name: true, services: true } });
+      if (!sup?.services.includes(service)) throw new RuleError(`المورّد «${sup?.name ?? ""}» غير مفعّل لخدمة «${SERVICES[service].label}». فعّلها له من صفحته (قسم الخدمات) أولاً.`);
       await db.purchasePrice.create({ data: { supplierId, service, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
-      return "حُفظ سعر الشراء.";
+      return `حُفظ سعر الشراء. ${await natReadiness(nationality, service)}`;
     }
     const scope = str(fd.get("scope"));
     if (scope === "GROUP") {
@@ -573,8 +575,24 @@ export async function priceAction(fd: FormData) {
     } else if (scope === "DEFAULT" || scope === "PILGRIM") {
       await db.salePrice.create({ data: { scope, service, nationality, currency, amount, effectiveFrom, createdBy: actor.name } });
     } else throw new RuleError("اختر نوع السعر.");
-    return "حُفظ سعر البيع.";
+    return `حُفظ سعر البيع. ${await natReadiness(nationality, service)}`;
   });
+}
+
+/** بعد حفظ سعر: هل الجنسية ظاهرة في الخدمة؟ ولو لا، شنو الناقص */
+async function natReadiness(code: string, service: "SD" | "AE") {
+  const n = await db.nationality.findUnique({ where: { code } });
+  if (!n) return "";
+  const label = SERVICES[service].label;
+  if (service === "AE" ? n.enabledAe : n.enabled) return `الجنسية ظاهرة للعملاء في «${label}».`;
+  const [buy, sell] = await Promise.all([
+    db.purchasePrice.count({ where: { nationality: code, service, active: true } }),
+    db.salePrice.count({ where: { nationality: code, service, active: true } }),
+  ]);
+  const missing = [!sell ? "سعر بيع" : "", !buy ? "سعر شراء من المورّد" : ""].filter(Boolean);
+  return missing.length
+    ? `⚠ ${n.nameAr} لسه ما بتظهر للعملاء في «${label}» — ناقص: ${missing.join(" و")}، وبعدها فعّلها من الإعدادات ← الجنسيات.`
+    : `⚠ ${n.nameAr} جاهزة لكن لسه موقوفة في «${label}» — فعّلها من الإعدادات ← الجنسيات عشان تظهر للعملاء.`;
 }
 
 // ─── حسابات الاستلام والإعدادات ──────────────────

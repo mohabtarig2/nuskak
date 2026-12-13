@@ -1108,3 +1108,5 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .nk-svc-row.is-on { border-inline-start-color: var(--success); }
 .nk-svc-info { display: flex; flex-direction: column; gap: 3px; min-width: 220px; }
 .nk-svc-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.nk-nat-svc { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.nk-nat-miss { font-size: 11px; color: var(--danger, #B42318); white-space: nowrap; }
