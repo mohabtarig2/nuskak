@@ -16,7 +16,7 @@ export default async function SupplierStatement() {
     <>
       <PageHead title="كشف الحساب" sub="سعر شراء كل طلب يُحسب لك عند تحويله، والدفعات تُخصم منه."><PrintButton /></PageHead>
       <div className="grid g3">
-        <div className="stat dark"><div className="k">المستحق لك من نُسُكَك</div><div className="v num">{money(owed, "SAR")}</div></div>
+        <div className="stat dark"><div className="k">المستحق لك من زائرون</div><div className="v num">{money(owed, "SAR")}</div></div>
       </div>
       <section className="card"><LedgerTable rows={rows} showActor={false} /></section>
     </>

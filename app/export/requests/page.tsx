@@ -8,7 +8,7 @@ import { BrandHeader, PrintNow, PrintSheetStyle } from "@/components/print-sheet
 export const metadata = { title: "تقرير الطلبات" };
 const MAX = 1000;
 
-/** نسخة الطباعة / PDF من جدول الطلبات بنفس الفلترة، بشعار نُسُكَك */
+/** نسخة الطباعة / PDF من جدول الطلبات بنفس الفلترة، بشعار زائرون */
 export default async function RequestsReport({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const u = await currentUser();
@@ -33,7 +33,7 @@ export default async function RequestsReport({ searchParams }: { searchParams: P
           })}</tr>))}
         </tbody>
       </table>
-      <footer className="sheet-foot">نُسُكَك — تأشيرات العمرة الإلكترونية · nuskak.com<br />نُسُكَك منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</footer>
+      <footer className="sheet-foot">زائرون — تأشيرات العمرة الإلكترونية · zairoon.com<br />زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</footer>
     </main>
   );
 }

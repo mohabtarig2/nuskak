@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 import { Mark } from "./ui";
 import { PrintNowButton } from "./print-now";
 
-/** رأس الأوراق المطبوعة (فواتير، تقارير PDF): شعار نُسُكَك والعنوان */
+/** رأس الأوراق المطبوعة (فواتير، تقارير PDF): شعار زائرون والعنوان */
 export function BrandHeader({ title, sub }: { title: string; sub?: ReactNode }) {
   return (
     <header className="sheet-head">
-      <div className="sheet-brand"><Mark size={44} onDark={false} /><div><div className="sheet-name">نُسُكَك</div><div className="caption">تأشيرات العمرة الإلكترونية</div></div></div>
+      <div className="sheet-brand"><Mark size={44} onDark={false} /><div><div className="sheet-name">زائرون</div><div className="caption">تأشيرات العمرة الإلكترونية</div></div></div>
       <div className="sheet-title"><h1>{title}</h1>{sub ? <div className="caption">{sub}</div> : null}</div>
     </header>
   );

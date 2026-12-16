@@ -10,7 +10,7 @@ export const DEFAULT_SETTINGS = {
   manualDelivery: false, // «صادرة — بانتظار التسليم» قبل «مقبولة»
   servicesOn: {} as Partial<Record<Service, boolean>>, // تفعيل كل خدمة للمنصة (الغائب = defaultOn في سجل الخدمات)
   minResidenceMonths: 3, // أقل صلاحية للإقامة الإماراتية عند التقديم
-  customerInvoiceOn: true, // فاتورة نُسُكَك للعميل (الوكيل/المعتمر) تظهر في بوابته
+  customerInvoiceOn: true, // فاتورة زائرون للعميل (الوكيل/المعتمر) تظهر في بوابته
   agencyInvoiceOn: true, // الوكيل يطبع فاتورة باسم شركته لعملائه
   sdgMarginPct: 3, // هامش الأمان على سعر الجنيه
   sdgLockHours: 6, // مدة تثبيت سعر الجنيه للوكيل
@@ -56,7 +56,7 @@ export async function pilgrimsClosed(): Promise<string | null> {
   return s.pilgrimsOpen ? null : s.pilgrimsClosedMsg || DEFAULT_SETTINGS.pilgrimsClosedMsg;
 }
 
-const SIGNUP_CLOSED = "التسجيل الجديد متوقف مؤقتاً. لو عندك حساب في نُسُكَك ادخل من صفحة تسجيل الدخول.";
+const SIGNUP_CLOSED = "التسجيل الجديد متوقف مؤقتاً. لو عندك حساب في زائرون ادخل من صفحة تسجيل الدخول.";
 /** رسالة الإيقاف لتسجيل المعتمر الجديد، وإلا null */
 export async function registerClosed(): Promise<string | null> {
   const s = await getSettings();

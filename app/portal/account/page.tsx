@@ -30,7 +30,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           <h2>شعار وكالتك</h2>
           <div className="nk-logo-box">
             <Avatar name={u.account.name} logo={u.account.logoFileId ? `/api/files/${u.account.logoFileId}` : null} size={64} />
-            <span className="caption">PNG أو JPG، حتى 2 ميجابايت. يساعد فريق نُسُكَك يتعرّف على طلباتكم بسرعة.</span>
+            <span className="caption">PNG أو JPG، حتى 2 ميجابايت. يساعد فريق زائرون يتعرّف على طلباتكم بسرعة.</span>
           </div>
           <form action={logoAction} className="row">
             <input type="file" name="logoFile" accept="image/png,image/jpeg,image/webp" required className="nk-input" style={{ maxWidth: 320 }} />
@@ -43,7 +43,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         <form action={agencyInvoiceAction} className="card stack" style={{ maxWidth: 720 }}>
           <div>
             <h2 style={{ margin: 0 }}>فاتورة باسم شركتك</h2>
-            <p className="caption" style={{ margin: "4px 0 0" }}>تطبع فاتورة لعميلك من أي طلب (زر «فاتورة باسم شركتك»)، بشعارك وبياناتك وسعرك أنت. سعر نُسُكَك ما يظهر فيها.</p>
+            <p className="caption" style={{ margin: "4px 0 0" }}>تطبع فاتورة لعميلك من أي طلب (زر «فاتورة باسم شركتك»)، بشعارك وبياناتك وسعرك أنت. سعر زائرون ما يظهر فيها.</p>
           </div>
           <div className="grid g2">
             <Field wide label="اسم الشركة في الفاتورة" name="name" required defaultValue={inv.name} />
@@ -53,13 +53,13 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             <Field label="الرقم الضريبي أو السجل التجاري" name="taxNo" ltr defaultValue={inv.taxNo} hint="اختياري." />
           </div>
           <fieldset className="nk-margin">
-            <legend className="nk-label">هامشك على سعر نُسُكَك</legend>
+            <legend className="nk-label">هامشك على سعر زائرون</legend>
             <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
               <label className="nk-radio"><input type="radio" name="marginType" value="pct" defaultChecked={inv.marginType === "pct"} /> نسبة %</label>
               <label className="nk-radio"><input type="radio" name="marginType" value="fixed" defaultChecked={inv.marginType === "fixed"} /> مبلغ ثابت (بعملة الطلب)</label>
               <input className="nk-input num" name="margin" inputMode="decimal" defaultValue={String(inv.margin)} style={{ maxWidth: 140 }} aria-label="قيمة الهامش" />
             </div>
-            <span className="caption">مثال: طلب سعره في نُسُكَك 680 SAR وهامشك 10% ← الفاتورة 748 SAR. صفر = نفس السعر.</span>
+            <span className="caption">مثال: طلب سعره في زائرون 680 SAR وهامشك 10% ← الفاتورة 748 SAR. صفر = نفس السعر.</span>
           </fieldset>
           <ColorPick name="color" value={inv.color} presets={INVOICE_COLORS} />
           <Field label="ملاحظة أسفل الفاتورة" name="note" textarea defaultValue={inv.note} placeholder="مثلاً: شكراً لتعاملكم معنا · الأسعار تشمل الرسوم" />

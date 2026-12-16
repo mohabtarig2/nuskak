@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import QRCode from "qrcode";
 
 /**
- * رمز QR بهوية نُسُكَك: نقاط دائرية، عيون بإطار مدوّر ونواة ذهبية، وشعار المنصة في المنتصف.
+ * رمز QR بهوية زائرون: نقاط دائرية، عيون بإطار مدوّر ونواة ذهبية، وشعار المنصة في المنتصف.
  * تصحيح الأخطاء عالي (H) فيتحمّل تغطية المنتصف بالشعار.
  * النقاط تظهر بموجة من المنتصف للأطراف كل ما يتجدّد الرمز.
  */
@@ -50,9 +50,11 @@ export function BrandQR({ value, size = 320 }: { value: string; size?: number })
         <rect x={lx - 0.3} y={lx - 0.3} width={ls + 0.6} height={ls + 0.6} rx={ls * 0.24} fill="#FFFDF8" />
         <svg x={lx + 0.35} y={lx + 0.35} width={ls - 0.7} height={ls - 0.7} viewBox="0 0 140 140">
           <rect width="140" height="140" rx="30" fill="#14231C" />
-          <path d="M26 124V62a44 44 0 0 1 88 0v62Z" fill="#F3EBDD" />
-          <path d="M54 124V68a16 16 0 0 1 32 0v56Z" fill="#14231C" />
-          <circle className="nk-qr-sun" cx="70" cy="102" r="11" fill="#D9A852" />
+          <g transform="translate(70 70) scale(.82) translate(-59 -60)">
+            <rect x="14" y="62" width="28" height="52" rx="14" fill="#F3EBDD" transform="rotate(-18 28 88)" />
+            <rect x="52" y="30" width="28" height="52" rx="14" fill="#F3EBDD" transform="rotate(-18 66 56)" />
+            <circle className="nk-qr-sun" cx="96" cy="16" r="12" fill="#D9A852" />
+          </g>
         </svg>
       </g>
     </svg>

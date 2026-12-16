@@ -50,11 +50,11 @@ export function BroadcastComposer({ counts, accounts, active, senders, defaultSe
         ) : null}
         {chs.includes("email") ? (
           <div className="nk-review-col">{big ? <span className="caption"><Mail size={15} aria-hidden />البريد</span> : null}<div className="nk-pv-mail">
-            <div className="nk-pv-mail-head">نُسُكَك <i /></div>
+            <div className="nk-pv-mail-head">زائرون <i /></div>
             <div className="nk-pv-mail-body">
               <b>{fill(title) || "العنوان"}</b>
               <p>{fill(body) || "نص الرسالة يظهر هنا…"}</p>
-              {link ? <span className="nk-pv-btn">افتح في نُسُكَك</span> : null}
+              {link ? <span className="nk-pv-btn">افتح في زائرون</span> : null}
             </div>
           </div></div>
         ) : null}

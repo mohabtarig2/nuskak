@@ -7,7 +7,7 @@ import { ActionDialog } from "@/components/action-dialog";
 import { Plus } from "lucide-react";
 import { AccountCreateForm } from "@/components/account-form";
 
-const LINKS = { PORTAL: "البوابة", NUSKAK_API: "API نُسُكَك", CUSTOM_API: "API مخصّص" };
+const LINKS = { PORTAL: "البوابة", NUSKAK_API: "API زائرون", CUSTOM_API: "API مخصّص" };
 
 export default async function Suppliers({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;

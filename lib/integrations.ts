@@ -10,15 +10,24 @@ import { db } from "./db";
 export type WhatsappCfg = { enabled: boolean; url: string; apiKey: string; instance: string; preset?: boolean };
 export type EmailCfg = { enabled: boolean; host: string; port: number; secure: boolean; user: string; pass: string; fromEmail: string; fromName: string; replyTo: string; senders: string[] };
 
-/** عناوين nuskak.com: صندوق support والباقي أسماء إضافية عليه (يرسل منها ويستلم في نفس الوارد) */
-export const MAILBOXES = [
-  { email: "notifications@nuskak.com", label: "الإشعارات التلقائية" },
-  { email: "info@nuskak.com", label: "عام" },
-  { email: "support@nuskak.com", label: "الدعم" },
-  { email: "accounts@nuskak.com", label: "الحسابات" },
-  { email: "visas@nuskak.com", label: "التأشيرات" },
-  { email: "partners@nuskak.com", label: "الوكلاء والشراكات" },
+/** صندوق support والباقي أسماء إضافية عليه (يرسل منها ويستلم في نفس الوارد) */
+const BOXES = [
+  { name: "notifications", label: "الإشعارات التلقائية" },
+  { name: "info", label: "عام" },
+  { name: "support", label: "الدعم" },
+  { name: "accounts", label: "الحسابات" },
+  { name: "visas", label: "التأشيرات" },
+  { name: "partners", label: "الوكلاء والشراكات" },
 ];
+/** دومينات المنصة: الحالي ثم القديم */
+const MAIL_DOMAINS = ["zairoon.com", "nuskak.com"];
+const domainOf = (address?: string | null) => address?.split("@")[1]?.toLowerCase() ?? "";
+/** دومين البريد = دومين الصندوق المضبوط في الإعدادات. تغيير الصندوق ينقل كل العناوين معه */
+export const mailDomain = (address?: string | null) => (MAIL_DOMAINS.includes(domainOf(address)) ? domainOf(address) : MAIL_DOMAINS[0]);
+export const mailboxes = (address?: string | null) => BOXES.map((b) => ({ email: `${b.name}@${mailDomain(address)}`, label: b.label }));
+/** ينقل عنواناً من عناوين المنصة لدومين الصندوق الحالي (غيرها يبقى كما هو) */
+const onDomain = (address: string, user: string) =>
+  MAIL_DOMAINS.includes(domainOf(address)) && MAIL_DOMAINS.includes(domainOf(user)) ? `${address.split("@")[0]}@${mailDomain(user)}` : address;
 export type WebhookCfg = { enabled: boolean; url: string; secret: string; preset?: boolean };
 /** mode: all = كل حدث على كل القنوات · custom = حسب الجدول (matrix: الحدث ← القنوات) */
 export type NotifyMode = "all" | "custom";
@@ -103,8 +112,8 @@ export const FINAL_EVENTS = new Set<string>(EVENTS.filter((e) => e.final).map((e
 const DEFAULTS = {
   "int.whatsapp": { enabled: false, url: "", apiKey: "", instance: "nuskak" } as WhatsappCfg,
   "int.email": {
-    enabled: false, host: "smtp.hostinger.com", port: 465, secure: true, user: "support@nuskak.com", pass: "",
-    fromEmail: "notifications@nuskak.com", fromName: "نُسُكَك", replyTo: "support@nuskak.com", senders: MAILBOXES.map((m) => m.email),
+    enabled: false, host: "smtp.hostinger.com", port: 465, secure: true, user: "support@zairoon.com", pass: "",
+    fromEmail: "notifications@zairoon.com", fromName: "زائرون", replyTo: "support@zairoon.com", senders: mailboxes().map((m) => m.email),
   } as EmailCfg,
   "int.webhook": { enabled: false, url: "", secret: "" } as WebhookCfg,
   "int.notify": { events: Object.fromEntries(EVENTS.map((e) => [e.key, e.def])), attachVisa: true } as NotifyCfg,
@@ -132,7 +141,11 @@ export async function getIntegrations(tx: Reader = db): Promise<Integrations> {
   if (!whatsapp.url && !whatsapp.apiKey && envWa.url && envWa.apiKey) Object.assign(whatsapp, envWa, { preset: true });
   const webhook = get("int.webhook");
   if (!webhook.url && process.env.N8N_WEBHOOK_URL) Object.assign(webhook, { url: process.env.N8N_WEBHOOK_URL, secret: webhook.secret || process.env.N8N_WEBHOOK_SECRET || "", preset: true });
-  return { whatsapp, email: get("int.email"), webhook, notify, admin, templates: get("int.templates") };
+  const email = { ...get("int.email") };
+  email.fromEmail = onDomain(email.fromEmail, email.user);
+  email.replyTo = onDomain(email.replyTo, email.user);
+  email.senders = email.senders.map((s) => onDomain(s, email.user));
+  return { whatsapp, email, webhook, notify, admin, templates: get("int.templates") };
 }
 
 export async function saveIntegration<K extends Key>(key: K, value: (typeof DEFAULTS)[K]) {

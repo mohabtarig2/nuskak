@@ -7,7 +7,7 @@ import { getIntegrations } from "@/lib/integrations";
 export const dynamic = "force-dynamic";
 
 const KINDS = ["issued", "returned", "rejected", "processing", "reset", "welcome", "custom", "test"] as const;
-const BASE = () => (process.env.APP_PUBLIC_URL || "https://nuskak.com").replace(/\/+$/, "");
+const BASE = () => (process.env.APP_PUBLIC_URL || "https://zairoon.com").replace(/\/+$/, "");
 
 /** معاينة شكل رسائل البريد ببيانات تجريبية — للإدارة فقط، لا يُرسل شيء */
 export async function GET(req: Request) {
@@ -32,9 +32,9 @@ export async function GET(req: Request) {
       footnote: "لو ما طلبت تغيير كلمة المرور، تجاهل الرسالة — حسابك آمن وما حيتغير شيء." };
   } else if (kind === "custom") {
     c = { subject: "تحديث مواعيد العمل في رمضان", text: "أهلاً وكالة النور،\nنحيطكم علماً بأن مواعيد معالجة الطلبات خلال رمضان من 10 صباحاً حتى 4 مساءً بتوقيت مكة.\nشكراً لتعاونكم.",
-      from: "info@nuskak.com", ...mailLook({ event: "custom", requestId: null, broadcastId: "demo", manual: false }, "/portal") };
+      from: "info@zairoon.com", ...mailLook({ event: "custom", requestId: null, broadcastId: "demo", manual: false }, "/portal") };
   } else if (kind === "test") {
-    c = { subject: "رسالة تجربة من نُسُكَك", text: "إعداد البريد يعمل بنجاح. هكذا ستظهر رسائل المنصة لعملائك.", kicker: "تجربة", tone: "success", from,
+    c = { subject: "رسالة تجربة من زائرون", text: "إعداد البريد يعمل بنجاح. هكذا ستظهر رسائل المنصة لعملائك.", kicker: "تجربة", tone: "success", from,
       facts: [["أرسلها", u.name], ["المرسِل", from]] };
   } else {
     const msg = messageFor(kind, sample, kind === "rejected" ? "منع سابق من دخول المملكة" : null);

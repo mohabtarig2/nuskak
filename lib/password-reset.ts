@@ -9,7 +9,7 @@ const TTL_MIN = 60;
 const MAX_PER_HOUR = 3;
 
 const tokenHash = (t: string) => createHash("sha256").update(`reset:${t}:${process.env.SESSION_SECRET ?? ""}`).digest("hex");
-const BASE = () => (process.env.APP_PUBLIC_URL || "https://nuskak.com").replace(/\/+$/, "");
+const BASE = () => (process.env.APP_PUBLIC_URL || "https://zairoon.com").replace(/\/+$/, "");
 
 /**
  * يرسل رابط الاستعادة لو البريد لحساب فعّال. لا يكشف أبداً هل البريد مسجّل:
@@ -41,7 +41,7 @@ export async function requestPasswordReset(emailRaw: string) {
 }
 
 export const resetText = (name: string) =>
-  `أهلاً ${name}،\nوصلنا طلب لتعيين كلمة مرور جديدة لحسابك في نُسُكَك. اضغط الزر أدناه واختر كلمة مرور جديدة.`;
+  `أهلاً ${name}،\nوصلنا طلب لتعيين كلمة مرور جديدة لحسابك في زائرون. اضغط الزر أدناه واختر كلمة مرور جديدة.`;
 
 /** يرجع الرابط الصالح (لم يُستخدم ولم ينتهِ) أو null */
 export async function findValidReset(token: string) {
@@ -77,11 +77,11 @@ export type AccessResult = { status: "sent" } | { status: "off" } | { status: "f
 
 const KIND_LABEL: Record<string, string> = { AGENCY: "وكالة", PILGRIM: "معتمر", SUPPLIER: "مورّد" };
 const INTRO: Record<string, string> = {
-  SUPPLIER: "أهلاً بك شريكاً مورّداً في نُسُكَك. من حسابك تستلم طلبات التأشيرات المُسندة لك، وتسجّل دخولها في نظام العمرة، وترفع التأشيرات الصادرة.",
-  AGENCY: "أهلاً بك في نُسُكَك. من حسابك تقدّم طلبات تأشيرات العمرة لعملائك وتتابعها حتى تستلم التأشيرة، وتدير رصيدك وموظفيك.",
-  PILGRIM: "أهلاً بك في نُسُكَك. من حسابك تقدّم طلبات تأشيرة العمرة لك ولأسرتك وتتابعها حتى تنزّل التأشيرة.",
-  STAFF: "أُضيف لك حساب موظف في نُسُكَك. صلاحياتك يحددها صاحب الحساب.",
-  ADMIN: "أُضيف لك حساب مشرف في لوحة إدارة نُسُكَك.",
+  SUPPLIER: "أهلاً بك شريكاً مورّداً في زائرون. من حسابك تستلم طلبات التأشيرات المُسندة لك، وتسجّل دخولها في نظام العمرة، وترفع التأشيرات الصادرة.",
+  AGENCY: "أهلاً بك في زائرون. من حسابك تقدّم طلبات تأشيرات العمرة لعملائك وتتابعها حتى تستلم التأشيرة، وتدير رصيدك وموظفيك.",
+  PILGRIM: "أهلاً بك في زائرون. من حسابك تقدّم طلبات تأشيرة العمرة لك ولأسرتك وتتابعها حتى تنزّل التأشيرة.",
+  STAFF: "أُضيف لك حساب موظف في زائرون. صلاحياتك يحددها صاحب الحساب.",
+  ADMIN: "أُضيف لك حساب مشرف في لوحة إدارة زائرون.",
 };
 
 type AccessUser = { name: string; email: string; role: string; isOwner: boolean; account: { name: string; kind: string } | null };
@@ -94,20 +94,21 @@ export function accessContent(u: AccessUser, kind: AccessKind, link: string, by:
   if (role === "STAFF" && by) facts.push(["أضافك", by]);
   facts.push(["صلاحية الرابط", kind === "welcome" ? "7 أيام، لمرة واحدة" : "24 ساعة، لمرة واحدة"]);
 
-  const partners = u.account && u.account.kind !== "PILGRIM" && u.isOwner && senders.includes("partners@nuskak.com");
+  const box = senders.find((s) => s.startsWith("partners@"));
+  const partners = u.account && u.account.kind !== "PILGRIM" && u.isOwner && box;
   const text = kind === "welcome"
     ? `أهلاً ${u.name}،\n${INTRO[role]}\nاضغط الزر أدناه لتفعيل حسابك واختيار كلمة المرور الخاصة بك، ثم ادخل بالبريد وكلمة المرور.`
-    : `أهلاً ${u.name}،\nأعادت إدارة نُسُكَك تعيين كلمة المرور لحسابك. اضغط الزر أدناه واختر كلمة مرور جديدة.`;
+    : `أهلاً ${u.name}،\nأعادت إدارة زائرون تعيين كلمة المرور لحسابك. اضغط الزر أدناه واختر كلمة مرور جديدة.`;
   return {
-    subject: kind === "welcome" ? "مرحباً بك في نُسُكَك — فعّل حسابك" : "تعيين كلمة مرور جديدة", text,
+    subject: kind === "welcome" ? "مرحباً بك في زائرون — فعّل حسابك" : "تعيين كلمة مرور جديدة", text,
     kicker: kind === "welcome" ? "حساب جديد" : "أمان الحساب",
     tone: kind === "welcome" ? "success" : "warning",
-    from: partners ? "partners@nuskak.com" : fallbackFrom,
+    from: partners && box ? box : fallbackFrom,
     facts,
     button: { label: kind === "welcome" ? "فعّل حسابك وعيّن كلمة المرور" : "عيّن كلمة مرور جديدة", url: link },
     secondary: { label: "صفحة الدخول", url: `${BASE()}/login` },
     footnote: kind === "welcome"
-      ? "وصلتك هذه الرسالة لأن إدارة نُسُكَك أنشأت لك حساباً. لو تعتقد أنها وصلتك بالخطأ، تجاهلها أو راسل الدعم."
+      ? "وصلتك هذه الرسالة لأن إدارة زائرون أنشأت لك حساباً. لو تعتقد أنها وصلتك بالخطأ، تجاهلها أو راسل الدعم."
       : "لو ما طلبت هذا التغيير، راسل الدعم فوراً.",
   };
 }

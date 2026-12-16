@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Bell, ChevronLeft, History, Mail, MessageCircle, Webhook, type LucideIcon } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { ADMIN_CHANNELS, ADMIN_EVENTS, adminChannels, CHANNELS, CUSTOMER_EVENTS, customerChannels, getIntegrations, MAILBOXES, publicView } from "@/lib/integrations";
+import { ADMIN_CHANNELS, ADMIN_EVENTS, adminChannels, CHANNELS, CUSTOMER_EVENTS, customerChannels, getIntegrations, mailboxes, publicView } from "@/lib/integrations";
 import { dateTime } from "@/lib/format";
 import { PageHead } from "@/components/shell";
 import { Field, Flash } from "@/components/ui";
@@ -96,7 +96,7 @@ async function Section({ tab, c }: { tab: string; c: C }) {
     const ready = !!(c.whatsapp.url && c.whatsapp.hasKey);
     return (
       <>
-        {c.whatsapp.preset ? <p className="nk-ok-text">خادم واتساب (Evolution) شغّال على سيرفر نُسُكَك وجاهز — اضغط «اربط واتساب» وامسح الرمز من جوال الرقم. الإرسال يتفعّل تلقائياً أول ما يرتبط.</p> : null}
+        {c.whatsapp.preset ? <p className="nk-ok-text">خادم واتساب (Evolution) شغّال على سيرفر زائرون وجاهز — اضغط «اربط واتساب» وامسح الرمز من جوال الرقم. الإرسال يتفعّل تلقائياً أول ما يرتبط.</p> : null}
         <WhatsappConnect configured={ready} />
         <details className="box" open={!ready}>
           <summary>بيانات الربط</summary>
@@ -127,15 +127,15 @@ async function Section({ tab, c }: { tab: string; c: C }) {
           </div>
           <Toggle name="secure" on={c.email.secure} label="اتصال آمن SSL" />
           <div className="grid g2">
-            <Field label="المستخدم (الصندوق)" name="user" ltr defaultValue={c.email.user} placeholder="support@nuskak.com" required hint="الصندوق الأساسي اللي عليه الأسماء الإضافية." />
+            <Field label="المستخدم (الصندوق)" name="user" ltr defaultValue={c.email.user} placeholder="support@zairoon.com" required hint="الصندوق الأساسي اللي عليه الأسماء الإضافية. لو غيّرت دومينه، كل عناوين المنصة تتغيّر معه." />
             <Field label="كلمة المرور" name="pass" type="password" ltr autoComplete="off" placeholder={c.email.hasPass ? "محفوظة — اتركها فاضية للإبقاء" : ""} required={!c.email.hasPass} />
           </div>
           <Field label="اسم المرسل" name="fromName" defaultValue={c.email.fromName} />
           <div className="grid g2">
             <Field label="يُرسل من" name="fromEmail" defaultValue={c.email.fromEmail} placeholder="نفس المستخدم"
-              options={MAILBOXES.map((m) => ({ value: m.email, label: `${m.email} — ${m.label}` }))} hint="للرسائل التلقائية. الأسماء الإضافية على صندوق support." />
+              options={mailboxes(c.email.user).map((m) => ({ value: m.email, label: `${m.email} — ${m.label}` }))} hint="للرسائل التلقائية. الأسماء الإضافية على صندوق support." />
             <Field label="الردود تصل إلى" name="replyTo" defaultValue={c.email.replyTo} placeholder="نفس المرسل"
-              options={MAILBOXES.filter((m) => !m.email.startsWith("notifications")).map((m) => ({ value: m.email, label: `${m.email} — ${m.label}` }))} hint="لو العميل ضغط «رد» على الرسالة." />
+              options={mailboxes(c.email.user).filter((m) => !m.email.startsWith("notifications")).map((m) => ({ value: m.email, label: `${m.email} — ${m.label}` }))} hint="لو العميل ضغط «رد» على الرسالة." />
           </div>
           <div><Submit>احفظ</Submit></div>
         </form>

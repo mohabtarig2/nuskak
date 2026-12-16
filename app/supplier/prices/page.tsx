@@ -43,7 +43,7 @@ export default async function SupplierPrices({ searchParams }: { searchParams: P
 
       <section className="card stack">
         <h2>أضف أو عدّل سعراً</h2>
-        {!mine.length ? <p className="caption">ما في خدمة مفعّلة لحسابك حالياً. تواصل مع نُسُكَك.</p> : (
+        {!mine.length ? <p className="caption">ما في خدمة مفعّلة لحسابك حالياً. تواصل مع زائرون.</p> : (
         <form action={supplierPriceAction} className="grid g3" style={{ alignItems: "end" }}>
           {both ? <Field label="الخدمة" name="service" required options={mine.map((k) => ({ value: k, label: SERVICES[k].label }))} /> : <input type="hidden" name="service" value={mine[0]} />}
           <Field label="الجنسية" name="nationality" search required options={nats.map((n) => ({ value: n.code, label: `${n.nameAr} (${n.code})` }))} />
@@ -81,7 +81,7 @@ export default async function SupplierPrices({ searchParams }: { searchParams: P
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th>الجنسية</th><th>السعر</th><th>يسري من</th><th>المصدر</th><th>بواسطة</th></tr></thead>
             <tbody>{rows.map((r) => (
-              <tr key={r.id}><td>{both ? <span className="nk-svc-tag">{SERVICES[r.service].short}</span> : null} {name(r.nationality)}</td><td className="num">{money(r.amount, r.currency)}</td><td className="caption">{dateOnly(r.effectiveFrom)}</td><td><Source s={r.source} /></td><td className="caption">{r.source === "supplier" ? r.createdBy : "إدارة نُسُكَك"}</td></tr>
+              <tr key={r.id}><td>{both ? <span className="nk-svc-tag">{SERVICES[r.service].short}</span> : null} {name(r.nationality)}</td><td className="num">{money(r.amount, r.currency)}</td><td className="caption">{dateOnly(r.effectiveFrom)}</td><td><Source s={r.source} /></td><td className="caption">{r.source === "supplier" ? r.createdBy : "إدارة زائرون"}</td></tr>
             ))}</tbody>
           </table></div>
         </details>

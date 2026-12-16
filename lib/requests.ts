@@ -186,13 +186,13 @@ export async function submitRequest(id: string, currency: string, actor: Actor) 
     need(!check, check!);
     const account = await tx.account.findUniqueOrThrow({ where: { id: r.accountId } });
     const st = await getSettings();
-    need((await openServices(account, st)).includes(r.service), `خدمة «${SERVICES[r.service].label}» غير متاحة لحسابك حالياً. تواصل مع نُسُكَك.`);
+    need((await openServices(account, st)).includes(r.service), `خدمة «${SERVICES[r.service].label}» غير متاحة لحسابك حالياً. تواصل مع زائرون.`);
     const resErr = residenceProblem(r, st.minResidenceMonths);
     need(!resErr, resErr!);
     const price = await resolveSalePrice(account, r.nationality, currency, r.service);
     if (!price) {
       await notifyAdmin("no_price", "طلب بدون سعر", [`لا يوجد سعر بيع لـ ${account.name} — جنسية ${r.nationality} بعملة ${currency}.`], `/admin/accounts/${account.id}`, tx);
-      throw new RuleError(`لا يوجد سعر لهذه الجنسية بعملة ${currency}. تواصل مع نُسُكَك.`);
+      throw new RuleError(`لا يوجد سعر لهذه الجنسية بعملة ${currency}. تواصل مع زائرون.`);
     }
     const fixed = await tx.visaRequest.update({
       where: { id },
@@ -654,7 +654,7 @@ export async function supplierReturn(id: string, supplierId: string, reason: str
 
 /** الأحداث التي يراها العميل: بدون أي إشارة للمورّد */
 export function customerEvents<T extends { internal: boolean; actorKind: string; actorName: string }>(events: T[]) {
-  return events.filter((e) => !e.internal).map((e) => (e.actorKind === "supplier" || e.actorKind === "admin" ? { ...e, actorName: "نُسُكَك" } : e));
+  return events.filter((e) => !e.internal).map((e) => (e.actorKind === "supplier" || e.actorKind === "admin" ? { ...e, actorName: "زائرون" } : e));
 }
 
 // ─── إصدار الإدارة وإسناده لشركة ─────────────────
@@ -673,7 +673,7 @@ async function setSupplier(tx: Tx, r: VisaRequest, choice: SupplierChoice, actor
   need(supplier.services.includes(r.service), "هذه الشركة غير مفعّلة لخدمة هذا الطلب.");
   const data = r.supplierId === choice ? {} : await chargeSupplier(tx, r, choice, actor);
   await tx.visaRequest.update({ where: { id: r.id }, data: { ...data, supplier: { connect: { id: choice } }, supplierLater: false, forwardedAt: r.forwardedAt ?? new Date() } });
-  if (r.supplierId !== choice) await notify(tx, choice, `أُسندت لك تأشيرة ${reqNo(r.number)}`, `${r.fullName} — رفعتها نُسُكَك بالنيابة عنكم`, `/supplier/requests/${r.id}`);
+  if (r.supplierId !== choice) await notify(tx, choice, `أُسندت لك تأشيرة ${reqNo(r.number)}`, `${r.fullName} — رفعتها زائرون بالنيابة عنكم`, `/supplier/requests/${r.id}`);
   return supplier.name;
 }
 

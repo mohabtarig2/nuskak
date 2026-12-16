@@ -40,7 +40,7 @@ export default async function SupplierRequest({ params, searchParams }: { params
         <Button href="/supplier" variant="ghost">الطلبات الواردة</Button>
       </PageHead>
       <Flash sp={sp} />
-      {r.issuedByAdmin ? <Notice tone="info" title="رفعت نُسُكَك هذه التأشيرة بالنيابة عنكم">التأشيرة وصلت العميل. الطلب مسند لكم للعلم والحساب، وما مطلوب منكم رفع شي.</Notice> : null}
+      {r.issuedByAdmin ? <Notice tone="info" title="رفعت زائرون هذه التأشيرة بالنيابة عنكم">التأشيرة وصلت العميل. الطلب مسند لكم للعلم والحساب، وما مطلوب منكم رفع شي.</Notice> : null}
 
       <section className="card stack">
         <h2>بيانات المتقدم</h2>
@@ -84,7 +84,7 @@ export default async function SupplierRequest({ params, searchParams }: { params
               <dt>الجوال المربوط بالإقامة</dt><dd className="num" style={{ textAlign: "right", fontSize: 18 }}>{r.guarantorPhone ?? "—"}</dd>
             </dl>
           </div>
-        ) : <p className="caption">طلب قديم بدون بيانات ضامن — اطلبها من نُسُكَك أو ارفعها في «ملفات إضافية».</p>}
+        ) : <p className="caption">طلب قديم بدون بيانات ضامن — اطلبها من زائرون أو ارفعها في «ملفات إضافية».</p>}
       </section>
       )}
 
@@ -93,8 +93,8 @@ export default async function SupplierRequest({ params, searchParams }: { params
           <StatusBadge audience="supplier" status={r.status} inUmrahSystem={r.inUmrahSystem} />
           {r.purchasePrice ? <span className="num">سعر الشراء: {money(r.purchasePrice, r.purchaseCurrency)}{r.purchaseSource ? <> <span className={`nk-src nk-src-${r.purchaseSource === "supplier" ? "sup" : "adm"}`}>{priceSourceLabel(r.purchaseSource)}</span></> : null}</span> : null}
         </div>
-        {r.status === "supplier_returned" ? <Notice tone="warning" title="أرجعته لنُسُكَك">{r.reason}. بانتظار التصحيح.</Notice> : null}
-        {r.cancelRequested && active ? <Notice tone="warning" title="العميل طلب الإلغاء">لا تُدخله في نظام العمرة قبل قرار نُسُكَك.</Notice> : null}
+        {r.status === "supplier_returned" ? <Notice tone="warning" title="أرجعته لزائرون">{r.reason}. بانتظار التصحيح.</Notice> : null}
+        {r.cancelRequested && active ? <Notice tone="warning" title="العميل طلب الإلغاء">لا تُدخله في نظام العمرة قبل قرار زائرون.</Notice> : null}
         {r.inUmrahSystem ? <p className="caption">أُدخل في نظام العمرة: {dateTime(r.inUmrahAt)} · {r.inUmrahByName}</p> : null}
         {r.visaNumber ? <dl className="dl"><dt>رقم التأشيرة</dt><dd className="num">{r.visaNumber}</dd><dt>رقم طلب التأشيرة</dt><dd className="num">{r.visaApplicationNo ?? "—"}</dd><dt>الإصدار / الانتهاء</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></dl> : null}
         {r.visaFileId && (r.status === "issued" || r.status === "approved") ? <VisaEditForm r={r} action={supplierAction} hidden={{ id: r.id, op: "editVisa" }} /> : null}
@@ -131,7 +131,7 @@ export default async function SupplierRequest({ params, searchParams }: { params
 
           <ActionBar label="أو:">
           {!r.inUmrahSystem ? (
-            <ActionDialog label="أرجعه لنُسُكَك للتصحيح" icon={<Undo2 size={16} aria-hidden />}>
+            <ActionDialog label="أرجعه لزائرون للتصحيح" icon={<Undo2 size={16} aria-hidden />}>
               <form action={supplierAction} className="stack">
                 <Op id={r.id} op="return" />
                 <Field label="المطلوب تصحيحه" name="reason" textarea required />

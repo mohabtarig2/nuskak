@@ -18,7 +18,7 @@ export default async function NewRequest({ searchParams }: { searchParams: Promi
   if (closed) return (<><PageHead title="طلب تأشيرة جديد" /><Notice tone="warning" title="التقديم متوقف مؤقتاً">{closed}</Notice></>);
   const [nationalities, s] = await Promise.all([db.nationality.findMany({ orderBy: { nameAr: "asc" } }), getSettings()]);
   const open = await openServices(u.account, s);
-  if (!open.length) return (<><PageHead title="طلب تأشيرة جديد" /><Notice tone="warning" title="التقديم متوقف مؤقتاً">لا توجد خدمة مفتوحة لحسابك حالياً. تواصل مع نُسُكَك.</Notice></>);
+  if (!open.length) return (<><PageHead title="طلب تأشيرة جديد" /><Notice tone="warning" title="التقديم متوقف مؤقتاً">لا توجد خدمة مفتوحة لحسابك حالياً. تواصل مع زائرون.</Notice></>);
   const service = isService(sp.service) && open.includes(sp.service) ? sp.service : open.length === 1 ? open[0] : null;
   if (!service) {
     return (
@@ -39,8 +39,8 @@ export default async function NewRequest({ searchParams }: { searchParams: Promi
       <PageHead title={`طلب جديد — ${SERVICES[service].label}`} sub="كل متقدم له طلب منفصل. الحقول المعلّمة بـ * إلزامية للإرسال." />
       <Flash sp={sp} />
       {open.length > 1 ? <ServicePick services={open} current={service} href={(k) => `/portal/new?service=${k}`} /> : null}
-      {!first ? <Notice tone="warning">لا توجد جنسيات مفعّلة حالياً في «{SERVICES[service].label}». تواصل مع نُسُكَك.</Notice> : null}
-      {first && !priced.length ? <Notice tone="warning" title="لا يوجد سعر لحسابك بعد">تقدر تحفظ الطلب كمسودة، والإرسال يتفعّل بعد ما تحدد نُسُكَك سعرك.</Notice> : null}
+      {!first ? <Notice tone="warning">لا توجد جنسيات مفعّلة حالياً في «{SERVICES[service].label}». تواصل مع زائرون.</Notice> : null}
+      {first && !priced.length ? <Notice tone="warning" title="لا يوجد سعر لحسابك بعد">تقدر تحفظ الطلب كمسودة، والإرسال يتفعّل بعد ما تحدد زائرون سعرك.</Notice> : null}
       <RequestForm key={service} action={createRequestAction} mode="new" nationalities={nationalities} service={service}
         prices={can(u, "wallet") ? (priced.length ? priced : prices) : (priced.length ? priced.map((p) => ({ currency: p.currency, amount: null })) : null)}
         agencyName={u.account.kind === "AGENCY" ? u.account.name : null}

@@ -178,10 +178,10 @@ export function WalletBalance({ balances, topUpHref }: { balances: { currency: s
 
 export function Mark({ size = 30, onDark = true }: { size?: number; onDark?: boolean }) {
   return (
-    <svg viewBox="0 0 120 140" width={size} height={size * 140 / 120} aria-hidden>
-      <path d="M10 140 V60 A50 50 0 0 1 110 60 V140 Z" fill={onDark ? "#F3EBDD" : "#14231C"} />
-      <path d="M34 140 V64 A26 26 0 0 1 86 64 V140 Z" fill={onDark ? "#14231C" : "#FBF7F0"} />
-      <circle cx="60" cy="102" r="11" fill={onDark ? "#D9A852" : "#B8893B"} />
+    <svg viewBox="0 0 112 120" width={size} height={size * 120 / 112} aria-hidden>
+      <rect x="14" y="62" width="28" height="52" rx="14" transform="rotate(-18 28 88)" fill={onDark ? "#F3EBDD" : "#14231C"} />
+      <rect x="52" y="30" width="28" height="52" rx="14" transform="rotate(-18 66 56)" fill={onDark ? "#F3EBDD" : "#14231C"} />
+      <circle cx="96" cy="16" r="12" fill={onDark ? "#D9A852" : "#B8893B"} />
     </svg>
   );
 }
@@ -193,7 +193,7 @@ export function BankAccountCard(p: { id?: string; type?: string; bankName: strin
   return (
     <div className="nk-bank" id={p.id}>
       <div className="nk-bank-head">
-        <div className="nk-bank-brand"><Mark /><span>نُسُكَك</span></div>
+        <div className="nk-bank-brand"><Mark /><span>زائرون</span></div>
         <span className="nk-bank-cur" dir="ltr">{p.currency}</span>
       </div>
       <div className="nk-bank-bank nk-bankmark"><BankMark name={p.bankName} iban={p.iban} type={p.type} /><span>{p.bankName}{p.type && p.type !== "حساب بنكي" ? ` · ${p.type}` : ""}</span></div>
@@ -203,7 +203,7 @@ export function BankAccountCard(p: { id?: string; type?: string; bankName: strin
       {p.phone ? <Row k="رقم الهاتف" v={p.phone} ltr /> : null}
       {p.branch ? <Row k="الفرع" v={p.branch} /> : null}
       {p.note ? <div className="nk-bank-note">{p.note}</div> : null}
-      <div className="nk-bank-foot" dir="ltr">nuskak.com · @nusk_ak</div>
+      <div className="nk-bank-foot" dir="ltr">zairoon.com</div>
     </div>
   );
 }

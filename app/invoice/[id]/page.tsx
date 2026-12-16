@@ -6,7 +6,7 @@ import { BrandHeader, PrintSheetStyle, PrintNow } from "@/components/print-sheet
 import { inkOn, invoiceCfgOf, withMargin } from "@/lib/agency-invoice";
 import { getSettings } from "@/lib/settings";
 
-/** فاتورة الوكيل: عنوان الصفحة (يظهر في رأس الطباعة واسم ملف PDF) باسم شركته، بدون نُسُكَك */
+/** فاتورة الوكيل: عنوان الصفحة (يظهر في رأس الطباعة واسم ملف PDF) باسم شركته، بدون زائرون */
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (sp.party !== "agency") return { title: "فاتورة" };
@@ -15,8 +15,8 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
 }
 
 /**
- * فاتورة طلب، بشعار نُسُكَك. party=customer: من نُسُكَك للعميل بسعر البيع.
- * party=supplier: من الشركة لنُسُكَك بسعر الشراء. الإدارة ترى الاثنتين، وكل طرف فاتورته فقط.
+ * فاتورة طلب، بشعار زائرون. party=customer: من زائرون للعميل بسعر البيع.
+ * party=supplier: من الشركة لزائرون بسعر الشراء. الإدارة ترى الاثنتين، وكل طرف فاتورته فقط.
  */
 export default async function Invoice({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -27,7 +27,7 @@ export default async function Invoice({ params, searchParams }: { params: Promis
   const st = await getSettings();
   if (sp.party === "agency") return <AgencyInvoice r={r} canSee={u.role === "ADMIN" || (st.agencyInvoiceOn && u.account?.id === r.accountId && r.account.kind === "AGENCY" && can(u, "track"))} />;
   const party = sp.party === "supplier" ? "supplier" : "customer";
-  // فاتورة نُسُكَك للعميل مقفولة من الإعدادات: الإدارة بس تشوفها
+  // فاتورة زائرون للعميل مقفولة من الإعدادات: الإدارة بس تشوفها
   if (party === "customer" && !st.customerInvoiceOn && u.role !== "ADMIN") notFound();
   const admin = u.role === "ADMIN";
   const ok = admin || (party === "customer" ? u.account?.id === r.accountId && u.account.kind !== "SUPPLIER" && can(u, "wallet") : u.account?.kind === "SUPPLIER" && u.account.id === r.supplierId);
@@ -52,8 +52,8 @@ export default async function Invoice({ params, searchParams }: { params: Promis
       <BrandHeader title={sale ? "فاتورة" : "فاتورة شراء"} sub={<><span className="num">{sale ? "INV" : "PUR"}-{r.number}</span> · {dateOnly(sale ? r.submittedAt ?? r.createdAt : r.forwardedAt ?? r.updatedAt)}</>} />
 
       <section className="sheet-parties">
-        <div><div className="k">{sale ? "من" : "من الشركة"}</div><div className="v">{sale ? "نُسُكَك" : to?.name ?? "—"}</div></div>
-        <div><div className="k">{sale ? "إلى" : "إلى"}</div><div className="v">{sale ? to?.name : "نُسُكَك"}</div>
+        <div><div className="k">{sale ? "من" : "من الشركة"}</div><div className="v">{sale ? "زائرون" : to?.name ?? "—"}</div></div>
+        <div><div className="k">{sale ? "إلى" : "إلى"}</div><div className="v">{sale ? to?.name : "زائرون"}</div>
           {sale && to ? <div className="caption">{to.kind === "PILGRIM" ? "معتمر" : "وكيل"}{to.phone ? <> · <span dir="ltr">{to.phone}</span></> : null}{to.email ? <> · <span dir="ltr">{to.email}</span></> : null}</div> : null}</div>
         <div><div className="k">رقم الطلب</div><div className="v num">{reqNo(r.number)}</div></div>
       </section>
@@ -80,7 +80,7 @@ export default async function Invoice({ params, searchParams }: { params: Promis
         {paid ? <><dt>حالة الدفع</dt><dd>{paid}</dd></> : null}
         {r.visaExpiresAt ? <><dt>صلاحية التأشيرة</dt><dd>{dateOnly(r.visaIssuedAt)} — {dateOnly(r.visaExpiresAt)}</dd></> : null}
       </dl>
-      <footer className="sheet-foot">نُسُكَك — تأشيرات العمرة الإلكترونية · nuskak.com<br />نُسُكَك منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</footer>
+      <footer className="sheet-foot">زائرون — تأشيرات العمرة الإلكترونية · zairoon.com<br />زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</footer>
     </main>
   );
 }
@@ -88,7 +88,7 @@ export default async function Invoice({ params, searchParams }: { params: Promis
 type Req = NonNullable<Awaited<ReturnType<typeof loadReq>>>;
 const loadReq = (id: string) => db.visaRequest.findUnique({ where: { id }, include: { account: true, supplier: true } });
 
-/** فاتورة الوكيل لعميله: باسم شركة الوكيل وشعاره، والسعر بعد هامشه — بدون أي ذكر لنُسُكَك */
+/** فاتورة الوكيل لعميله: باسم شركة الوكيل وشعاره، والسعر بعد هامشه — بدون أي ذكر لزائرون */
 async function AgencyInvoice({ r, canSee }: { r: Req; canSee: boolean }) {
   if (!canSee || r.salePrice === null || !r.currency) notFound();
   const c = invoiceCfgOf(r.account);
@@ -99,7 +99,7 @@ async function AgencyInvoice({ r, canSee }: { r: Req; canSee: boolean }) {
   return (
     <main className="sheet sheet-agency">
       <PrintSheetStyle bare />
-      {/* لون الوكيل بدل لون نُسُكَك */}
+      {/* لون الوكيل بدل لون زائرون */}
       <style>{`.sheet-agency .sheet-head { border-bottom-color: ${c.color}; } .sheet-agency .sheet-name { color: ${c.color}; } .sheet-agency .sheet-tbl th { background: ${c.color}; color: ${inkOn(c.color)}; } .sheet-agency .sheet-tbl tfoot .total td { border-top-color: ${c.color}; color: ${c.color}; } .sheet-agency .sheet-tbl tbody tr:nth-child(even) td { background: ${c.color}0D; }`}</style>
       <PrintNow />
       <header className="sheet-head">

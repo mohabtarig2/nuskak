@@ -1,3 +1,4 @@
+import { getIntegrations, mailDomain } from "@/lib/integrations";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthLayout } from "@/components/shell";
@@ -34,8 +35,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
       {!regOff ? <><hr className="sep" /><p>معتمر وما عندك حساب؟ <Link href="/register">أنشئ حسابك</Link></p></> : null}
       <hr className="sep" />
       <div className="stack">
-        <div><strong>وكالة سفر أو شركة سياحة؟</strong><p className="muted">الحسابات بتتفتح من فريق نُسُكَك بعد التواصل والاتفاق.</p></div>
-        <a className="nk-btn nk-btn-secondary nk-btn-block" href="mailto:partners@nuskak.com?subject=%D8%A3%D8%B1%D8%BA%D8%A8%20%D9%81%D9%8A%20%D8%A7%D9%84%D8%A7%D9%86%D8%B6%D9%85%D8%A7%D9%85%20%D9%84%D9%86%D9%8F%D8%B3%D9%8F%D9%83%D9%8E%D9%83%20%D9%83%D9%88%D9%83%D9%8A%D9%84">تواصل معنا بالإيميل</a>
+        <div><strong>وكالة سفر أو شركة سياحة؟</strong><p className="muted">الحسابات بتتفتح من فريق زائرون بعد التواصل والاتفاق.</p></div>
+        <a className="nk-btn nk-btn-secondary nk-btn-block" href={`mailto:partners@${mailDomain((await getIntegrations()).email.user)}?subject=${encodeURIComponent("أرغب في الانضمام لزائرون كوكيل")}`}>تواصل معنا بالإيميل</a>
         {!joinOff ? <p className="muted" style={{ textAlign: "center" }}><Link href="/join">أو سجّل بيانات وكالتك هنا</Link> وحنتواصل معك</p> : null}
       </div>
     </AuthLayout>

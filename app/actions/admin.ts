@@ -117,7 +117,7 @@ export async function adminNewRequestAction(fd: FormData) {
         ...readElig(fd, actor.name, acc.kind === "AGENCY" ? acc.name : null),
       },
     });
-    await db.notification.create({ data: { accountId: acc.id, title: `قدّمت نُسُكَك طلب تأشيرة باسمكم: ${r.fullName}`, body: intent === "submit" ? "يُخصم من رصيدكم حسب سعركم." : "محفوظ كمسودة.", link: `/portal/requests/${r.id}` } });
+    await db.notification.create({ data: { accountId: acc.id, title: `قدّمت زائرون طلب تأشيرة باسمكم: ${r.fullName}`, body: intent === "submit" ? "يُخصم من رصيدكم حسب سعركم." : "محفوظ كمسودة.", link: `/portal/requests/${r.id}` } });
     if (issues.length) return { to: `/admin/requests/${r.id}?error=${encodeURIComponent(issues.join(" ") + " (حُفظت باقي البيانات كمسودة)")}` };
     if (intent !== "submit") return { to: `/admin/requests/${r.id}`, ok: `حُفظ كمسودة باسم ${acc.name}.` };
     try {
@@ -428,7 +428,7 @@ export async function accountAction(fd: FormData) {
         const pw = randomPassword();
         const owner = !(await db.user.count({ where: { accountId: id, isOwner: true } }));
         const nu = await db.user.create({ data: { email, name, phone: readPhone(fd.get("phone")), accountId: id, isOwner: owner, permissions: owner ? [] : DEFAULT_STAFF_PERMISSIONS, passwordHash: await hashPassword(pw) } });
-        return `أُنشئ المستخدم. ${accessNote(await sendAccessEmail(nu.id, "welcome", "إدارة نُسُكَك"), email, pw)}`;
+        return `أُنشئ المستخدم. ${accessNote(await sendAccessEmail(nu.id, "welcome", "إدارة زائرون"), email, pw)}`;
       }
       case "supplier_link": {
         const link = str(fd.get("supplierLink"));
@@ -803,14 +803,14 @@ export async function advancedAction(fd: FormData) {
         const port = Number(str(fd.get("port"))) || 465;
         await saveIntegration("int.email", {
           enabled: on("enabled"), host: str(fd.get("host")), port, secure: on("secure"), user: str(fd.get("user")),
-          pass: str(fd.get("pass")) || c.email.pass, fromEmail: str(fd.get("fromEmail")), fromName: str(fd.get("fromName")) || "نُسُكَك",
+          pass: str(fd.get("pass")) || c.email.pass, fromEmail: str(fd.get("fromEmail")), fromName: str(fd.get("fromName")) || "زائرون",
           replyTo: str(fd.get("replyTo")), senders: c.email.senders,
         });
         return "حُفظ إعداد البريد.";
       }
       case "email_test": {
         const to = str(fd.get("to"));
-        await mailSend(c.email, to, "رسالة تجربة من نُسُكَك", "إعداد البريد يعمل بنجاح. هكذا ستظهر رسائل المنصة لعملائك.", { kicker: "تجربة", tone: "success", facts: [["أرسلها", u.name], ["المرسِل", c.email.fromEmail || c.email.user]] }).catch((e) => { throw new RuleError(e.message); });
+        await mailSend(c.email, to, "رسالة تجربة من زائرون", "إعداد البريد يعمل بنجاح. هكذا ستظهر رسائل المنصة لعملائك.", { kicker: "تجربة", tone: "success", facts: [["أرسلها", u.name], ["المرسِل", c.email.fromEmail || c.email.user]] }).catch((e) => { throw new RuleError(e.message); });
         return `أُرسلت رسالة تجربة إلى ${to}.`;
       }
       case "webhook": {
@@ -890,8 +890,8 @@ export async function privacyCodeAction() {
     const cfg = await getIntegrations();
     if (!activeChannels(cfg).includes("email")) throw new RuleError("فعّل البريد من الإعدادات المتقدمة أولاً — الرمز يصل على بريدك.");
     const code = await issueOtp(u.id);
-    await mailSend(cfg.email, u.email, "رمز تأكيد إعدادات الخصوصية — نُسُكَك", [
-      `رمز التأكيد: ${code}`, "", "طُلب هذا الرمز لتغيير إعداد «الحذف التلقائي للمستندات» في نُسُكَك.", "صالح 10 دقائق. لو ما طلبته أنت، غيّر كلمة المرور فوراً.",
+    await mailSend(cfg.email, u.email, "رمز تأكيد إعدادات الخصوصية — زائرون", [
+      `رمز التأكيد: ${code}`, "", "طُلب هذا الرمز لتغيير إعداد «الحذف التلقائي للمستندات» في زائرون.", "صالح 10 دقائق. لو ما طلبته أنت، غيّر كلمة المرور فوراً.",
     ].join("\n"), { tone: "warning" });
     return { to: "/admin/privacy?sent=1#confirm", ok: `أرسلنا رمزاً من 6 أرقام إلى ${u.email.replace(/^(.{2}).*(@.*)$/, "$1•••$2")}.` };
   });

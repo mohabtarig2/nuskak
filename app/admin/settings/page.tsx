@@ -41,7 +41,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         </div>
         <p className="caption">عند الإيقاف: يتقفل تسجيل المعتمرين الجدد (بالبريد أو Google)، وما يقدر أي معتمر يقدّم أو يرسل طلباً جديداً. الطلبات المُرسلة قبل الإيقاف تكمل عادي، والمعتمر يقدر يدخل ويتابع ويعدّل الطلبات المُرجعة. الوكلاء والموردون ما بيتأثروا.</p>
         <form action={pilgrimsAction} className="stack">
-          <Field label="عند فتح nuskak.com" name="homeMode" defaultValue={s.homeMode} options={[{ value: "login", label: "حوّل مباشرة لصفحة تسجيل الدخول" }, { value: "landing", label: "اعرض الصفحة التعريفية" }]} />
+          <Field label="عند فتح zairoon.com" name="homeMode" defaultValue={s.homeMode} options={[{ value: "login", label: "حوّل مباشرة لصفحة تسجيل الدخول" }, { value: "landing", label: "اعرض الصفحة التعريفية" }]} />
           <label className="nk-check"><input type="checkbox" name="registerOpen" defaultChecked={s.registerOpen} /> تسجيل المعتمرين الجدد مفتوح (صفحة «أنشئ حسابك» والدخول بـ Google لأول مرة)</label>
           <label className="nk-check"><input type="checkbox" name="joinOpen" defaultChecked={s.joinOpen} /> نموذج «سجّل بيانات وكالتك» مفتوح (تجيك بياناتهم وتنشئ حساباتهم يدوياً)</label>
           <label className="nk-check"><input type="checkbox" name="pilgrimsOpen" defaultChecked={s.pilgrimsOpen} /> المعتمرون يقدروا يقدّموا طلبات جديدة</label>
@@ -95,8 +95,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <Field label="مهلة تعديل الطلب المُرجع (أيام)" name="returnDeadlineDays" type="number" min="1" defaultValue={s.returnDeadlineDays} hint="بعدها يُلغى الطلب تلقائياً ويرجع المبلغ كاملاً." />
             <label className="nk-check"><input type="checkbox" name="directCancelBeforeSupplier" defaultChecked={s.directCancelBeforeSupplier} /> العميل يلغي مباشرة قبل التحويل للمورّد (بدون اعتماد الإدارة)</label>
             <label className="nk-check"><input type="checkbox" name="manualDelivery" defaultChecked={s.manualDelivery} /> التسليم يدوي: التأشيرة الصادرة تنتظر مراجعة الإدارة قبل وصولها للعميل</label>
-            <label className="nk-check"><input type="checkbox" name="customerInvoiceOn" defaultChecked={s.customerInvoiceOn} /> فاتورة نُسُكَك تظهر للعملاء (الوكلاء والمعتمرين). لو قفلتها تختفي من بوابتهم، وإنت تشوفها دائماً</label>
-            <label className="nk-check"><input type="checkbox" name="agencyInvoiceOn" defaultChecked={s.agencyInvoiceOn} /> الوكيل يطبع فاتورة باسم شركته لعملائه (بشعاره وهامشه، بدون ذكر نُسُكَك)</label>
+            <label className="nk-check"><input type="checkbox" name="customerInvoiceOn" defaultChecked={s.customerInvoiceOn} /> فاتورة زائرون تظهر للعملاء (الوكلاء والمعتمرين). لو قفلتها تختفي من بوابتهم، وإنت تشوفها دائماً</label>
+            <label className="nk-check"><input type="checkbox" name="agencyInvoiceOn" defaultChecked={s.agencyInvoiceOn} /> الوكيل يطبع فاتورة باسم شركته لعملائه (بشعاره وهامشه، بدون ذكر زائرون)</label>
             <Field label="مدة تثبيت سعر الجنيه (ساعات)" name="sdgLockHours" type="number" min="1" defaultValue={s.sdgLockHours} />
             <Field label="يتوقف الشحن بالجنيه بعد (ساعة بدون تحديث)" name="sdgStaleHours" type="number" min="1" defaultValue={s.sdgStaleHours} />
             <Field label="واتساب قسم الحسابات" name="accountsWhatsapp" defaultValue={s.accountsWhatsapp} ltr placeholder="9665xxxxxxxx" hint="يظهر للعميل في شاشة الشحن بالجنيه." />

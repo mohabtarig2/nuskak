@@ -28,10 +28,10 @@ export async function Shell({ nav: rawNav, who, sub, children, accountId, menu =
     <div className="shell">
       <aside className="side">
         <div className="mobile-out">
-          <Link href={homeOf(nav)} className="brand"><Mark size={26} /> نُسُكَك</Link>
+          <Link href={homeOf(nav)} className="brand"><Mark size={26} /> زائرون</Link>
           <UserBar {...bar} compact />
         </div>
-        <Link href={homeOf(nav)} className="brand"><Mark size={28} /> نُسُكَك</Link>
+        <Link href={homeOf(nav)} className="brand"><Mark size={28} /> زائرون</Link>
         <div className="who"><UserBar {...bar} /></div>
         <SideNav nav={nav} />
         <div className="foot">
@@ -59,7 +59,7 @@ export function AuthLayout({ title, lead, children, wide }: { title: string; lea
   return (
     <div className="auth">
       <div className="auth-art">
-        <Link href="/" className="brand"><Mark size={30} /> نُسُكَك</Link>
+        <Link href="/" className="brand"><Mark size={30} /> زائرون</Link>
         <div className="stack">
           <h2>{title}</h2>
           <p>{lead}</p>
@@ -70,7 +70,7 @@ export function AuthLayout({ title, lead, children, wide }: { title: string; lea
           <path d="M220 300V214A60 60 0 0 1 340 214V300Z" fill="#E8D6B0" />
           <circle cx="280" cy="262" r="20" fill="#D9A852" />
         </svg>
-        <p className="auth-note">نُسُكَك منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</p>
+        <p className="auth-note">زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</p>
       </div>
       <div className={`auth-form${wide ? " wide" : ""}`}><div>{children}</div></div>
     </div>

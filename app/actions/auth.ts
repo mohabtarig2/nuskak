@@ -28,7 +28,7 @@ export async function loginAction(fd: FormData) {
       if (u) await logActivity(u.id, "login_failed");
       throw new RuleError("البريد أو كلمة المرور غير صحيحة.");
     }
-    if (!u.active || (u.account && !u.account.active)) throw new RuleError("هذا الحساب معطّل. تواصل مع نُسُكَك.");
+    if (!u.active || (u.account && !u.account.active)) throw new RuleError("هذا الحساب معطّل. تواصل مع زائرون.");
     await createSession(u.id);
     await logActivity(u.id, "login");
     return { to: next.startsWith("/") && !next.startsWith("//") ? next : homeFor(u) };
@@ -53,7 +53,7 @@ export async function registerAction(fd: FormData) {
       include: { users: true },
     });
     await createSession(acc.users[0].id);
-    return { to: "/portal", ok: "أهلاً بك في نُسُكَك." };
+    return { to: "/portal", ok: "أهلاً بك في زائرون." };
   });
 }
 

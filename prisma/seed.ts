@@ -85,7 +85,7 @@ async function main() {
   }
   if (!existing) {
     if (!password || password.length < 10) throw new Error("ADMIN_PASSWORD (10 أحرف على الأقل) مطلوب لإنشاء المشرف الأول.");
-    await db.user.create({ data: { email, name: "مشرف نُسُكَك", role: "ADMIN", passwordHash: await bcrypt.hash(password, 10) } });
+    await db.user.create({ data: { email, name: "مشرف زائرون", role: "ADMIN", passwordHash: await bcrypt.hash(password, 10) } });
     console.log(`✓ المشرف: ${email}`);
   } else console.log(`= المشرف موجود: ${email}`);
 
@@ -116,8 +116,8 @@ async function main() {
     if (!(await db.receivingAccount.count())) {
       await db.receivingAccount.createMany({
         data: [
-          { type: "حساب بنكي", currency: "SAR", bankName: "مصرف الراجحي", holderName: "نسكك للخدمات", iban: "SA0000000000000000000000" },
-          { type: "بنكك", currency: "SDG", bankName: "بنك الخرطوم", holderName: "نسكك للخدمات", accountNumber: "0000000" },
+          { type: "حساب بنكي", currency: "SAR", bankName: "مصرف الراجحي", holderName: "زائرون للخدمات", iban: "SA0000000000000000000000" },
+          { type: "بنكك", currency: "SDG", bankName: "بنك الخرطوم", holderName: "زائرون للخدمات", accountNumber: "0000000" },
         ],
       });
     }

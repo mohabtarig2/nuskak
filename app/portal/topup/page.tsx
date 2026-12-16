@@ -48,7 +48,7 @@ export default async function TopUp({ searchParams }: { searchParams: Promise<Re
       {pay === "SDG" && !rate?.usable ? (
         <Notice tone="warning" title="الدفع بالجنيه مقفول مؤقتاً">سعر صرف اليوم لم يُحدَّث بعد. جرّب لاحقاً أو حوّل بـ {currency}.</Notice>
       ) : !accounts.length ? (
-        <Notice tone="warning">لا يوجد حساب استلام متاح لهذه العملة حالياً. تواصل مع نُسُكَك.</Notice>
+        <Notice tone="warning">لا يوجد حساب استلام متاح لهذه العملة حالياً. تواصل مع زائرون.</Notice>
       ) : pay === "SDG" && !amount ? (
         <form className="card" action="/portal/topup">
           <h2>2. المبلغ المطلوب بالـ {currency}</h2>
@@ -71,7 +71,7 @@ export default async function TopUp({ searchParams }: { searchParams: Promise<Re
                 <span className="s">مقابل <span className="num">{money(amount, currency)}</span> · سعر {rate!.rate} · صالح حتى {dateTime(until)}</span>
               </div>
               <input type="hidden" name="amount" value={amount ?? ""} />
-              <Notice tone="warning" title="قبل ما تحوّل، ارجع لقسم الحسابات في نُسُكَك وتأكد من المبلغ بالجنيه.">
+              <Notice tone="warning" title="قبل ما تحوّل، ارجع لقسم الحسابات في زائرون وتأكد من المبلغ بالجنيه.">
                 سعر الجنيه ممكن يتغير في أي لحظة، والمبلغ المعروض صالح فقط حتى <strong>{dateTime(until)}</strong>. أي تحويل بعد انتهاء المدة أو بدون تأكيد يُحسب بسعر لحظة الاعتماد، وممكن يطلع رصيدك بالريال أقل من المتوقع.
                 {wa ? <div style={{ marginTop: 8 }}><a className="nk-btn nk-btn-secondary nk-btn-sm" href={wa} target="_blank" rel="noreferrer">تواصل مع الحسابات</a></div> : null}
               </Notice>
@@ -91,7 +91,7 @@ export default async function TopUp({ searchParams }: { searchParams: Promise<Re
                 <div key={a.id} className="stack" style={{ gap: 10 }}>
                   <label className="nk-check"><input type="radio" name="receivingAccountId" value={a.id} defaultChecked={i === 0} required /> حوّلت على هذا الحساب</label>
                   <BankAccountCard id={`card-${a.id}`} type={a.type} bankName={a.bankName} accountName={a.holderName} accountNumber={a.accountNumber} iban={a.iban} phone={a.phone} branch={a.branch} currency={a.currency} note={a.note} />
-                  <BankCardActions targetId={`card-${a.id}`} copyText={a.iban ?? a.accountNumber ?? a.phone} fileName={`nuskak-${a.currency}-${a.bankName}`} />
+                  <BankCardActions targetId={`card-${a.id}`} copyText={a.iban ?? a.accountNumber ?? a.phone} fileName={`zairoon-${a.currency}-${a.bankName}`} />
                 </div>
               ))}
             </div>

@@ -17,7 +17,7 @@ import { HandCoins, UserPlus } from "lucide-react";
 import { waNumber } from "@/lib/channels";
 import { accountAction, priceAction } from "@/app/actions/admin";
 
-const LINKS = { PORTAL: "البوابة", NUSKAK_API: "API نُسُكَك القياسي (لاحقاً)", CUSTOM_API: "API مخصّص بموصِّل (لاحقاً)" };
+const LINKS = { PORTAL: "البوابة", NUSKAK_API: "API زائرون القياسي (لاحقاً)", CUSTOM_API: "API مخصّص بموصِّل (لاحقاً)" };
 
 function Op({ id, op, back }: { id: string; op: string; back: string }) {
   return <><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} /><input type="hidden" name="back" value={back} /></>;

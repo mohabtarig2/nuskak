@@ -88,8 +88,8 @@ export default async function RequestDetail({ params, searchParams }: { params: 
             </form>
           </Notice>
         ) : null}
-        {r.cancelRequested ? <Notice tone="warning" title="طلب الإلغاء بانتظار قرار نُسُكَك">السبب: {r.cancelReason}</Notice> : null}
-        {r.cancelResponse && !r.cancelRequested ? <Notice tone="info" title="رد نُسُكَك على طلب الإلغاء">{r.cancelResponse}</Notice> : null}
+        {r.cancelRequested ? <Notice tone="warning" title="طلب الإلغاء بانتظار قرار زائرون">السبب: {r.cancelReason}</Notice> : null}
+        {r.cancelResponse && !r.cancelRequested ? <Notice tone="info" title="رد زائرون على طلب الإلغاء">{r.cancelResponse}</Notice> : null}
         {r.status === "approved" ? (
           visa && can(u, "visas") ? (
             <Notice tone="success" title="التأشيرة صادرة">

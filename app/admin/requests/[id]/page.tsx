@@ -82,7 +82,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
   const canPrice = !["draft", "cancelled", "rejected"].includes(r.status);
   const supplierChoices = [
     { value: "later", label: "حدّد الشركة لاحقاً" },
-    { value: "none", label: "بدون شركة (أصدرتها نُسُكَك)" },
+    { value: "none", label: "بدون شركة (أصدرتها زائرون)" },
     ...supplierPrices.map((s) => ({ value: s.id, label: `${s.name} — ${s.price ?? "لا يوجد سعر شراء"}` })),
   ];
   const profit = r.salePrice && r.purchasePrice ? Number(r.salePrice) - Number(r.purchasePrice) : null;

@@ -14,7 +14,7 @@ export default async function Reset({ searchParams }: { searchParams: Promise<Re
   const r = await findValidReset(token);
   const welcome = sp.welcome === "1";
   return (
-    <AuthLayout title={welcome ? "أهلاً بك في نُسُكَك" : "كلمة مرور جديدة"} lead={welcome ? "خطوة أخيرة: اختر كلمة المرور اللي حتدخل بيها حسابك." : "اختر كلمة مرور قوية لا تستخدمها في مواقع أخرى."}>
+    <AuthLayout title={welcome ? "أهلاً بك في زائرون" : "كلمة مرور جديدة"} lead={welcome ? "خطوة أخيرة: اختر كلمة المرور اللي حتدخل بيها حسابك." : "اختر كلمة مرور قوية لا تستخدمها في مواقع أخرى."}>
       <div className="stack">
         <h1>{welcome ? "فعّل حسابك" : "تعيين كلمة مرور جديدة"}</h1>
         {r ? <p className="muted" dir="ltr" style={{ textAlign: "right" }}>{r.user.email}</p> : null}

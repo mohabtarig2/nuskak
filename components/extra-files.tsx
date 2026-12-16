@@ -5,7 +5,7 @@ import { ActionBar, ActionDialog } from "./action-dialog";
 import { FilePlus2 } from "lucide-react";
 import { Submit } from "./client";
 
-const WHO: Record<string, string> = { admin: "نُسُكَك", customer: "العميل", supplier: "المورّد" };
+const WHO: Record<string, string> = { admin: "زائرون", customer: "العميل", supplier: "المورّد" };
 
 /**
  * ملفات إضافية للطلب.
@@ -16,7 +16,7 @@ export function ExtraFiles({ id, rows, action, who, open = true }: {
 }) {
   const pending = rows.filter((r) => !r.fileId);
   const done = rows.filter((r) => r.fileId);
-  const by = (r: RequestFile) => (who === "customer" && r.uploaderKind !== "customer" ? "نُسُكَك" : r.uploadedBy ?? WHO[r.uploaderKind ?? ""] ?? "");
+  const by = (r: RequestFile) => (who === "customer" && r.uploaderKind !== "customer" ? "زائرون" : r.uploadedBy ?? WHO[r.uploaderKind ?? ""] ?? "");
   return (
     <section className="card stack" id="extra-files">
       <div className="card-head">

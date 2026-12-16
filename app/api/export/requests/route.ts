@@ -6,7 +6,7 @@ import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { describe, EXPORT_MAX, LIST_INCLUDE, ORDER, scopeFor, type SP } from "@/lib/request-list";
 
-/** تنزيل جدول الطلبات Excel بنفس الفلترة المختارة، بشعار نُسُكَك */
+/** تنزيل جدول الطلبات Excel بنفس الفلترة المختارة، بشعار زائرون */
 export async function GET(req: Request) {
   const u = await currentUser();
   if (!u) return new NextResponse("سجّل الدخول أولاً.", { status: 401 });
@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   ]);
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "نُسُكَك";
+  wb.creator = "زائرون";
   const ws = wb.addWorksheet("الطلبات", { views: [{ rightToLeft: true, state: "frozen", ySplit: 5 }] });
   const cols = scope.cols;
   ws.columns = cols.map((c) => ({ width: c.width }));
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   } catch { /* بدون شعار لو الملف غير موجود */ }
   const last = String.fromCharCode(64 + Math.min(cols.length, 26));
   ws.mergeCells(`B1:${last}1`);
-  ws.getCell("B1").value = "نُسُكَك — تقرير الطلبات";
+  ws.getCell("B1").value = "زائرون — تقرير الطلبات";
   ws.getCell("B1").font = { bold: true, size: 16, color: { argb: "FF14231C" } };
   ws.mergeCells(`B2:${last}2`);
   ws.getCell("B2").value = describe(scope.aud, sp, { supplier: supplier?.name });
@@ -59,7 +59,7 @@ export async function GET(req: Request) {
   ws.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5, column: cols.length } };
 
   const buf = await wb.xlsx.writeBuffer();
-  const name = `nuskak-requests-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const name = `zairoon-requests-${new Date().toISOString().slice(0, 10)}.xlsx`;
   return new NextResponse(Buffer.from(buf), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { activeChannels, getIntegrations, MAILBOXES } from "@/lib/integrations";
+import { activeChannels, getIntegrations, mailboxes } from "@/lib/integrations";
 import { AUDIENCES, audienceWhere } from "@/lib/broadcast";
 import { dateTime } from "@/lib/format";
 import { PageHead } from "@/components/shell";
@@ -27,8 +27,9 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
     : [];
   const stat = (id: string, s: string) => stats.find((x) => x.broadcastId === id && x.status === s)?._count ?? 0;
   const names = Object.fromEntries(accounts.map((a) => [a.id, a.name]));
-  const senders = (cfg.email.senders.length ? cfg.email.senders : MAILBOXES.map((m) => m.email)).map((e) => ({
-    value: e, label: `${e}${MAILBOXES.find((m) => m.email === e) ? ` — ${MAILBOXES.find((m) => m.email === e)!.label}` : ""}`,
+  const boxes = mailboxes(cfg.email.user);
+  const senders = (cfg.email.senders.length ? cfg.email.senders : boxes.map((m) => m.email)).map((e) => ({
+    value: e, label: `${e}${boxes.find((m) => m.email === e) ? ` — ${boxes.find((m) => m.email === e)!.label}` : ""}`,
   }));
 
   return (
@@ -41,7 +42,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
           accounts={accounts.map((a) => ({ value: a.id, label: `${a.name} — ${a.kind === "AGENCY" ? "وكيل" : "معتمر"}${a.phone ? ` · ${a.phone}` : ""}` }))}
           active={activeChannels(cfg)}
           senders={senders}
-          defaultSender={cfg.email.senders.includes("info@nuskak.com") ? "info@nuskak.com" : cfg.email.fromEmail}
+          defaultSender={cfg.email.senders.find((s) => s.startsWith("info@")) ?? cfg.email.fromEmail}
         />
       </form>
 

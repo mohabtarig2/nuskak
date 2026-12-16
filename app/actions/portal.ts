@@ -103,7 +103,7 @@ export async function extraFileAction(fd: FormData) {
     if (r.status === "cancelled") throw new RuleError("الطلب ملغي.");
     const fileId = await saveUpload(fd.get("file"), { ownerId: u.account.id, label: "الملف", pdf: true, required: true });
     await addExtraFile(id, fileId!, str(fd.get("label")), await actor(u), str(fd.get("slotId")) || null);
-    return "رُفع الملف ووصل لنُسُكَك.";
+    return "رُفع الملف ووصل لزائرون.";
   });
 }
 

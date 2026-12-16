@@ -1,4 +1,4 @@
-# نُسُكَك — nuskak.com
+# زائرون — zairoon.com
 
 منصة تأشيرات العمرة: لوحة الإدارة، بوابة المورّد، بوابة الوكلاء (B2B) بصلاحيات الموظفين، وواجهة المعتمر (B2C).
 
@@ -32,4 +32,4 @@ npm run dev
 `docker-compose.yml` يبني من هذا المستودع ويشغّل: `db` ← `migrate` (ترحيل + seed) ← `app`.
 
 متغيرات البيئة المطلوبة: `POSTGRES_PASSWORD`، `SESSION_SECRET`، `ADMIN_PASSWORD`.
-اختيارية: `ADMIN_EMAIL`، `GOOGLE_CLIENT_ID`، `GOOGLE_CLIENT_SECRET`، `APP_DOMAIN` (افتراضي nuskak.com)، `BUILD_CONTEXT` (افتراضي GitHub، أو `.` للبناء المحلي).
+اختيارية: `ADMIN_EMAIL`، `GOOGLE_CLIENT_ID`، `GOOGLE_CLIENT_SECRET`، `APP_DOMAIN` (افتراضي zairoon.com)، `BUILD_CONTEXT` (افتراضي GitHub، أو `.` للبناء المحلي).

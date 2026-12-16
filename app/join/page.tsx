@@ -14,7 +14,7 @@ export default async function Join({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const closed = await joinClosed();
   if (closed) return (
-    <AuthLayout title="انضم لنُسُكَك كوكيل" lead="املأ الطلب، نتواصل معك ونتفق على الأسعار والعملة، ثم ننشئ حسابك ونرسل لك بيانات الدخول.">
+    <AuthLayout title="انضم لزائرون كوكيل" lead="املأ الطلب، نتواصل معك ونتفق على الأسعار والعملة، ثم ننشئ حسابك ونرسل لك بيانات الدخول.">
       <div className="stack"><h1>طلب انضمام</h1></div>
       <Notice tone="warning" title="الانضمام متوقف مؤقتاً">{closed}</Notice>
       <p>عندك حساب؟ <Link href="/login">ادخل</Link></p>
@@ -22,7 +22,7 @@ export default async function Join({ searchParams }: { searchParams: Promise<Rec
   );
   const type = sp.type === "COMPANY" ? "COMPANY" : sp.type === "FREELANCER" ? "FREELANCER" : null;
   return (
-    <AuthLayout wide title="انضم لنُسُكَك كوكيل" lead="املأ الطلب، نتواصل معك ونتفق على الأسعار والعملة، ثم ننشئ حسابك ونرسل لك بيانات الدخول.">
+    <AuthLayout wide title="انضم لزائرون كوكيل" lead="املأ الطلب، نتواصل معك ونتفق على الأسعار والعملة، ثم ننشئ حسابك ونرسل لك بيانات الدخول.">
       <div className="stack"><h1>طلب انضمام</h1><p className="muted">عندك حساب؟ <Link href="/login">ادخل</Link></p></div>
       <Flash sp={sp} />
       <div className="stack">
@@ -46,7 +46,7 @@ export default async function Join({ searchParams }: { searchParams: Promise<Rec
             {type === "COMPANY" ? <Field label="رقم السجل التجاري" name="crNumber" ltr required /> : null}
             <Field label="العدد المتوقع من الطلبات شهرياً" name="monthlyVolume" required options={["أقل من 10", "10 – 50", "50 – 200", "أكثر من 200"]} />
             <Field label="العملة المفضلة" name="currency" required options={[{ value: "SAR", label: "ريال سعودي SAR" }, { value: "AED", label: "درهم إماراتي AED" }]} />
-            <Field label="كيف عرفت نُسُكَك؟ (اختياري)" name="source" />
+            <Field label="كيف عرفت زائرون؟ (اختياري)" name="source" />
           </div>
           {type === "FREELANCER" ? (
             <FileDrop name="idFile" kind="join" label="صورة الهوية أو الجواز" required />

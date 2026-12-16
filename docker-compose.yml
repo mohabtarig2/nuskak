@@ -1,4 +1,4 @@
-# نُسُكَك — قاعدة البيانات + الترحيل + التطبيق خلف Traefik
+# زائرون — قاعدة البيانات + الترحيل + التطبيق خلف Traefik
 # المتغيرات المطلوبة: POSTGRES_PASSWORD, SESSION_SECRET, ADMIN_PASSWORD
 # اختيارية: ADMIN_EMAIL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, APP_DOMAIN, BUILD_CONTEXT
 x-build: &build
@@ -54,7 +54,7 @@ services:
     restart: unless-stopped
     mem_limit: 768m
 
-  # واتساب (Evolution API) خاص بنُسُكَك — داخلي فقط، الربط برمز QR من الإعدادات المتقدمة
+  # واتساب (Evolution API) خاص بزائرون — داخلي فقط، الربط برمز QR من الإعدادات المتقدمة
   evolution-db:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -85,7 +85,7 @@ services:
       DATABASE_SAVE_DATA_CHATS: "false"
       CACHE_REDIS_ENABLED: "false"
       CACHE_LOCAL_ENABLED: "true"
-      CONFIG_SESSION_PHONE_CLIENT: Nuskak
+      CONFIG_SESSION_PHONE_CLIENT: Zairoon
       CONFIG_SESSION_PHONE_NAME: Chrome
       LOG_LEVEL: ERROR,WARN
     volumes:
@@ -104,7 +104,7 @@ services:
     environment:
       DATABASE_URL: *dburl
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
-      APP_PUBLIC_URL: https://${APP_DOMAIN:-nuskak.com}
+      APP_PUBLIC_URL: https://${APP_DOMAIN:-zairoon.com}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       MRZ_SERVICE_URL: http://mrz:8000
@@ -122,8 +122,17 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.nuskak.entrypoints=websecure"
-      - "traefik.http.routers.nuskak.rule=Host(`${APP_DOMAIN:-nuskak.com}`) || Host(`www.${APP_DOMAIN:-nuskak.com}`)"
+      - "traefik.http.routers.nuskak.rule=Host(`${APP_DOMAIN:-zairoon.com}`) || Host(`www.${APP_DOMAIN:-zairoon.com}`)"
       - "traefik.http.routers.nuskak.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.nuskak.service=nuskak"
+      # الدومين القديم: يحوّل كل رابط لنفس الصفحة في الدومين الجديد
+      - "traefik.http.routers.nuskak-old.entrypoints=websecure"
+      - "traefik.http.routers.nuskak-old.rule=Host(`nuskak.com`) || Host(`www.nuskak.com`)"
+      - "traefik.http.routers.nuskak-old.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.nuskak-old.service=nuskak"
+      - "traefik.http.routers.nuskak-old.middlewares=nuskak-old-redirect"
+      - "traefik.http.middlewares.nuskak-old-redirect.redirectregex.regex=^https?://[^/]+/(.*)"
+      - "traefik.http.middlewares.nuskak-old-redirect.redirectregex.replacement=https://${APP_DOMAIN:-zairoon.com}/$$1"
       - "traefik.http.services.nuskak.loadbalancer.server.port=3000"
 
 volumes:

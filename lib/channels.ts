@@ -125,7 +125,7 @@ export async function mailSend(cfg: EmailCfg, to: string, subject: string, text:
   });
   try {
     await t.sendMail({
-      from: { name: cfg.fromName || "نُسُكَك", address: from },
+      from: { name: cfg.fromName || "زائرون", address: from },
       replyTo: cfg.replyTo || undefined,
       to, subject, text: renderText(content), html: renderEmail(content),
       attachments: file ? [{ filename: file.name, content: file.data, contentType: file.mime }] : undefined,

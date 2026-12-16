@@ -44,7 +44,7 @@ export async function resolvePurchase(supplierId: string, nationality: string, c
 }
 
 /** تسمية مصدر سعر الشراء */
-export const priceSourceLabel = (s?: string | null) => (s === "supplier" ? "مسعّرة من المورّد" : s === "admin" ? "إدارة نُسُكَك" : null);
+export const priceSourceLabel = (s?: string | null) => (s === "supplier" ? "مسعّرة من المورّد" : s === "admin" ? "إدارة زائرون" : null);
 
 /** أزواج (جنسية، عملة) التي يسعّرها قروب */
 async function groupPairs(groupId: string) {

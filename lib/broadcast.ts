@@ -54,7 +54,7 @@ export async function sendBroadcast(input: {
   });
   if (!accounts.length) throw new RuleError("ما في حسابات مطابقة.");
 
-  const absolute = link?.startsWith("/") ? `${(process.env.APP_PUBLIC_URL || "https://nuskak.com").replace(/\/+$/, "")}${link}` : link;
+  const absolute = link?.startsWith("/") ? `${(process.env.APP_PUBLIC_URL || "https://zairoon.com").replace(/\/+$/, "")}${link}` : link;
   const notes: Prisma.NotificationCreateManyInput[] = [];
   const out: Prisma.OutboxMessageCreateManyInput[] = [];
   let skipped = 0;

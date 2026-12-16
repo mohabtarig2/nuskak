@@ -1,8 +1,8 @@
 /**
- * قالب البريد الموحّد لكل رسائل نُسُكَك (إشعارات، استعادة كلمة المرور، رسائل مخصصة، تجربة).
+ * قالب البريد الموحّد لكل رسائل زائرون (إشعارات، استعادة كلمة المرور، رسائل مخصصة، تجربة).
  * HTML بجداول وأنماط مضمّنة فقط — حتى يظهر صح في Gmail وOutlook وتطبيقات الجوال.
  */
-import { MAILBOXES } from "./integrations";
+import { mailboxes, mailDomain } from "./integrations";
 
 export type MailTone = "info" | "success" | "warning" | "danger";
 export type MailButton = { label: string; url: string };
@@ -22,7 +22,7 @@ export type MailContent = {
   base?: string | null;
 };
 
-const BASE = () => (process.env.APP_PUBLIC_URL || "https://nuskak.com").replace(/\/+$/, "");
+const BASE = () => (process.env.APP_PUBLIC_URL || "https://zairoon.com").replace(/\/+$/, "");
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 const C = { ink: "#14231C", cream: "#F3EBDD", gold: "#D9A852", text: "#1d2b27", muted: "#6b7b76", line: "#e6ebe9", bg: "#f3f5f4", soft: "#f7f9f8" };
@@ -37,7 +37,7 @@ const FONT = "Tahoma,'Segoe UI',Arial,sans-serif";
 /** يفصل النص لفقرات وجدول تفاصيل */
 function split(text: string, facts: MailContent["facts"]) {
   const lines = text.replace(/\r/g, "").split("\n");
-  if (lines[0]?.startsWith("نُسُكَك |")) lines.shift();
+  if (/^(زائرون|نُسُكَك) \|/.test(lines[0] ?? "")) lines.shift();
   const paras: string[] = [];
   const rows: [string, string][] = Array.isArray(facts) ? [...facts] : [];
   let buf: string[] = [];
@@ -53,8 +53,8 @@ function split(text: string, facts: MailContent["facts"]) {
 }
 
 function senderLabel(from?: string | null) {
-  const mb = MAILBOXES.find((m) => m.email === from);
-  return mb ? `${mb.label} · ${mb.email}` : from || "support@nuskak.com";
+  const mb = mailboxes(from).find((m) => m.email === from);
+  return mb ? `${mb.label} · ${mb.email}` : from || `support@${mailDomain()}`;
 }
 
 function btn(b: MailButton, primary: boolean) {
@@ -92,9 +92,9 @@ export function renderEmail(c: MailContent) {
 
 <tr><td style="background:${C.ink};border-radius:16px 16px 0 0;padding:20px 28px">
   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-    <td style="vertical-align:middle"><img src="${logo}" width="44" height="44" alt="نُسُكَك" style="display:block;border:0;border-radius:10px"></td>
+    <td style="vertical-align:middle"><img src="${logo}" width="44" height="44" alt="زائرون" style="display:block;border:0;border-radius:10px"></td>
     <td style="vertical-align:middle;padding-right:12px">
-      <div style="font-family:${FONT};font-size:21px;font-weight:bold;color:${C.cream};line-height:1.2">نُسُكَك</div>
+      <div style="font-family:${FONT};font-size:21px;font-weight:bold;color:${C.cream};line-height:1.2">زائرون</div>
       <div style="font-family:${FONT};font-size:12px;color:${C.gold};line-height:1.6">منصة تأشيرات العمرة</div>
     </td>
   </tr></table>
@@ -113,7 +113,7 @@ export function renderEmail(c: MailContent) {
       <td style="vertical-align:top;padding-left:12px"><div style="width:4px;height:58px;background:${C.gold};border-radius:4px"></div></td>
       <td style="vertical-align:top">
         <div style="font-family:${FONT};font-size:14px;color:${C.muted}">مع خالص التحية،</div>
-        <div style="font-family:${FONT};font-size:15px;font-weight:bold;color:${C.ink};margin-top:2px">فريق نُسُكَك</div>
+        <div style="font-family:${FONT};font-size:15px;font-weight:bold;color:${C.ink};margin-top:2px">فريق زائرون</div>
         <div style="font-family:${FONT};font-size:12px;color:${C.muted};margin-top:2px" dir="rtl">${esc(senderLabel(c.from))}</div>
       </td>
     </tr></table>
@@ -122,9 +122,9 @@ export function renderEmail(c: MailContent) {
 
 <tr><td style="background:${C.soft};border-top:1px solid ${C.line};border-radius:0 0 16px 16px;padding:18px 28px;font-family:${FONT};font-size:12px;line-height:1.8;color:${C.muted}">
   ${c.footnote ? `<div style="margin-bottom:6px">${esc(c.footnote)}</div>` : ""}
-  <div><a href="${BASE()}" style="color:${C.ink};text-decoration:none;font-weight:bold">nuskak.com</a> &nbsp;·&nbsp; الدعم: <a href="mailto:support@nuskak.com" style="color:${C.ink};text-decoration:none">support@nuskak.com</a></div>
-  <div style="margin-top:4px">© ${new Date().getFullYear()} نُسُكَك. لا تشارك روابط هذه الرسالة مع أحد.</div>
-  <div style="margin-top:4px">نُسُكَك منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</div>
+  <div><a href="${BASE()}" style="color:${C.ink};text-decoration:none;font-weight:bold">zairoon.com</a> &nbsp;·&nbsp; الدعم: <a href="mailto:support@${mailDomain(c.from)}" style="color:${C.ink};text-decoration:none">support@${mailDomain(c.from)}</a></div>
+  <div style="margin-top:4px">© ${new Date().getFullYear()} زائرون. لا تشارك روابط هذه الرسالة مع أحد.</div>
+  <div style="margin-top:4px">زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</div>
 </td></tr>
 
 </table>
@@ -134,10 +134,10 @@ export function renderEmail(c: MailContent) {
 
 /** نسخة نصية (لبرامج البريد التي لا تعرض HTML) */
 export function renderText(c: MailContent) {
-  const parts = [c.subject, "", c.text.replace(/^نُسُكَك \| .*\n\n?/, "")];
+  const parts = [c.subject, "", c.text.replace(/^(?:زائرون|نُسُكَك) \| .*\n\n?/, "")];
   if (Array.isArray(c.facts)) parts.push("", ...c.facts.map(([k, v]) => `${k}: ${v}`));
   if (c.button) parts.push("", `${c.button.label}: ${c.button.url}`);
   if (c.secondary) parts.push(`${c.secondary.label}: ${c.secondary.url}`);
-  parts.push("", "مع خالص التحية،", "فريق نُسُكَك", senderLabel(c.from), "https://nuskak.com", "", "نُسُكَك منصة مستقلة، غير تابعة لوزارة الحج والعمرة.");
+  parts.push("", "مع خالص التحية،", "فريق زائرون", senderLabel(c.from), "https://zairoon.com", "", "زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.");
   return parts.join("\n");
 }

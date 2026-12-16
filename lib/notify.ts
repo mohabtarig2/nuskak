@@ -8,7 +8,7 @@ import { activeChannels, adminChannels, customerChannels, CUSTOMER_EVENTS, EVENT
 
 type Tx = Prisma.TransactionClient;
 
-const BASE = () => (process.env.APP_PUBLIC_URL || "https://nuskak.com").replace(/\/+$/, "");
+const BASE = () => (process.env.APP_PUBLIC_URL || "https://zairoon.com").replace(/\/+$/, "");
 export const normPassport = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /** يحوّل حدث الطلب الداخلي إلى حدث إشعار للعميل */
@@ -48,7 +48,7 @@ export function messageFor(key: string, r: Req, extra?: string | null, tpl?: str
   const label = EVENT_LABEL[key] ?? key;
   if (tpl && tpl.trim()) return { subject: `${label} — ${r.fullName} (${reqNo(r.number)})`, text: fillTemplate(tpl, key, r, extra, link) };
   const lines = [
-    `نُسُكَك | ${label}`,
+    `زائرون | ${label}`,
     "",
     `المتقدم: ${r.fullName}`,
     `رقم الجواز: ${r.passportNo}`,
@@ -177,7 +177,7 @@ export async function notifyAdmin(key: string, title: string, lines: string[], l
     for (const em of to.emails) rows.push({ channel: "email", recipient: em, subject: title, body: lines.join("\n"), link, event });
   }
   if (on.includes("whatsapp") && chs.includes("whatsapp")) {
-    for (const wa of to.phones) rows.push({ channel: "whatsapp", recipient: wa, body: `*نُسُكَك | ${title}*\n\n${lines.join("\n")}\n\n${BASE()}${link}`, event });
+    for (const wa of to.phones) rows.push({ channel: "whatsapp", recipient: wa, body: `*زائرون | ${title}*\n\n${lines.join("\n")}\n\n${BASE()}${link}`, event });
   }
   if (rows.length) {
     await tx.outboxMessage.createMany({ data: rows });
@@ -205,8 +205,8 @@ export async function notifyAccount(accountId: string, key: string, title: strin
     const to = ch === "whatsapp" ? c.phone : c.email;
     if (!to) continue;
     rows.push(ch === "whatsapp"
-      ? { channel: ch, recipient: to, event: key, accountId, body: `*نُسُكَك | ${title}*\n\n${lines.join("\n")}\n\n${BASE()}${link}` }
-      : { channel: ch, recipient: to, event: key, accountId, subject: `${title} — نُسُكَك`, body: lines.join("\n"), link });
+      ? { channel: ch, recipient: to, event: key, accountId, body: `*زائرون | ${title}*\n\n${lines.join("\n")}\n\n${BASE()}${link}` }
+      : { channel: ch, recipient: to, event: key, accountId, subject: `${title} — زائرون`, body: lines.join("\n"), link });
   }
   if (rows.length) {
     await db.outboxMessage.createMany({ data: rows });
@@ -222,27 +222,27 @@ export function mailLook(m: Pick<OutboxMessage, "event" | "requestId" | "broadca
   const abs = link?.startsWith("/") ? `${BASE()}${link}` : link;
   if (m.event.startsWith("admin_")) {
     return { kicker: "تنبيه للإدارة", tone: "info" as MailTone, facts: "auto" as const, button: abs ? { label: "افتحه في لوحة الإدارة", url: abs } : null,
-      footnote: "تنبيه إداري من نُسُكَك. تقدر تغيّر التنبيهات والقنوات من الإعدادات المتقدمة ← الإشعارات." };
+      footnote: "تنبيه إداري من زائرون. تقدر تغيّر التنبيهات والقنوات من الإعدادات المتقدمة ← الإشعارات." };
   }
   if (m.event === "topup_approved" || m.event === "topup_rejected") {
     const ok = m.event === "topup_approved";
     return { kicker: ok ? "اعتُمد الشحن" : "رُفض إشعار الشحن", tone: (ok ? "success" : "danger") as MailTone, facts: "auto" as const,
       button: abs ? { label: ok ? "افتح محفظتك" : "ارفع إشعاراً جديداً", url: abs } : null,
-      footnote: "وصلتك هذه الرسالة بخصوص شحن رصيد حسابك في نُسُكَك." };
+      footnote: "وصلتك هذه الرسالة بخصوص شحن رصيد حسابك في زائرون." };
   }
   if (m.broadcastId || m.event === "custom") {
-    return { kicker: "إشعار من نُسُكَك", tone: "info" as MailTone, button: abs ? { label: "افتح الرابط", url: abs } : null,
-      footnote: "وصلتك هذه الرسالة لأن لديك حساباً في نُسُكَك." };
+    return { kicker: "إشعار من زائرون", tone: "info" as MailTone, button: abs ? { label: "افتح الرابط", url: abs } : null,
+      footnote: "وصلتك هذه الرسالة لأن لديك حساباً في زائرون." };
   }
   if (m.requestId) {
     return {
       kicker: EVENT_LABEL[m.event] ?? "تحديث على طلبك", tone: TONE[m.event] ?? "info", facts: "auto" as const,
       button: abs ? { label: BUTTON[m.event] ?? "تابع الطلب", url: abs } : null,
       secondary: m.manual ? null : { label: "إعدادات الإشعارات", url: `${BASE()}/portal/notifications` },
-      footnote: m.manual ? "أُرسلت هذه الرسالة من فريق نُسُكَك بخصوص طلبك." : "وصلتك هذه الرسالة لأنك فعّلت متابعة الطلبات بالبريد. تقدر توقفها أو تعدّلها من إعدادات الإشعارات.",
+      footnote: m.manual ? "أُرسلت هذه الرسالة من فريق زائرون بخصوص طلبك." : "وصلتك هذه الرسالة لأنك فعّلت متابعة الطلبات بالبريد. تقدر توقفها أو تعدّلها من إعدادات الإشعارات.",
     };
   }
-  return { button: abs ? { label: "افتح في نُسُكَك", url: abs } : null };
+  return { button: abs ? { label: "افتح في زائرون", url: abs } : null };
 }
 
 async function deliver(m: OutboxMessage, cfg: Integrations) {
@@ -257,7 +257,7 @@ async function deliver(m: OutboxMessage, cfg: Integrations) {
     await waSend(cfg.whatsapp, m.recipient, m.body, file);
   } else if (m.channel === "email") {
     if (!cfg.email.enabled) throw new ChannelError("البريد موقوف من الإعدادات.");
-    await mailSend(cfg.email, m.recipient, m.subject ?? "نُسُكَك", m.body, { ...mailLook(m, link), file, from: m.fromEmail });
+    await mailSend(cfg.email, m.recipient, m.subject ?? "زائرون", m.body, { ...mailLook(m, link), file, from: m.fromEmail });
   } else if (m.channel === "webhook") {
     if (!cfg.webhook.enabled) throw new ChannelError("n8n موقوف من الإعدادات.");
     await hookSend({ ...cfg.webhook, url: m.recipient }, m.body);
@@ -323,7 +323,7 @@ export async function sendManual(opts: { requestId: string; channel: Channel; to
   const key = r.status === "approved" ? "issued" : "status";
   const msg = key === "issued" ? messageFor("issued", r) : {
     subject: `تحديث الطلب ${reqNo(r.number)}`,
-    text: [`نُسُكَك | تحديث الطلب`, "", `المتقدم: ${r.fullName}`, `رقم الجواز: ${r.passportNo}`, `رقم الطلب: ${reqNo(r.number)}`].join("\n"),
+    text: [`زائرون | تحديث الطلب`, "", `المتقدم: ${r.fullName}`, `رقم الجواز: ${r.passportNo}`, `رقم الطلب: ${reqNo(r.number)}`].join("\n"),
   };
   const m = await db.outboxMessage.create({
     data: { nextAt: new Date(Date.now() + 10 * 60_000), channel: opts.channel, recipient: opts.to, event: key, manual: true, actorName: opts.actorName, requestId: r.id, accountId: opts.accountId, subject: msg.subject, body: msg.text, attachVisa: opts.withVisa && r.status === "approved" },
@@ -337,8 +337,8 @@ export async function joinAck(email: string, name: string) {
   if (!activeChannels(cfg).includes("email")) return;
   await db.outboxMessage.create({
     data: {
-      channel: "email", recipient: email, event: "custom", subject: "استلمنا بيانات وكالتك — نُسُكَك",
-      body: [`أهلاً ${name}،`, "", "شكراً لتسجيل بيانات وكالتك في نُسُكَك. فريقنا حيراجع البيانات ويتواصل معك قريباً للاتفاق على الأسعار وطريقة العمل.", "", "بعد الاتفاق بننشئ حسابك ويصلك رابط تفعيله على هذا البريد."].join("\n"),
+      channel: "email", recipient: email, event: "custom", subject: "استلمنا بيانات وكالتك — زائرون",
+      body: [`أهلاً ${name}،`, "", "شكراً لتسجيل بيانات وكالتك في زائرون. فريقنا حيراجع البيانات ويتواصل معك قريباً للاتفاق على الأسعار وطريقة العمل.", "", "بعد الاتفاق بننشئ حسابك ويصلك رابط تفعيله على هذا البريد."].join("\n"),
     },
   });
   kickOutbox();

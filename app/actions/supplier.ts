@@ -53,7 +53,7 @@ export async function supplierAction(fd: FormData) {
         return "سُجّل الرفض.";
       case "return":
         await supplierReturn(id, u.account.id, str(fd.get("reason")), actor);
-        return "أُرجع الطلب لنُسُكَك للتصحيح.";
+        return "أُرجع الطلب لزائرون للتصحيح.";
       default:
         throw new RuleError("إجراء غير معروف.");
     }

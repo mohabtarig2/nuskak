@@ -18,7 +18,7 @@ export default async function Messages({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   await requireAdmin();
   const { templates } = await getIntegrations();
-  const link = "https://nuskak.com/portal/requests/…";
+  const link = "https://zairoon.com/portal/requests/…";
   return (
     <>
       <PageHead title="قوالب الرسائل" sub="نص الرسالة التي تصل للعميل على واتساب والبريد لكل حدث. اترك القالب فاضي لاستخدام النص الافتراضي." />

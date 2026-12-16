@@ -44,7 +44,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
     if (body.op === "test") {
-      await waSend(whatsapp, body.to ?? "", `نُسُكَك ✅\nرسالة تجربة من الإعدادات المتقدمة.\nأرسلها: ${u.name}`);
+      await waSend(whatsapp, body.to ?? "", `زائرون ✅\nرسالة تجربة من الإعدادات المتقدمة.\nأرسلها: ${u.name}`);
       return NextResponse.json({ ok: true });
     }
     return NextResponse.json({ error: "عملية غير معروفة." }, { status: 400 });
