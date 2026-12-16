@@ -1,0 +1,249 @@
+import { LANDING_CSS, LANDING_GATE, LANDING_SYMBOL } from "./landing-art";
+import { SPLASH_BOOT, SPLASH_CSS, SPLASH_HTML } from "./splash";
+
+/**
+ * محتوى الصفحة التعريفية. يُكتب من الإدارة (الإعدادات ← الصفحة التعريفية) ويُحفظ في Setting بمفتاح "landing".
+ * هذا الملف بدون أسرار وبدون قاعدة بيانات: يعمل في الخادم (الصفحة) وفي المتصفح (المعاينة الحية) بنفس النتيجة.
+ */
+export type LandingButton = { label: string; href: string };
+export type LandingItem = { title: string; text: string; icon?: string };
+export type SectionType = "strip" | "steps" | "cards" | "list" | "faq" | "text" | "cta";
+export type LandingSection = {
+  id: string;
+  type: SectionType;
+  on: boolean;
+  menu: string; // اسمه في القائمة العلوية (فاضي = لا يظهر فيها)
+  kick: string;
+  title: string;
+  text: string;
+  note: string;
+  items: LandingItem[];
+  buttons: LandingButton[];
+};
+export type Landing = {
+  seo: { title: string; description: string };
+  whatsapp: string; // أرقام فقط، للأزرار التي رابطها WA
+  nav: LandingButton;
+  hero: { kick: string; title: string; text: string; buttons: LandingButton[] };
+  sections: LandingSection[];
+  footer: { text: string; note: string };
+};
+
+/** رابط خاص: يفتح واتساب على الرقم المكتوب في «عام». بدون رقم لا يظهر الزر */
+export const WA = "whatsapp";
+
+export const SECTION_TYPES: { key: SectionType; label: string; hint: string; item?: string }[] = [
+  { key: "text", label: "نص حر", hint: "عنوان وفقرات وأزرار — لأي كلام تريده" },
+  { key: "cards", label: "بطاقات", hint: "مميزات أو خدمات أو باقات", item: "بطاقة" },
+  { key: "steps", label: "خطوات مرقّمة", hint: "بطاقات بأرقام بالترتيب", item: "خطوة" },
+  { key: "list", label: "قائمة بأيقونات", hint: "مثل المستندات المطلوبة", item: "بند" },
+  { key: "faq", label: "أسئلة وأجوبة", hint: "السؤال يفتح جوابه بالضغط", item: "سؤال" },
+  { key: "strip", label: "شريط ذهبي", hint: "جمل قصيرة في سطر واحد", item: "جملة" },
+  { key: "cta", label: "دعوة للتواصل", hint: "خلفية خضراء ونص وأزرار" },
+];
+
+export const ICON_PATHS: Record<string, { label: string; svg: string }> = {
+  check: { label: "علامة صح", svg: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.5"/>' },
+  passport: { label: "جواز", svg: '<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 17h6"/>' },
+  person: { label: "صورة شخصية", svg: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' },
+  file: { label: "مستند", svg: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 14h6M9 17h4"/>' },
+  phone: { label: "هاتف", svg: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>' },
+  clock: { label: "وقت", svg: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>' },
+  money: { label: "دفع", svg: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 12h.01M18 12h.01"/>' },
+  pin: { label: "موقع", svg: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>' },
+  shield: { label: "أمان", svg: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>' },
+};
+
+export function newSection(type: SectionType): LandingSection {
+  const has = !!SECTION_TYPES.find((t) => t.key === type)?.item;
+  return {
+    id: `s${Math.random().toString(36).slice(2, 8)}`, type, on: true, menu: "", kick: "", title: "", text: "", note: "",
+    items: has ? [{ title: "", text: "", ...(type === "list" ? { icon: "check" } : {}) }] : [], buttons: [],
+  };
+}
+
+const sec = (s: Partial<LandingSection> & Pick<LandingSection, "id" | "type">): LandingSection => ({ on: true, menu: "", kick: "", title: "", text: "", note: "", items: [], buttons: [], ...s });
+const LOGIN = { label: "تسجيل الدخول", href: "/login" };
+
+export const DEFAULT_LANDING: Landing = {
+  seo: { title: "زائرون | تأشيرات عمرة", description: "تأشيرة العمرة بخطوات سهلة ومتابعة من التقديم حتى موعد السفر." },
+  whatsapp: "",
+  nav: LOGIN,
+  hero: {
+    kick: "تأشيرات العمرة",
+    title: "تأشيرة عمرتك تبدأ من هنا",
+    text: "خطوات سهلة، ومتابعة شخصية من لحظة اختيار باقتك حتى موعد سفرك. أرسل مستنداتك ونتولّى الباقي.",
+    buttons: [LOGIN, { label: "كيف نعمل؟", href: "#steps" }],
+  },
+  sections: [
+    sec({ id: "strip", type: "strip", items: ["تقديم إلكتروني بالكامل", "متابعة حتى موعد السفر", "رد سريع على واتساب"].map((title) => ({ title, text: "" })) }),
+    sec({
+      id: "steps", type: "steps", menu: "الخطوات", kick: "كيف تحصل على تأشيرتك؟", title: "تأشيرة العمرة في ٣ خطوات",
+      items: [
+        { title: "اختر باقتك", text: "حدّد موعد السفر وعدد المعتمرين، ونقترح عليك الباقة المناسبة." },
+        { title: "أرسل مستنداتك", text: "صورة الجواز والصورة الشخصية فقط، ونراجعها قبل التقديم." },
+        { title: "استلم تأشيرتك", text: "تصلك التأشيرة، ونرافقك حتى موعد رحلتك." },
+      ],
+    }),
+    sec({
+      id: "docs", type: "list", menu: "المستندات", kick: "جهّزها قبل التقديم", title: "المستندات المطلوبة",
+      text: "قائمة قصيرة، ونخبرك فوراً إن احتجنا شيئاً إضافياً حسب جنسيتك.", note: "أرسل مستنداتك ونتولّى الباقي",
+      items: [
+        { icon: "passport", title: "جواز سفر ساري المفعول", text: "صالح لمدة ٦ أشهر على الأقل" },
+        { icon: "person", title: "صورة شخصية حديثة", text: "بخلفية بيضاء وإضاءة واضحة" },
+        { icon: "file", title: "مستندات إضافية", text: "تختلف حسب الجنسية — اسألنا" },
+      ],
+    }),
+    sec({
+      id: "faq", type: "faq", menu: "أسئلة شائعة", kick: "قبل أن تسأل", title: "أسئلة شائعة",
+      items: [
+        { title: "كم تستغرق التأشيرة؟", text: "تختلف المدة حسب الموسم والجنسية. نخبرك بالمدة المتوقعة عند استلام مستنداتك، ونبقيك على اطلاع حتى صدورها." },
+        { title: "هل أحتاج لزيارة مكتب؟", text: "لا، كل الخطوات تتم عن بُعد: ترسل المستندات وتستلم التأشيرة إلكترونياً." },
+        { title: "هل يمكن التقديم لعائلة كاملة؟", text: "نعم، حدّد عدد المعتمرين عند اختيار الباقة وأرسل مستندات كل فرد، ونجهّز الطلبات معاً." },
+        { title: "كيف أتابع حالة طلبي؟", text: "نتابع معك مباشرة على واتساب في كل مرحلة، من المراجعة إلى صدور التأشيرة." },
+      ],
+    }),
+    sec({
+      id: "contact", type: "cta", kick: "لبّيك اللهمّ عمرة", title: "عندك حساب في زائرون؟",
+      text: "ادخل لحسابك وقدّم طلبك أونلاين، وتابعه لحظة بلحظة.",
+      buttons: [LOGIN, { label: "راسلنا على واتساب", href: WA }],
+    }),
+  ],
+  footer: { text: "زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.", note: "© زائرون" },
+};
+
+// ── التنظيف قبل الحفظ (والقراءة): حدود للطول والعدد، وروابط آمنة فقط ──
+export const LIMITS = { short: 160, text: 3000, sections: 30, items: 40, buttons: 4 };
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const arr = (v: unknown, max: number) => (Array.isArray(v) ? v.slice(0, max) : []);
+const one = (v: unknown, max = LIMITS.short) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+const many = (v: unknown) => (typeof v === "string" ? v.replace(/\r\n/g, "\n").trim().slice(0, LIMITS.text) : "");
+
+/** يقبل: واتساب، مسار داخلي، مرساة، https، mailto، tel. غير ذلك يرجع فاضي */
+export function cleanHref(v: unknown): string {
+  const s = typeof v === "string" ? v.trim().slice(0, 500) : "";
+  if (!s || s === WA) return s;
+  if (/[\s<>"'\\]/.test(s)) return "";
+  if (/^#[\w-]+$/.test(s) || /^\/(?!\/)/.test(s) || /^https?:\/\/[^/]/i.test(s) || /^(mailto|tel):\S+$/i.test(s)) return s;
+  return /^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(s) ? `https://${s}` : "";
+}
+const button = (v: unknown): LandingButton => ({ label: one(obj(v).label, 60), href: cleanHref(obj(v).href) });
+const buttons = (v: unknown) => arr(v, LIMITS.buttons).map(button).filter((b) => b.label || b.href);
+
+export function cleanLanding(input: unknown): Landing {
+  const r = obj(input), seo = obj(r.seo), hero = obj(r.hero), footer = obj(r.footer);
+  const seen = new Set<string>();
+  return {
+    seo: { title: one(seo.title), description: one(seo.description, 300) },
+    whatsapp: one(r.whatsapp, 30).replace(/\D/g, "").replace(/^00/, ""),
+    nav: button(r.nav),
+    hero: { kick: one(hero.kick), title: one(hero.title), text: many(hero.text), buttons: buttons(hero.buttons) },
+    sections: arr(r.sections, LIMITS.sections).map(obj).filter((s) => SECTION_TYPES.some((t) => t.key === s.type)).map((s) => {
+      const type = s.type as SectionType;
+      let id = /^[a-z][\w-]{0,30}$/i.test(String(s.id)) ? String(s.id) : newSection(type).id;
+      while (seen.has(id) || id === "top" || id === "mark") id = newSection(type).id;
+      seen.add(id);
+      return {
+        id, type, on: s.on !== false, menu: one(s.menu, 40), kick: one(s.kick), title: one(s.title), text: many(s.text), note: one(s.note),
+        items: arr(s.items, LIMITS.items).map(obj).map((i) => ({ title: one(i.title), text: many(i.text), ...(type === "list" ? { icon: Object.hasOwn(ICON_PATHS, String(i.icon)) ? String(i.icon) : "check" } : {}) })).filter((i) => i.title || i.text),
+        buttons: buttons(s.buttons),
+      };
+    }),
+    footer: { text: one(footer.text, 300), note: one(footer.note) },
+  };
+}
+
+// ── العرض ──
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+/** **عريض** وسطر جديد. كل النص يُهرَّب أولاً */
+const rich = (s: string) => esc(s).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+const paras = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${rich(p)}</p>`).join("");
+const arDigits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
+
+export function renderLandingBody(c: Landing): string {
+  const link = (b: LandingButton, cls: string, style = "") => {
+    const href = b.href === WA ? (c.whatsapp ? `https://wa.me/${c.whatsapp}` : "") : cleanHref(b.href);
+    if (!b.label || !href) return "";
+    const ext = /^https?:/i.test(href) ? ' target="_blank" rel="noopener"' : "";
+    return `<a class="btn ${cls}"${style} href="${esc(href)}"${ext}>${esc(b.label)}</a>`;
+  };
+  const row = (bs: LandingButton[], first: string, rest: string) => bs.map((b, i) => link(b, i ? rest : first)).join("");
+  const head = (s: LandingSection) =>
+    s.kick || s.title || s.text ? `<div class="head">${s.kick ? `<p class="kick">${esc(s.kick)}</p>` : ""}${s.title ? `<h2>${esc(s.title)}</h2>` : ""}${s.text ? `<p style="color:var(--mut);margin:8px 0 0">${rich(s.text)}</p>` : ""}</div>` : "";
+  const mark = (w: number, h: number) => `<svg width="${w}" height="${h}" viewBox="0 0 112 120" aria-hidden="true"><use href="#mark" fill="#F3EBDD"/></svg>`;
+  const note = (s: LandingSection) => (s.note ? `<div class="note">${mark(30, 32)}${esc(s.note)}</div>` : "");
+
+  let plain = 0; // الأقسام الفاتحة تتبادل خلفيتين
+  const section = (s: LandingSection) => {
+    const at = `id="${esc(s.id)}" data-s="${esc(s.id)}"`;
+    const acts = row(s.buttons, "b-dark", "b-line");
+    const foot = note(s) + (acts ? `<div class="cta acts">${acts}</div>` : "");
+    if (s.type === "strip") return `<div class="strip" role="note" ${at}><div class="wrap">${s.items.map((i) => `<span>${esc(i.title)}</span>`).join("")}</div></div>`;
+    if (s.type === "cta") {
+      return `<section class="band contact" ${at}><div class="wrap"><div>${s.kick ? `<div class="ruqaa">${esc(s.kick)}</div>` : ""}${s.title ? `<h2 style="margin-top:12px">${esc(s.title)}</h2>` : ""}${paras(s.text)}</div><div class="col">${row(s.buttons, "b-gold", "b-line")}</div></div></section>`;
+    }
+    const alt = plain++ % 2 ? " alt" : "";
+    if (s.type === "steps" || s.type === "cards") {
+      const last = s.items.length - 1;
+      return `<section class="band${alt}" ${at}><div class="wrap">${head(s)}<div class="steps">${s.items.map((i, n) => `<article class="step${s.type === "steps" && n === last && n ? " last" : ""}">${s.type === "steps" ? `<div class="num">${arDigits(n + 1)}</div>` : ""}${i.title ? `<h3>${esc(i.title)}</h3>` : ""}${i.text ? `<p>${rich(i.text)}</p>` : ""}</article>`).join("")}</div>${foot}</div></section>`;
+    }
+    if (s.type === "list") {
+      const li = s.items.map((i) => `<li><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#14231C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(ICON_PATHS[i.icon ?? ""] ?? ICON_PATHS.check).svg}</svg><div><b>${esc(i.title)}</b>${i.text ? `<span>${rich(i.text)}</span>` : ""}</div></li>`).join("");
+      return `<section class="band docs" style="background:var(${alt ? "--p" : "--c"})" ${at}><div class="wrap">${head(s) || "<div></div>"}<div><ul class="list">${li}</ul>${foot}</div></div></section>`;
+    }
+    if (s.type === "faq") {
+      return `<section class="band faq${alt}" ${at}><div class="wrap">${head(s)}${s.items.map((i) => `<details><summary>${esc(i.title)}</summary><p>${rich(i.text)}</p></details>`).join("")}${foot}</div></section>`;
+    }
+    return `<section class="band${alt}" ${at}><div class="wrap">${head({ ...s, text: "" })}<div class="prose">${paras(s.text)}${foot}</div></div></section>`;
+  };
+
+  const shown = c.sections.filter((s) => s.on);
+  const menu = shown.filter((s) => s.menu).map((s) => `<a href="#${esc(s.id)}">${esc(s.menu)}</a>`).join("");
+  const heroActs = row(c.hero.buttons, "b-gold", "b-line");
+  return `${LANDING_SYMBOL}
+<nav aria-label="القائمة الرئيسية"><div class="wrap">
+<a class="brand" href="#top" aria-label="زائرون — الرئيسية">${mark(26, 28)}زائرون</a>
+${menu ? `<div class="links">${menu}</div>` : ""}
+<div style="display:flex;gap:8px;align-items:center">${link(c.nav, "b-gold", ' style="min-height:40px;padding:0 16px"')}</div>
+</div></nav>
+<header class="hero band" id="top" data-s="hero"><div class="wrap"><div class="hero-txt">
+${c.hero.kick ? `<div class="kick">${esc(c.hero.kick)}</div>` : ""}
+<h1>${esc(c.hero.title)}</h1>
+${c.hero.text ? `<p>${rich(c.hero.text)}</p>` : ""}
+${heroActs ? `<div class="cta">${heroActs}</div>` : ""}
+</div>${LANDING_GATE}</div></header>
+${shown.map(section).join("\n")}
+<footer data-s="footer"><div class="wrap">
+<a class="brand" href="#top">${mark(22, 24)}زائرون</a>
+<span dir="ltr">zairoon.com</span>
+${c.footer.text ? `<span>${esc(c.footer.text)}</span>` : ""}
+${c.footer.note ? `<span>${esc(c.footer.note)}</span>` : ""}
+</div></footer>`;
+}
+
+/** الصفحة كاملة. preview: داخل محرر الإدارة (بدون شاشة البداية وبدون سكربت) */
+export function renderLanding(c: Landing, opts: { base: string; preview?: boolean }): string {
+  const title = esc(c.seo.title || "زائرون"), desc = esc(c.seo.description);
+  return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+${desc ? `<meta name="description" content="${desc}">` : ""}
+<meta property="og:type" content="website"><meta property="og:locale" content="ar"><meta property="og:title" content="${title}">${desc ? `<meta property="og:description" content="${desc}">` : ""}
+<meta property="og:url" content="${esc(opts.base)}"><meta property="og:image" content="${esc(opts.base)}/logo.png">
+<meta name="theme-color" content="#14231C">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Aref+Ruqaa:wght@700&display=swap">
+<style>
+${LANDING_CSS}${opts.preview ? "[data-s]{cursor:pointer}[data-s]:hover{outline:3px solid #D9A852;outline-offset:-3px}nav{position:static}" : SPLASH_CSS}
+</style>
+</head>
+<body>
+${opts.preview ? "" : `<script>${SPLASH_BOOT}</script><div class="zr-splash" aria-hidden="true">${SPLASH_HTML}</div>`}
+${renderLandingBody(c)}
+</body>
+</html>`;
+}

@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { NextResponse } from "next/server";
 import { getSettings } from "@/lib/settings";
+import { renderLanding } from "@/lib/landing";
+import { getLanding } from "@/lib/landing-store";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +9,6 @@ export async function GET() {
   const s = await getSettings();
   // رابط نسبي: خلف البروكسي req.url يكون عنوان الحاوية الداخلي وليس الدومين
   if (s.homeMode !== "landing") return new Response(null, { status: 307, headers: { Location: "/login", "cache-control": "no-store" } });
-  const html = await readFile(path.join(process.cwd(), "public", "landing.html"), "utf8");
-  return new NextResponse(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  const html = renderLanding(await getLanding(), { base: process.env.APP_PUBLIC_URL ?? "https://zairoon.com" });
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }

@@ -40,6 +40,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { label: "الإعدادات", icon: "settings", items: [
       { href: "/admin/settings", label: "الإعدادات العامة", icon: "settings", exact: true },
       { href: "/admin/settings/advanced", label: "الإعدادات المتقدمة", icon: "advanced" },
+      { href: "/admin/settings/landing", label: "الصفحة التعريفية", icon: "landing" },
       { href: "/admin/settings/messages", label: "قوالب الرسائل", icon: "message" },
       { href: "/admin/privacy", label: "الخصوصية", icon: "shield" },
     ] },
