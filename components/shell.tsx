@@ -55,6 +55,13 @@ export function PageHead({ title, sub, children }: { title: string; sub?: ReactN
   );
 }
 
+/** رسمة صفحات الدخول: خطوات الشعار تصعد حتى النقطة الذهبية، وحولها آثار خطوات خافتة */
+const ART_STEPS: [x: number, y: number, fill: string][] = [
+  [-30, 62, "#1A2C23"], [-68, 94, "#1A2C23"], [-106, 126, "#1A2C23"],
+  [158, 80, "#1A2C23"], [120, 112, "#1A2C23"], [82, 144, "#1A2C23"],
+  [-48, 152, "#24392F"], [-10, 120, "#3B5146"], [28, 88, "#F3EBDD"], [66, 56, "#F3EBDD"],
+];
+
 export function AuthLayout({ title, lead, children, wide }: { title: string; lead: string; children: ReactNode; wide?: boolean }) {
   return (
     <div className="auth">
@@ -65,10 +72,13 @@ export function AuthLayout({ title, lead, children, wide }: { title: string; lea
           <p>{lead}</p>
         </div>
         <svg className="art-svg" viewBox="0 0 560 300" aria-hidden style={{ width: "100%", maxHeight: 300 }}>
-          <path d="M60 300V190A220 220 0 0 1 500 190V300Z" fill="#1C3027" />
-          <path d="M140 300V200A140 140 0 0 1 420 200V300Z" fill="#F3EBDD" />
-          <path d="M220 300V214A60 60 0 0 1 340 214V300Z" fill="#E8D6B0" />
-          <circle cx="280" cy="262" r="20" fill="#D9A852" />
+          <g transform="translate(246 14) scale(1.5)">
+            {ART_STEPS.map(([x, y, fill]) => (
+              <rect key={`${x},${y}`} x={x - 14} y={y - 26} width="28" height="52" rx="14" transform={`rotate(-18 ${x} ${y})`} fill={fill} />
+            ))}
+            <circle cx="96" cy="16" r="22" fill="none" stroke="#D9A852" strokeOpacity=".35" strokeWidth="1.5" />
+            <circle cx="96" cy="16" r="12" fill="#D9A852" />
+          </g>
         </svg>
         <p className="auth-note">زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</p>
       </div>
