@@ -1,3 +1,5 @@
+import { googleConfig } from "@/lib/google";
+import { GoogleButton } from "@/components/google-button";
 import { getIntegrations, mailDomain } from "@/lib/integrations";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -15,7 +17,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
   const u = await currentUser();
   if (u) redirect(homeFor(u));
   const [regOff, joinOff] = await Promise.all([registerClosed(), joinClosed()]);
-  const google = !!process.env.GOOGLE_CLIENT_ID;
+  const google = !!(await googleConfig());
   return (
     <AuthLayout title="تأشيرة عمرتك تبدأ من هنا" lead="ادخل لحسابك لتقديم الطلبات ومتابعتها حتى تستلم التأشيرة.">
       <div className="stack">
@@ -31,7 +33,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
         <p className="muted" style={{ marginTop: -8 }}><Link href="/forgot">نسيت كلمة المرور؟</Link></p>
         <Submit block size="lg">ادخل</Submit>
       </form>
-      {google ? <a className="nk-btn nk-btn-secondary nk-btn-block nk-btn-lg" href="/api/auth/google">ادخل بحساب Google</a> : null}
+      {google ? <div className="stack"><GoogleButton>ادخل بحساب Google</GoogleButton><p className="caption" style={{ textAlign: "center" }}>للمعتمرين. الوكالات والموردون يدخلون بالبريد وكلمة المرور.</p></div> : null}
       {!regOff ? <><hr className="sep" /><p>معتمر وما عندك حساب؟ <Link href="/register">أنشئ حسابك</Link></p></> : null}
       <hr className="sep" />
       <div className="stack">

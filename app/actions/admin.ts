@@ -818,6 +818,17 @@ export async function advancedAction(fd: FormData) {
         await saveIntegration("int.webhook", { enabled: on("enabled"), url: keepHook ? "" : url("url"), secret: keepHook ? "" : str(fd.get("secret")) || c.webhook.secret });
         return "حُفظ ربط n8n.";
       }
+      case "google": {
+        const clientId = str(fd.get("clientId"));
+        if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(clientId)) throw new RuleError("Client ID لازم ينتهي بـ .apps.googleusercontent.com");
+        const next = { enabled: on("enabled"), clientId, clientSecret: str(fd.get("clientSecret")) || c.google.clientSecret };
+        if (!next.clientSecret) throw new RuleError("أدخل Client secret.");
+        const { checkGoogleKeys } = await import("@/lib/google");
+        const bad = next.enabled ? await checkGoogleKeys(next) : null;
+        if (bad) throw new RuleError(bad);
+        await saveIntegration("int.google", next);
+        return next.enabled ? "المفتاحان سليمان، والدخول بـ Google شغّال." : "حُفظ، والدخول بـ Google موقوف.";
+      }
       case "webhook_test": {
         await hookSend(c.webhook, { event: "test", label: "تجربة", at: new Date().toISOString(), by: u.name }).catch((e) => { throw new RuleError(e.message); });
         return "وصل n8n حدث التجربة ✓";

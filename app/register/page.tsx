@@ -3,6 +3,8 @@ import { AuthLayout } from "@/components/shell";
 import { Field, Flash } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { registerAction } from "@/app/actions/auth";
+import { googleConfig } from "@/lib/google";
+import { GoogleButton } from "@/components/google-button";
 import { registerClosed } from "@/lib/settings";
 import { Notice } from "@/components/ui";
 
@@ -10,7 +12,7 @@ export const metadata = { title: "حساب معتمر جديد" };
 
 export default async function Register({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
-  const google = !!process.env.GOOGLE_CLIENT_ID;
+  const google = !!(await googleConfig());
   const closed = await registerClosed();
   if (closed) return (
     <AuthLayout title="قدّم لنفسك ولأسرتك" lead="حساب واحد تقدّم منه لأكثر من شخص، وتتابع كل طلب حتى تنزّل التأشيرة.">
@@ -23,7 +25,7 @@ export default async function Register({ searchParams }: { searchParams: Promise
     <AuthLayout title="قدّم لنفسك ولأسرتك" lead="حساب واحد تقدّم منه لأكثر من شخص، وتتابع كل طلب حتى تنزّل التأشيرة.">
       <div className="stack"><h1>حساب معتمر جديد</h1><p className="muted">الوكالات تقدّم <Link href="/join">طلب انضمام</Link> بدل التسجيل.</p></div>
       <Flash sp={sp} />
-      {google ? <a className="nk-btn nk-btn-secondary nk-btn-block nk-btn-lg" href="/api/auth/google">سجّل بحساب Google</a> : null}
+      {google ? <GoogleButton>سجّل بحساب Google</GoogleButton> : null}
       <form action={registerAction} className="stack-6">
         <Field label="الاسم الكامل" name="name" required autoComplete="name" />
         <Field label="البريد الإلكتروني" name="email" type="email" ltr required autoComplete="email" />

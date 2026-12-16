@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { Bell, ChevronLeft, History, Mail, MessageCircle, Webhook, type LucideIcon } from "lucide-react";
+import { Bell, ChevronLeft, History, KeyRound, Mail, MessageCircle, Webhook, type LucideIcon } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { ADMIN_CHANNELS, ADMIN_EVENTS, adminChannels, CHANNELS, CUSTOMER_EVENTS, customerChannels, getIntegrations, mailboxes, publicView } from "@/lib/integrations";
+import { appUrl, googleRedirectUri } from "@/lib/google";
 import { dateTime } from "@/lib/format";
 import { PageHead } from "@/components/shell";
+import { registerClosed } from "@/lib/settings";
 import { Field, Flash } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { WhatsappConnect } from "@/components/whatsapp-connect";
@@ -53,6 +55,7 @@ const TABS: Tab[] = [
   { key: "whatsapp", label: "واتساب", desc: "ربط رقم المنصة عبر Evolution API", icon: MessageCircle, tone: "is-wa", status: (c) => ({ on: c.whatsapp.enabled, text: c.whatsapp.enabled ? "مفعّل" : "موقوف" }) },
   { key: "email", label: "البريد الإلكتروني", desc: "خادم SMTP لإرسال الرسائل", icon: Mail, tone: "is-mail", status: (c) => ({ on: c.email.enabled, text: c.email.enabled ? "مفعّل" : "موقوف" }) },
   { key: "notify", label: "الإشعارات والتنبيهات", desc: "كل حدث وكل قناة: للعملاء وللإدارة", icon: Bell, tone: "is-gold", status: (c) => c.notify.mode === "all" ? { on: true, text: "الكل على كل القنوات" } : { on: true, text: "مخصّص" } },
+  { key: "google", label: "الدخول بـ Google", desc: "دخول المعتمرين وتسجيلهم بحساب Google", icon: KeyRound, tone: "is-mail", status: (c) => ({ on: c.google.enabled, text: c.google.enabled ? "مفعّل" : "موقوف" }) },
   { key: "webhook", label: "n8n", desc: "إرسال الأحداث للأتمتة", icon: Webhook, tone: "is-hook", status: (c) => ({ on: c.webhook.enabled, text: c.webhook.enabled ? "مفعّل" : "موقوف" }) },
   { key: "log", label: "سجل الإرسال", desc: "الرسائل المرسلة والفاشلة", icon: History, tone: "" },
 ];
@@ -204,6 +207,28 @@ async function Section({ tab, c }: { tab: string; c: C }) {
           </table></div>
           <p className="caption">التنبيهات تصل حالياً إلى: {alertTo.emails.length ? <span className="ltr">{alertTo.emails.join("، ")}</span> : "لا بريد"} · {alertTo.phones.length ? <span className="num ltr">{alertTo.phones.map((p) => "+" + p).join("، ")}</span> : "لا واتساب (أضف جوالاً لحسابك أو اكتبه هنا)"}</p>
           <div><Submit>احفظ تنبيهات الإدارة</Submit></div>
+        </form>
+      </>
+    );
+  }
+
+  if (tab === "google") {
+    const closed = await registerClosed();
+    return (
+      <>
+        <p className="caption">المعتمر يدخل أو يفتح حساباً بضغطة واحدة، وبعدها يُطلب منه رقم الواتساب مرة واحدة. الوكالات والموردون والإدارة يدخلون بالبريد وكلمة المرور فقط.</p>
+        {closed ? <p className="caption">⚠️ تسجيل المعتمرين الجدد مقفول من <Link href="/admin/settings">الإعدادات</Link>: من عنده حساب يدخل بـ Google، والجديد لا.</p> : null}
+        <div className="box stack">
+          <b>انسخ هذين في Google Cloud</b>
+          <div><div className="caption">Authorized JavaScript origins</div><code className="ltr" dir="ltr" style={{ userSelect: "all", overflowWrap: "anywhere" }}>{appUrl()}</code></div>
+          <div><div className="caption">Authorized redirect URIs</div><code className="ltr" dir="ltr" style={{ userSelect: "all", overflowWrap: "anywhere" }}>{googleRedirectUri()}</code></div>
+        </div>
+        <form action={advancedAction} className="stack">
+          <Hidden op="google" />
+          <Toggle name="enabled" on={c.google.enabled || !c.google.clientId} label="تشغيل الدخول بـ Google للمعتمرين" />
+          <Field label="Client ID" name="clientId" ltr defaultValue={c.google.clientId} placeholder="xxxx.apps.googleusercontent.com" autoComplete="off" required />
+          <Field label="Client secret" name="clientSecret" type="password" ltr autoComplete="off" placeholder={c.google.hasSecret ? "محفوظ — اتركه فاضي للإبقاء" : ""} required={!c.google.hasSecret} hint="نفحص المفتاحين مع Google قبل الحفظ." />
+          <div><Submit>احفظ</Submit></div>
         </form>
       </>
     );

@@ -28,6 +28,8 @@ export const mailboxes = (address?: string | null) => BOXES.map((b) => ({ email:
 /** ينقل عنواناً من عناوين المنصة لدومين الصندوق الحالي (غيرها يبقى كما هو) */
 const onDomain = (address: string, user: string) =>
   MAIL_DOMAINS.includes(domainOf(address)) && MAIL_DOMAINS.includes(domainOf(user)) ? `${address.split("@")[0]}@${mailDomain(user)}` : address;
+/** دخول المعتمر بحساب Google (OAuth) — المفتاحان من Google Cloud */
+export type GoogleCfg = { enabled: boolean; clientId: string; clientSecret: string; preset?: boolean };
 export type WebhookCfg = { enabled: boolean; url: string; secret: string; preset?: boolean };
 /** mode: all = كل حدث على كل القنوات · custom = حسب الجدول (matrix: الحدث ← القنوات) */
 export type NotifyMode = "all" | "custom";
@@ -116,12 +118,13 @@ const DEFAULTS = {
     fromEmail: "notifications@zairoon.com", fromName: "زائرون", replyTo: "support@zairoon.com", senders: mailboxes().map((m) => m.email),
   } as EmailCfg,
   "int.webhook": { enabled: false, url: "", secret: "" } as WebhookCfg,
+  "int.google": { enabled: false, clientId: "", clientSecret: "" } as GoogleCfg,
   "int.notify": { events: Object.fromEntries(EVENTS.map((e) => [e.key, e.def])), attachVisa: true } as NotifyCfg,
   "int.templates": {} as Record<string, string>,
   "int.admin": { email: "", whatsapp: "", channels: ["email", "whatsapp"], events: Object.fromEntries(ADMIN_EVENTS.map((e) => [e.key, e.def])) } as AdminAlertCfg,
 };
 type Key = keyof typeof DEFAULTS;
-export type Integrations = { whatsapp: WhatsappCfg; email: EmailCfg; webhook: WebhookCfg; notify: NotifyCfg; admin: AdminAlertCfg; templates: Record<string, string> };
+export type Integrations = { whatsapp: WhatsappCfg; email: EmailCfg; webhook: WebhookCfg; google: GoogleCfg; notify: NotifyCfg; admin: AdminAlertCfg; templates: Record<string, string> };
 
 type Reader = { setting: { findMany: typeof db.setting.findMany } } | Prisma.TransactionClient;
 
@@ -141,11 +144,13 @@ export async function getIntegrations(tx: Reader = db): Promise<Integrations> {
   if (!whatsapp.url && !whatsapp.apiKey && envWa.url && envWa.apiKey) Object.assign(whatsapp, envWa, { preset: true });
   const webhook = get("int.webhook");
   if (!webhook.url && process.env.N8N_WEBHOOK_URL) Object.assign(webhook, { url: process.env.N8N_WEBHOOK_URL, secret: webhook.secret || process.env.N8N_WEBHOOK_SECRET || "", preset: true });
+  const google = get("int.google");
+  if (!google.clientId && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) Object.assign(google, { enabled: true, clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET, preset: true });
   const email = { ...get("int.email") };
   email.fromEmail = onDomain(email.fromEmail, email.user);
   email.replyTo = onDomain(email.replyTo, email.user);
   email.senders = email.senders.map((s) => onDomain(s, email.user));
-  return { whatsapp, email, webhook, notify, admin, templates: get("int.templates") };
+  return { whatsapp, email, webhook, google, notify, admin, templates: get("int.templates") };
 }
 
 export async function saveIntegration<K extends Key>(key: K, value: (typeof DEFAULTS)[K]) {
@@ -166,6 +171,7 @@ export function publicView(c: Integrations) {
     whatsapp: { ...c.whatsapp, apiKey: "", hasKey: !!c.whatsapp.apiKey },
     email: { ...c.email, pass: "", hasPass: !!c.email.pass },
     webhook: { ...c.webhook, secret: "", hasSecret: !!c.webhook.secret },
+    google: { ...c.google, clientSecret: "", hasSecret: !!c.google.clientSecret },
     notify: c.notify,
     admin: c.admin,
   };
