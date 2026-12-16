@@ -237,13 +237,13 @@ async function Section({ tab, c }: { tab: string; c: C }) {
   if (tab === "webhook") {
     return (
       <>
-        {c.webhook.preset ? <p className="nk-ok-text">رابط n8n جاهز من النشر. استورد ملف «n8n/nuskak-workflow.json» في n8n وفعّله، بعدها شغّل الإرسال هنا وجرّب.</p> : null}
+        {c.webhook.preset ? <p className="nk-ok-text">رابط n8n جاهز من النشر. استورد ملف «n8n/zairoon-workflow.json» في n8n وفعّله، بعدها شغّل الإرسال هنا وجرّب.</p> : null}
         <p className="caption">كل حدث على أي طلب يُرسل لـ n8n كـ JSON (الحدث، بيانات الطلب والعميل، ونص الرسالة الجاهز) — تقدر تبني عليه أي أتمتة: تلجرام، جوجل شيت، تنبيهات للفريق…</p>
         <form action={advancedAction} className="stack">
           <Hidden op="webhook" />
           <Toggle name="enabled" on={c.webhook.enabled} label="إرسال الأحداث لـ n8n" />
-          <Field label="رابط Webhook" name="url" ltr defaultValue={c.webhook.url} placeholder="https://n8n.example.com/webhook/nuskak" required />
-          <Field label="مفتاح سري (اختياري)" name="secret" type="password" ltr autoComplete="off" placeholder={c.webhook.hasSecret ? "محفوظ — اتركه فاضي للإبقاء" : ""} hint="يصل في الترويسة x-nuskak-secret للتحقق داخل n8n." />
+          <Field label="رابط Webhook" name="url" ltr defaultValue={c.webhook.url} placeholder="https://n8n.example.com/webhook/zairoon" required />
+          <Field label="مفتاح سري (اختياري)" name="secret" type="password" ltr autoComplete="off" placeholder={c.webhook.hasSecret ? "محفوظ — اتركه فاضي للإبقاء" : ""} hint="يصل في الترويسة x-zairoon-secret للتحقق داخل n8n." />
           <div><Submit>احفظ</Submit></div>
         </form>
         {c.webhook.url ? <form action={advancedAction}><Hidden op="webhook_test" /><Submit variant="secondary" size="sm">أرسل حدث تجربة</Submit></form> : null}

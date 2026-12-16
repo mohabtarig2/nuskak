@@ -1,20 +1,20 @@
 {
-  "name": "نُسُكَك — أحداث الطلبات",
+  "name": "زائرون — أحداث الطلبات",
   "nodes": [
     {
-      "parameters": { "httpMethod": "POST", "path": "nuskak", "responseMode": "onReceived", "options": {} },
+      "parameters": { "httpMethod": "POST", "path": "zairoon", "responseMode": "onReceived", "options": {} },
       "id": "a1b2c3d4-0001-4000-8000-000000000001",
-      "name": "Webhook نُسُكَك",
+      "name": "Webhook زائرون",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 1,
       "position": [200, 300],
-      "webhookId": "nuskak-events"
+      "webhookId": "zairoon-events"
     },
     {
       "parameters": {
         "conditions": {
           "string": [
-            { "value1": "={{ $json.headers['x-nuskak-secret'] }}", "operation": "equal", "value2": "PUT-NUSKAK-SECRET-HERE" }
+            { "value1": "={{ $json.headers['x-zairoon-secret'] }}", "operation": "equal", "value2": "PUT-ZAIROON-SECRET-HERE" }
           ]
         }
       },
@@ -65,7 +65,7 @@
     }
   ],
   "connections": {
-    "Webhook نُسُكَك": { "main": [[{ "node": "تحقق من المفتاح السري", "type": "main", "index": 0 }]] },
+    "Webhook زائرون": { "main": [[{ "node": "تحقق من المفتاح السري", "type": "main", "index": 0 }]] },
     "تحقق من المفتاح السري": { "main": [[{ "node": "بيانات الحدث", "type": "main", "index": 0 }], [{ "node": "مفتاح غير صحيح — تجاهل", "type": "main", "index": 0 }]] },
     "بيانات الحدث": { "main": [[{ "node": "أضف هنا: جوجل شيت / تلجرام / تنبيه للفريق", "type": "main", "index": 0 }]] }
   },

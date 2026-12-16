@@ -145,7 +145,7 @@ export async function hookSend(cfg: WebhookCfg, payload: unknown) {
   try {
     res = await fetch(cfg.url, {
       method: "POST",
-      headers: { "content-type": "application/json", ...(cfg.secret ? { "x-nuskak-secret": cfg.secret } : {}) },
+      headers: { "content-type": "application/json", ...(cfg.secret ? { "x-zairoon-secret": cfg.secret, "x-nuskak-secret": cfg.secret /* الاسم القديم: لأي workflow لم يُحدَّث بعد */ } : {}) },
       body: typeof payload === "string" ? payload : JSON.stringify(payload),
       signal: AbortSignal.timeout(15_000),
     });
