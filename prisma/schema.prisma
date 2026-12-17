@@ -111,10 +111,12 @@ model ContactChange {
   id        String    @id // بصمة رمز الرابط
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  step      String    @default("old") // old = رابط البريد الحالي · new = رابط البريد الجديد
+  step      String    @default("old") // old = رابط البريد الحالي · new = رابط البريد الجديد · phone = كود واتساب على الرقم الجديد
   email     String?
   phone     String?
   fromEmail String
+  code      String?   // بصمة كود الواتساب
+  attempts  Int       @default(0)
   expiresAt DateTime
   closedAt  DateTime?
   createdAt DateTime  @default(now())

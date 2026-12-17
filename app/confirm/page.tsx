@@ -9,6 +9,7 @@ export const metadata = { title: "تأكيد تغيير البيانات", refer
 
 const DONE: Record<string, [string, string]> = {
   sent: ["باقي خطوة واحدة", "أرسلنا رابط تاني على بريدك الجديد. افتحه وأكّد، وبعدها يتغير بريد الدخول. لو ما لقيته، راجع الرسائل غير المرغوبة."],
+  code: ["باقي خطوة واحدة", "أرسلنا كود على واتساب الرقم الجديد. ادخل حسابك واكتبه في صفحة «حسابي» خلال 10 دقائق."],
   phone: ["تغيّر رقم الهاتف", "تحديثات طلباتك حتوصلك على الرقم الجديد."],
   cancel: ["أُلغي طلب التغيير", "بياناتك زي ما هي. لو ما أنت الطلبت التغيير، غيّر كلمة المرور الآن."],
 };
@@ -30,7 +31,7 @@ export default async function Confirm({ searchParams }: { searchParams: Promise<
                 {c.email ? <><dt>{c.step === "new" ? "البريد" : "البريد الجديد"}</dt><dd className="ltr" style={{ textAlign: "right", overflowWrap: "anywhere" }}>{c.email}</dd></> : null}
                 {c.phone ? <><dt>الهاتف الجديد</dt><dd className="ltr" style={{ textAlign: "right" }}>{c.phone}</dd></> : null}
               </dl>
-              <p className="muted">{c.step === "new" ? "بعد التأكيد حتطلع من كل الأجهزة وتدخل بالبريد الجديد." : c.email ? "بعد موافقتك، نرسل رابط أخير على البريد الجديد." : "تحديثات طلباتك حتوصل على الرقم الجديد."}</p>
+              <p className="muted">{c.step === "new" ? "بعد التأكيد حتطلع من كل الأجهزة وتدخل بالبريد الجديد." : c.email ? "بعد موافقتك، نرسل رابط أخير على البريد الجديد." : "بعد موافقتك، نرسل كود على واتساب الرقم الجديد لتأكيده."}</p>
               <form action={confirmChangeAction}><input type="hidden" name="token" value={token} /><Submit block size="lg">{c.step === "new" ? "أكّد البريد" : "موافق على التغيير"}</Submit></form>
               <form action={confirmChangeAction}><input type="hidden" name="token" value={token} /><input type="hidden" name="op" value="cancel" /><Submit block variant="ghost">ما طلبت التغيير، ألغيه</Submit></form>
             </>

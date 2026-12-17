@@ -4,8 +4,8 @@ import { Avatar, Field, Flash, Notice } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { agencyInvoiceAction, changePasswordAction, logoAction } from "@/app/actions/portal";
 import { FormGuard } from "@/components/form-guard";
-import { dropChangeAction, saveProfileAction } from "@/app/actions/contact";
-import { pendingChange } from "@/lib/contact-change";
+import { dropChangeAction, phoneCodeAction, saveProfileAction } from "@/app/actions/contact";
+import { pendingChanges } from "@/lib/contact-change";
 import { INVOICE_COLORS, invoiceCfgOf } from "@/lib/agency-invoice";
 import { ColorPick } from "@/components/color-pick";
 import { getSettings } from "@/lib/settings";
@@ -16,18 +16,31 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const u = await requireCustomer();
   const inv = u.account.kind === "AGENCY" && (await getSettings()).agencyInvoiceOn ? invoiceCfgOf(u.account) : null;
-  const wait = await pendingChange(u.id);
+  const { link: wait, phone: code } = await pendingChanges(u.id);
   return (
     <>
       <PageHead title="حسابي" />
       <Flash sp={sp} />
+      {code ? (
+        <section className="card stack" style={{ maxWidth: 720 }}>
+          <div><h2>أكّد رقم الواتساب</h2><p>أرسلنا كود من 6 أرقام على واتساب <span dir="ltr">{code.phone}</span>. صالح 10 دقائق.</p></div>
+          <form action={phoneCodeAction} className="stack">
+            <input name="code" className="nk-input num nk-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} required aria-label="كود التأكيد" placeholder="------" dir="ltr" />
+            <div><Submit>أكّد الرقم</Submit></div>
+          </form>
+          <div className="row">
+            <form action={phoneCodeAction}><input type="hidden" name="op" value="resend" /><Submit size="sm" variant="ghost">أرسل كود جديد</Submit></form>
+            <form action={dropChangeAction}><Submit size="sm" variant="ghost">ألغِ التغيير</Submit></form>
+          </div>
+        </section>
+      ) : null}
       {wait ? (
         <section className="card stack" style={{ maxWidth: 720 }}>
           <Notice tone="warning" title="تغيير ينتظر تأكيدك">{wait.step === "new" ? "افتح الرابط الوصلك على بريدك الجديد:" : "افتح الرابط الوصلك على بريدك الحالي:"} <span dir="ltr">{wait.step === "new" ? wait.email : wait.fromEmail}</span>. بياناتك زي ما هي لحد ما تأكد.</Notice>
           <form action={dropChangeAction}><Submit size="sm" variant="ghost">ألغِ طلب التغيير</Submit></form>
         </section>
       ) : null}
-      <form action={saveProfileAction} className="card" style={{ maxWidth: 720 }}>
+      <form key={[u.name, u.email, u.phone, code?.id, wait?.id].join("|")} action={saveProfileAction} className="card" style={{ maxWidth: 720 }}>
         <FormGuard storeKey="profile" />
         <h2>بياناتي{u.account.kind === "AGENCY" ? <span className="caption"> · {u.account.name}</span> : null}</h2>
         <div className="grid g2">
@@ -36,7 +49,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           <Field label="رقم الهاتف (واتساب)" name="phone" type="tel" defaultValue={u.phone} />
           {u.passwordHash ? <Field wide id="f-profile-current" label="كلمة المرور، لحفظ التعديل" name="current" type="password" ltr required autoComplete="current-password" /> : null}
         </div>
-        <p className="caption">تغيير البريد أو الهاتف بيتأكد برابط نرسله على بريدك الحالي، والبريد الجديد بيتأكد برابط تاني عليه هو.</p>
+        <p className="caption">الهاتف الجديد بيتأكد بكود نرسله عليه في واتساب. والبريد بيتأكد برابط على بريدك الحالي، وبعده رابط على الجديد.</p>
         <div><Submit>احفظ</Submit></div>
       </form>
       {u.account.kind === "AGENCY" && u.isOwner ? (

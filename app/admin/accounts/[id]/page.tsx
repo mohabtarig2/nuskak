@@ -234,6 +234,16 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
                 <div className="row">
                   <form action={accountAction}><Op id={a.id} op="reset" back={back} /><input type="hidden" name="userId" value={x.id} /><Submit variant="ghost" size="sm" confirm="تولّد كلمة مرور جديدة؟">كلمة مرور جديدة</Submit></form>
                   <form action={accountAction}><Op id={a.id} op="user_toggle" back={back} /><input type="hidden" name="userId" value={x.id} /><Submit variant="ghost" size="sm">{x.active ? "عطّل" : "فعّل"}</Submit></form>
+                  <ActionDialog label="غيّر البريد">
+                    <form action={accountAction} className="stack">
+                      <Op id={a.id} op="user_email" back={back} /><input type="hidden" name="userId" value={x.id} />
+                      <p>البريد الحالي: <span dir="ltr">{x.email}</span></p>
+                      <Field id={`f-email-${x.id}`} label="البريد الجديد" name="email" type="email" required ltr />
+                      <p className="caption">لمن ضاع منه بريده القديم. بيطلع من كل الأجهزة، ويوصله على البريد الجديد رابط لكلمة مرور جديدة، وتنبيه على القديم.</p>
+                      <label className="nk-check"><input type="checkbox" name="checked" required /> اتأكدت إنه صاحب الحساب</label>
+                      <div><Submit>غيّر البريد</Submit></div>
+                    </form>
+                  </ActionDialog>
                 </div>
               </div>
             ))}

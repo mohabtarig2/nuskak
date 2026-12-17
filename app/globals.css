@@ -1167,3 +1167,4 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .nk-ae-view .zs-prose > * + h2 { margin-top: 28px; }
 .nk-ae-view .zs-prose :is(ul, ol) { padding-inline-start: 24px; margin-bottom: 0; }
 .nk-ae-view .zs-prose aside { background: var(--gold-soft); border-radius: 12px; padding: 12px 16px; }
+.nk-code { max-width: 220px; font-size: 24px; letter-spacing: 8px; text-align: center; }

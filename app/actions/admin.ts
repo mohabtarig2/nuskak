@@ -20,6 +20,7 @@ import { removeAccountLogo, setAccountLogo } from "@/lib/logo";
 import { notifyAccount, notifyAdmin } from "@/lib/notify";
 import { checkOtp, issueOtp, savePrivacy } from "@/lib/privacy";
 import { readPhone } from "@/lib/phone-rule";
+import { adminSetEmail } from "@/lib/contact-change";
 import { mailSend } from "@/lib/channels";
 
 async function admin() {
@@ -383,6 +384,16 @@ export async function accountAction(fd: FormData) {
         await db.session.deleteMany({ where: { userId: uid } });
         await log("password_reset", usr.email);
         return accessNote(await sendAccessEmail(uid, "reset"), usr.email, pw, "reset");
+      }
+      case "user_email": {
+        const usr = await db.user.findFirstOrThrow({ where: { id: str(fd.get("userId")), accountId: id }, include: { account: true } });
+        const email = str(fd.get("email")).toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new RuleError("اكتب بريداً إلكترونياً صحيحاً.");
+        if (fd.get("checked") !== "on") throw new RuleError("أكّد إنك اتأكدت من هوية صاحب الحساب.");
+        await adminSetEmail(usr, email);
+        await log("user_email", `${usr.email} ← ${email}`);
+        const sent = await sendAccessEmail(usr.id, "reset");
+        return sent.status === "sent" ? `تغيّر البريد، وأُرسل على ${email} رابط لتعيين كلمة مرور جديدة.` : "تغيّر البريد، لكن ما قدرنا نرسل رابط كلمة المرور. خليه يستخدم «نسيت كلمة المرور؟».";
       }
       case "group_add": {
         const groupId = str(fd.get("groupId"));
