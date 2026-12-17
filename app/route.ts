@@ -1,6 +1,6 @@
 import { getSettings } from "@/lib/settings";
 import { renderLanding } from "@/lib/landing";
-import { getLanding } from "@/lib/landing-store";
+import { getLanding, landingPrice } from "@/lib/landing-store";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +9,6 @@ export async function GET() {
   const s = await getSettings();
   // رابط نسبي: خلف البروكسي req.url يكون عنوان الحاوية الداخلي وليس الدومين
   if (s.homeMode !== "landing") return new Response(null, { status: 307, headers: { Location: "/login", "cache-control": "no-store" } });
-  const html = renderLanding(await getLanding(), { base: process.env.APP_PUBLIC_URL ?? "https://zairoon.com" });
+  const html = renderLanding(await getLanding(), { price: await landingPrice(), base: process.env.APP_PUBLIC_URL ?? "https://zairoon.com" });
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }

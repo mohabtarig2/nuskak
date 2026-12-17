@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { resolveSalePrice } from "./pricing";
 import { cleanLanding, DEFAULT_LANDING, type Landing } from "./landing";
 
 const KEY = "landing";
@@ -13,6 +14,12 @@ const read = async (key: string): Promise<Landing | null> => {
 /** المحتوى المنشور، أو النص الأصلي لو ما اتعدّل */
 export const getLanding = async (): Promise<Landing> => (await read(KEY)) ?? DEFAULT_LANDING;
 export const getPrevLanding = () => read(PREV);
+
+/** سعر المعتمر الساري لتأشيرة السودان بالريال، كما يُحسب عند التقديم */
+export async function landingPrice(): Promise<string | null> {
+  const p = await resolveSalePrice({ id: "", kind: "PILGRIM" }, "SD", "SAR");
+  return p ? `${p.amount.toLocaleString("en-US")} ريال` : null;
+}
 
 /** ينشر المحتوى ويحتفظ بالحالي كنسخة سابقة */
 export async function publishLanding(next: Landing) {

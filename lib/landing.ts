@@ -32,6 +32,11 @@ export type Landing = {
 /** رابط خاص: يفتح واتساب على الرقم المكتوب في «عام». بدون رقم لا يظهر الزر */
 export const WA = "whatsapp";
 
+/** يُكتب في أي نص ويتبدّل بسعر المعتمر الساري من صفحة الأسعار، فلا يختلف السعر المعلن عن المحسوب */
+export const PRICE = "{السعر}";
+export const NO_PRICE = "اسألنا على واتساب";
+const withPrice = (c: Landing, price?: string | null): Landing => JSON.parse(JSON.stringify(c).split(PRICE).join(JSON.stringify(price || NO_PRICE).slice(1, -1)));
+
 export const SECTION_TYPES: { key: SectionType; label: string; hint: string; item?: string }[] = [
   { key: "text", label: "نص حر", hint: "عنوان وفقرات وأزرار — لأي كلام تريده" },
   { key: "cards", label: "بطاقات", hint: "مميزات أو خدمات أو باقات", item: "بطاقة" },
@@ -44,6 +49,7 @@ export const SECTION_TYPES: { key: SectionType; label: string; hint: string; ite
 
 export const ICON_PATHS: Record<string, { label: string; svg: string }> = {
   check: { label: "علامة صح", svg: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.5"/>' },
+  no: { label: "غير شامل", svg: '<circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/>' },
   passport: { label: "جواز", svg: '<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 17h6"/>' },
   person: { label: "صورة شخصية", svg: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' },
   file: { label: "مستند", svg: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 14h6M9 17h4"/>' },
@@ -112,6 +118,95 @@ export const DEFAULT_LANDING: Landing = {
   footer: { text: "زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.", note: "© زائرون" },
 };
 
+/**
+ * نص مقترح: تأشيرة بدون خدمات بسعر معلن. الأقسام المخفية جاهزة لوقتها:
+ * الباقات (لما يتوفر شريك الخدمات)، الإهداء، الإثباتات (لما تصدر تأشيرات ويأذن أصحابها).
+ */
+const APPLY = { label: "قدّم الآن", href: "/register" };
+const ASK = { label: "اسألنا على واتساب", href: WA };
+export const SUGGESTED_LANDING: Landing = {
+  seo: { title: "زائرون | تأشيرة عمرة من السودان بسعر معلن", description: "تأشيرة عمرة بدون خدمات: السعر والمطلوبات قدامك من البداية، وتتابع طلبك أونلاين حتى صدور التأشيرة." },
+  whatsapp: "",
+  nav: LOGIN,
+  hero: {
+    kick: "تأشيرة عمرة من السودان",
+    title: "تأشيرة عمرتك بسعر واضح",
+    text: "السعر والمطلوبات قدامك من البداية. قدّم من جوالك، وتابع طلبك حتى تصدر التأشيرة.",
+    buttons: [APPLY, { label: "شوف السعر", href: "#price" }],
+  },
+  sections: [
+    sec({ id: "strip", type: "strip", items: ["سعر معلن", "تقديم أونلاين", "متابعة حتى صدور التأشيرة"].map((title) => ({ title, text: "" })) }),
+    sec({
+      id: "price", type: "list", menu: "السعر", kick: "تأشيرة عمرة بدون خدمات", title: `السعر: ${PRICE}`,
+      text: "للشخص الواحد بالجواز السوداني. السعر للتأشيرة والمتابعة فقط، والباقي ترتّبه بنفسك.",
+      items: [
+        { icon: "check", title: "رسوم التأشيرة", text: "" },
+        { icon: "check", title: "مراجعة مستنداتك قبل التقديم", text: "عشان ما يتأخر طلبك بسبب صورة أو بيان ناقص" },
+        { icon: "check", title: "متابعة حتى صدور التأشيرة", text: "الحالة تظهر في حسابك" },
+        { icon: "no", title: "غير شامل: السفر والسكن", text: "ولا المواصلات والوجبات" },
+      ],
+      buttons: [APPLY, ASK],
+    }),
+    sec({
+      id: "docs", type: "list", menu: "المطلوبات", kick: "جهّزها قبل التقديم", title: "المطلوبات كاملة",
+      text: "لو جاهزة عندك، تقديمك ما بياخد وقت.",
+      items: [
+        { icon: "passport", title: "صورة صفحة بيانات الجواز", text: "ساري ٦ أشهر على الأقل. صوّر الصفحة كاملة، بإضاءة واضحة وبدون لمعة" },
+        { icon: "person", title: "صورة شخصية", text: "بخلفية بيضاء" },
+        { icon: "file", title: "صورة هوية الضامن", text: "مواطن سعودي أو مقيم في السعودية" },
+        { icon: "phone", title: "جوال الضامن المسجّل في أبشر", text: "تأكد إنه جاهز يوافق على الاستضافة" },
+      ],
+    }),
+    sec({
+      id: "steps", type: "steps", menu: "الخطوات", kick: "كيف تقدّم؟", title: "من جوازك حتى التأشيرة",
+      items: [
+        { title: "افتح حسابك", text: "وقدّم لنفسك أو لأي شخص من أسرتك." },
+        { title: "ارفع المطلوبات", text: "نراجعها، ولو في حاجة ناقصة نوضّح ليك شنو بالضبط." },
+        { title: "ادفع وتابع", text: "تابع حالة الطلب من حسابك، ونزّل التأشيرة أول ما تصدر." },
+      ],
+      buttons: [APPLY],
+    }),
+    sec({
+      id: "gift", type: "cta", on: false, menu: "أهدِ عمرة", kick: "أهدِ عمرة لمن تحب", title: "أمك نفسها في عمرة؟ خليها مفاجأة منك",
+      text: "ادفع تأشيرة العمرة عن شخص عزيز عليك، ونجهّز ليك بطاقة إهداء باسمه. هو يقدّم مستنداته ويختار الوقت المناسب ليه.",
+      buttons: [{ label: "اطلب بطاقة إهداء", href: WA }],
+    }),
+    sec({
+      id: "packages", type: "cards", on: false, menu: "الباقات", kick: "تأشيرة مع الخدمات", title: "باقات العمرة الكاملة",
+      text: "التأشيرة والسفر والسكن والمواصلات في باقة واحدة.",
+      items: [
+        { title: "باقة البحر", text: "عدد الليالي:\nفندق مكة وبُعده عن الحرم:\nفندق المدينة:\nالسعر للشخص:" },
+        { title: "باقة الطيران", text: "عدد الليالي:\nفندق مكة وبُعده عن الحرم:\nفندق المدينة:\nالسعر للشخص:" },
+      ],
+      buttons: [{ label: "احجز على واتساب", href: WA }],
+    }),
+    sec({
+      id: "proof", type: "cards", on: false, kick: "من عملائنا", title: "تأشيرات صدرت، وكلام أصحابها",
+      items: [{ title: "اسم العميل (بإذنه)", text: "اكتب كلامه هنا كما قاله." }],
+    }),
+    sec({
+      id: "faq", type: "faq", menu: "أسئلة شائعة", kick: "قبل أن تسأل", title: "أسئلة شائعة",
+      items: [
+        { title: "«بدون خدمات» يعني شنو؟", text: "يعني السعر للتأشيرة ومتابعتها فقط. تذاكر السفر والسكن والمواصلات والوجبات عليك، وترتّبها بالطريقة التناسبك." },
+        { title: "مين هو الضامن؟", text: "شخص في السعودية، مواطن أو مقيم، يستضيفك. محتاجين صورة هويته ورقم جواله المسجّل في أبشر. **كلّمه من البداية**: بيصله طلب موافقة، وبدون موافقته عمرتك ممكن تتعطل، فما تحجز تذكرتك قبلها." },
+        { title: "أصوّر الجواز كيف؟", text: "صوّر صفحة البيانات كاملة من فوق، بدون قص وبدون لمعة، وكل الحروف والأرقام مقروءة. لو الصورة ما واضحة بنطلب منك تعيدها قبل ما نقدّم." },
+        { title: "كم تستغرق التأشيرة؟", text: "المدة تختلف حسب الموسم. اسألنا عن المدة الحالية قبل ما تقدّم، وتابع حالة طلبك من حسابك." },
+        { title: "بنت أو ولد عمره أقل من 18 ومسافر لوحده؟", text: "الشروط بتختلف حسب العمر وحالة السفر. اسألنا قبل ما تدفع أو تحجز، ونأكد ليك المطلوب لحالتك." },
+        { title: "أقدر أقدّم لأهلي؟", text: "نعم. من حساب واحد تقدّم لأكثر من شخص، وكل شخص بمستنداته." },
+        { title: "لو ألغيت الطلب أو ما اتقبل؟", text: "لو ألغيته أو رفضناه في المراجعة قبل ما يتقدّم، يرجع المبلغ كامل لرصيدك في المنصة. بعد التقديم يعتمد على مرحلة الطلب، ونوضّحها ليك قبل الإلغاء." },
+        { title: "كيف أدفع؟", text: "بتحويل بنكي بالريال أو بالجنيه السوداني، للحساب الظاهر ليك في المنصة، وترفع صورة الإيصال. الأقساط ما متوفرة حالياً." },
+        { title: "عندكم باقات بالفندق والسفر؟", text: "حالياً بنقدّم التأشيرة فقط." },
+      ],
+    }),
+    sec({
+      id: "contact", type: "cta", kick: "لبّيك اللهمّ عمرة", title: "عندك سؤال قبل ما تقدّم؟",
+      text: "اسألنا، أو افتح حسابك وابدأ طلبك.",
+      buttons: [APPLY, ASK],
+    }),
+  ],
+  footer: { text: "زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.", note: "© زائرون" },
+};
+
 // ── التنظيف قبل الحفظ (والقراءة): حدود للطول والعدد، وروابط آمنة فقط ──
 export const LIMITS = { short: 160, text: 3000, sections: 30, items: 40, buttons: 4 };
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -160,9 +255,10 @@ const rich = (s: string) => esc(s).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").re
 const paras = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${rich(p)}</p>`).join("");
 const arDigits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
 
-export function renderLandingBody(c: Landing): string {
+export function renderLandingBody(raw: Landing, price?: string | null): string {
+  const c = withPrice(raw, price);
   const link = (b: LandingButton, cls: string, style = "") => {
-    const href = b.href === WA ? (c.whatsapp ? `https://wa.me/${c.whatsapp}` : "") : cleanHref(b.href);
+    const href = b.href === WA ? (c.whatsapp ? `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`السلام عليكم، من موقع زائرون: ${b.label}`)}` : "") : cleanHref(b.href);
     if (!b.label || !href) return "";
     const ext = /^https?:/i.test(href) ? ' target="_blank" rel="noopener"' : "";
     return `<a class="btn ${cls}"${style} href="${esc(href)}"${ext}>${esc(b.label)}</a>`;
@@ -222,7 +318,8 @@ ${c.footer.note ? `<span>${esc(c.footer.note)}</span>` : ""}
 }
 
 /** الصفحة كاملة. preview: داخل محرر الإدارة (بدون شاشة البداية وبدون سكربت) */
-export function renderLanding(c: Landing, opts: { base: string; preview?: boolean }): string {
+export function renderLanding(raw: Landing, opts: { base: string; price?: string | null; preview?: boolean }): string {
+  const c = withPrice(raw, opts.price);
   const title = esc(c.seo.title || "زائرون"), desc = esc(c.seo.description);
   return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">

@@ -5,7 +5,7 @@ import { askConfirm } from "./confirm-dialog";
 import { Notice } from "./ui";
 import { saveLandingAction, showLandingAction, undoLandingAction, type LandingResult } from "@/app/actions/landing";
 import {
-  cleanHref, DEFAULT_LANDING, ICON_PATHS, LIMITS, newSection, renderLanding, renderLandingBody, SECTION_TYPES, WA,
+  cleanHref, DEFAULT_LANDING, ICON_PATHS, LIMITS, newSection, renderLanding, renderLandingBody, SECTION_TYPES, SUGGESTED_LANDING, PRICE, NO_PRICE, WA,
   type Landing, type LandingButton, type LandingItem, type LandingSection, type SectionType,
 } from "@/lib/landing";
 
@@ -112,7 +112,7 @@ function Items({ type, list, onChange }: { type: SectionType; list: LandingItem[
 
 const DESK = 1200;
 
-function Preview({ c, onPick }: { c: Landing; onPick: (id: string) => void }) {
+function Preview({ c, price, onPick }: { c: Landing; price: string | null; onPick: (id: string) => void }) {
   const [desk, setDesk] = useState(false);
   const [w, setW] = useState(0);
   const box = useRef<HTMLDivElement>(null);
@@ -120,8 +120,8 @@ function Preview({ c, onPick }: { c: Landing; onPick: (id: string) => void }) {
   const pick = useRef(onPick);
   pick.current = onPick;
   // المستند يُكتب مرة واحدة، وبعدها نبدّل المحتوى فقط: مكان التمرير يبقى كما هو
-  const [first] = useState(() => renderLanding(c, { base: "", preview: true }));
-  const body = useMemo(() => renderLandingBody(c), [c]);
+  const [first] = useState(() => renderLanding(c, { base: "", price, preview: true }));
+  const body = useMemo(() => renderLandingBody(c, price), [c, price]);
   const latest = useRef(body);
   latest.current = body;
   const paint = () => {
@@ -161,12 +161,12 @@ function Preview({ c, onPick }: { c: Landing; onPick: (id: string) => void }) {
         <iframe ref={frame} title="معاينة الصفحة التعريفية" sandbox="allow-same-origin" srcDoc={first} onLoad={ready}
           style={desk ? { width: DESK, height: `${100 / scale}%`, transform: `scale(${scale})`, transformOrigin: "top right" } : { width: "min(100%, 390px)", height: "100%", marginInline: "auto" }} />
       </div>
-      <p className="caption">اضغط على أي قسم في المعاينة يفتح ليك تعديله.</p>
+      <p className="caption">اضغط على أي قسم في المعاينة يفتح ليك تعديله. القسم المخفي يظهر هنا لما تفتحه بس.</p>
     </div>
   );
 }
 
-export function LandingEditor({ initial, hasPrev, live }: { initial: Landing; hasPrev: boolean; live: boolean }) {
+export function LandingEditor({ initial, hasPrev, live, price }: { initial: Landing; hasPrev: boolean; live: boolean; price: string | null }) {
   const [c, setC] = useState(initial);
   const [saved, setSaved] = useState(() => JSON.stringify(initial));
   const [prev, setPrev] = useState(hasPrev);
@@ -223,7 +223,8 @@ export function LandingEditor({ initial, hasPrev, live }: { initial: Landing; ha
         <span className="row" style={{ marginInlineStart: "auto", gap: 4 }}>
           {dirty ? <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" disabled={busy} onClick={async () => { if (await askConfirm("تتجاهل كل التعديلات التي لم تُنشر؟")) { setC(JSON.parse(saved)); setMsg(null); } }}>تجاهل التعديلات</button> : null}
           {prev && !dirty ? <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" disabled={busy} onClick={async () => { if (await askConfirm("ترجع للنسخة السابقة وتنشرها؟ النسخة الحالية تنحفظ وتقدر ترجع لها.")) run(undoLandingAction); }}>ارجع للنسخة السابقة</button> : null}
-          <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" disabled={busy} onClick={async () => { if (await askConfirm("ترجّع كل النصوص للنص الأصلي؟ ما تتنشر إلا لما تضغط «انشر».")) edit(structuredClone(DEFAULT_LANDING)); }}>النص الأصلي</button>
+          <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" disabled={busy} onClick={async () => { if (await askConfirm("تبدّل كل النصوص بالنص المقترح؟ رقم الواتساب يبقى. تراجعه في المعاينة، وما يتنشر إلا لما تضغط «انشر».")) edit({ ...structuredClone(SUGGESTED_LANDING), whatsapp: c.whatsapp }); }}>النص المقترح</button>
+          <button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" disabled={busy} onClick={async () => { if (await askConfirm("ترجّع كل النصوص للنص الأصلي؟ ما تتنشر إلا لما تضغط «انشر».")) edit({ ...structuredClone(DEFAULT_LANDING), whatsapp: c.whatsapp }); }}>النص الأصلي</button>
           {shown ? <a className="nk-btn nk-btn-ghost nk-btn-sm" href="/" target="_blank"><ExternalLink size={16} aria-hidden /> افتح الصفحة</a> : null}
         </span>
       </div>
@@ -232,6 +233,7 @@ export function LandingEditor({ initial, hasPrev, live }: { initial: Landing; ha
           {panel("general", "عام", (
             <>
               <Text label="رقم الواتساب" ltr max={30} value={c.whatsapp} placeholder="+249912345678" onChange={(whatsapp) => edit({ whatsapp })} hint="مع رمز الدولة. أي زر تختار له «محادثة واتساب» يفتح على هذا الرقم." />
+              <div className="nk-field"><span className="nk-label">سعر التأشيرة</span><div className="nk-hint">اكتب <b>{PRICE}</b> في أي نص ويظهر مكانها سعر المعتمر من صفحة <a href="/admin/pricing">الأسعار</a>. {price ? <>الحالي: <b>{price}</b></> : <b className="nk-err-text">ما في سعر للمعتمر حالياً، فحيظهر مكانها «{NO_PRICE}».</b>}</div></div>
               <b>الزر في أعلى الصفحة</b>
               <ButtonFields b={c.nav} onChange={(nav) => edit({ nav })} {...common} />
               <Text label="عنوان الصفحة في المتصفح وقوقل" value={c.seo.title} onChange={(title) => edit({ seo: { ...c.seo, title } })} />
@@ -290,7 +292,7 @@ export function LandingEditor({ initial, hasPrev, live }: { initial: Landing; ha
             </>
           ))}
         </div>
-        <Preview c={c} onPick={goTo} />
+        <Preview c={{ ...c, sections: c.sections.map((s) => (s.id === open && !s.on ? { ...s, on: true } : s)) }} price={price} onPick={goTo} />
       </div>
     </>
   );
