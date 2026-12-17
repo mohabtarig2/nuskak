@@ -4,7 +4,7 @@ import { GiftCard } from "@/components/gift-card";
 import { Submit } from "@/components/client";
 import { giftDraftAction } from "@/app/actions/auth";
 
-const WHO = ["أمي الغالية", "أبوي الغالي", "حبوبتي", "جدي", "زوجتي", "زوجي"];
+const WHO = ["أمي الغالية", "أبوي الغالي", "أختي", "أخوي", "حبوبتي", "جدي", "زوجتي", "زوجي", "ود خالي", "بنت خالي", "ابن أختي", "بنت أختي", "صديقي", "صديقتي"];
 
 /** البطاقة تتغير قدام الزائر مع الكتابة، بدون دخول */
 export function GiftComposer({ draft }: { draft: { greetName: string; fromName: string; message: string } | null }) {
