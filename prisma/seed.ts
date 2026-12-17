@@ -96,6 +96,16 @@ async function main() {
   }
   console.log(`✓ ${NATIONALITIES.length} جنسية (غير مفعّلة حتى تُسعَّر)`);
 
+  // سعر المعتمر 700 ريال (السودان): مرة واحدة، وبعدها التعديل من صفحة الأسعار
+  const pilgrimKey = "oneoff.pilgrimPrice700";
+  if (!(await db.setting.findUnique({ where: { key: pilgrimKey } }))) {
+    await db.$transaction([
+      db.salePrice.create({ data: { scope: "PILGRIM", service: "SD", nationality: "SD", currency: "SAR", amount: 700, effectiveFrom: new Date(), createdBy: "تحديد سعر المعتمر" } }),
+      db.setting.create({ data: { key: pilgrimKey, value: true } }),
+    ]);
+    console.log("✓ سعر المعتمر: 700 ريال");
+  }
+
   // مقالات البداية وقسماها في الصفحة التعريفية: مرة واحدة، وما يُحذف أو يُخفى من الإدارة لا يرجع
   if (!(await db.setting.findUnique({ where: { key: "oneoff.articles" } }))) {
     const now = Date.now();
