@@ -89,11 +89,38 @@ footer .brand{color:var(--c);font-size:20px}
 .acts{margin-top:32px}
 .contact .col{display:flex;flex-direction:column;gap:12px;align-self:center}
 p b,p strong{color:inherit}
+/* دليل العمرة */
+.guide{background:var(--g);color:var(--c);overflow:hidden}
+.guide .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center}
+.guide p:not(.kick){color:var(--mut2);font-size:18px;margin:16px 0 0;max-width:34em}
+.guide .cta{margin-top:28px}
+.guide svg{width:100%;max-height:440px}
+.tw{animation:tw 9s linear infinite;transform-origin:0 0}
+@keyframes tw{to{transform:rotate(-360deg)}}
+.dg{animation:dg 3s ease-in-out infinite}
+@keyframes dg{50%{opacity:.45}}
+@media(max-width:820px){.guide .wrap{grid-template-columns:1fr}.guide svg{max-height:320px}}
+@media(prefers-reduced-motion:reduce){.tw,.dg{animation:none}}
+/* المقالات */
+.posts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0 40px}
+.post{display:flex;flex-direction:column;gap:8px;padding:24px 0;border-top:3px solid var(--g);text-decoration:none}
+.post small{color:#7A5A1E;font-weight:600;font-size:15px}
+.post h3{font-size:22px;line-height:1.5;font-weight:800}
+.post p{margin:0;color:var(--mut)}
+.post span{margin-top:auto;padding-top:8px;font-weight:600;text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:2px;text-underline-offset:6px}
+.post:hover h3{color:#7A5A1E}
 `;
 
 export const LANDING_SYMBOL = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="mark" viewBox="0 0 112 120"><rect x="14" y="62" width="28" height="52" rx="14" transform="rotate(-18 28 88)"/><rect x="52" y="30" width="28" height="52" rx="14" transform="rotate(-18 66 56)"/><circle cx="96" cy="16" r="12" fill="#D9A852"/></symbol>
 </svg>`;
+
+/** الطواف من فوق، والشمال لأعلى: الدوران عكس عقارب الساعة ابتداءً من الحجر الأسود */
+export const LANDING_TAWAF = `<svg viewBox="-170 -170 340 340" role="img" aria-label="رسم متحرك للطواف حول الكعبة"><defs><radialGradient id="tw-h"><stop offset="0" stop-color="#D9A852" stop-opacity=".6"/><stop offset="1" stop-color="#D9A852" stop-opacity="0"/></radialGradient></defs>
+<g fill="none" stroke="#F3EBDD"><circle r="150" stroke-opacity=".1" stroke-width="10"/><circle r="122" stroke-opacity=".18" stroke-width="18"/></g>
+<path class="dg" d="M50 0H140" stroke="#D9A852" stroke-width="3"/>
+<g transform="rotate(45)"><path d="M-42 -29A31 31 0 0 0 -42 29" fill="none" stroke="#F3EBDD" stroke-opacity=".75" stroke-width="5" stroke-linecap="round"/><rect x="-34" y="-34" width="68" height="68" rx="3" fill="#070C09" stroke="#F3EBDD" stroke-opacity=".35"/><rect x="-26" y="-26" width="52" height="52" fill="none" stroke="#D9A852" stroke-width="3"/><circle cx="34" cy="-34" r="6" fill="#F3EBDD"/></g>
+<g class="tw"><path d="M122 0A122 122 0 0 1 61 105.7" fill="none" stroke="#D9A852" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/><circle cx="122" r="24" fill="url(#tw-h)"/><circle cx="122" r="11" fill="#D9A852"/></g></svg>`;
 
 /** رسمة الواجهة: خطوات الشعار تصعد حتى الوجهة */
 export const LANDING_GATE = `<svg class="gate" viewBox="0 0 560 520" role="img" aria-label="خطوات صاعدة تنتهي عند دائرة ذهبية ترمز للوجهة">

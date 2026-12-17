@@ -5,6 +5,8 @@
  */
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { cleanLanding, withGuide } from "../lib/landing";
+import { STARTER_ARTICLES } from "../lib/starter-articles";
 
 const db = new PrismaClient();
 
@@ -93,6 +95,18 @@ async function main() {
     await db.nationality.upsert({ where: { code }, create: { code, nameAr }, update: { nameAr } });
   }
   console.log(`✓ ${NATIONALITIES.length} جنسية (غير مفعّلة حتى تُسعَّر)`);
+
+  // مقالات البداية وقسماها في الصفحة التعريفية: مرة واحدة، وما يُحذف أو يُخفى من الإدارة لا يرجع
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.articles" } }))) {
+    const now = Date.now();
+    const saved = await db.setting.findUnique({ where: { key: "landing" } });
+    await db.$transaction([
+      db.article.createMany({ skipDuplicates: true, data: STARTER_ARTICLES.map((a, i) => ({ ...a, published: true, publishedAt: new Date(now - i * 60_000) })) }),
+      ...(saved ? [db.setting.update({ where: { key: "landing" }, data: { value: withGuide(cleanLanding(saved.value)) as never } })] : []),
+      db.setting.create({ data: { key: "oneoff.articles", value: true } }),
+    ]);
+    console.log(`✓ ${STARTER_ARTICLES.length} مقالات بداية${saved ? " وقسمان في الصفحة التعريفية" : ""}`);
+  }
 
   if (process.env.SEED_DEMO === "1") {
     const actor = "seed";

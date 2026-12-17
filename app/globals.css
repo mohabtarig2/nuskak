@@ -1150,3 +1150,15 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .nk-gift-from { color: var(--nav-accent); margin-bottom: var(--space-4); overflow-wrap: anywhere; }
 .nk-gift-page { min-height: 100vh; max-width: 560px; margin: 0 auto; padding: var(--space-8) var(--space-4); display: flex; flex-direction: column; justify-content: center; gap: var(--space-6); }
 .nk-gift-steps { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 8px; }
+
+/* محرر المقالات */
+.nk-ae-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.nk-ae-tools button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-field); color: var(--ink); cursor: pointer; }
+.nk-ae-tools button:hover { border-color: var(--ink); }
+.nk-ae-body { line-height: 1.9; font-size: 16px; }
+.nk-ae-view { max-height: calc(100vh - 170px); overflow: auto; padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); overflow-wrap: anywhere; }
+.nk-ae-view .zs-prose { margin-top: 20px; font-size: 16px; line-height: 1.9; }
+.nk-ae-view .zs-prose > * + * { margin-top: 14px; }
+.nk-ae-view .zs-prose > * + h2 { margin-top: 28px; }
+.nk-ae-view .zs-prose :is(ul, ol) { padding-inline-start: 24px; margin-bottom: 0; }
+.nk-ae-view .zs-prose aside { background: var(--gold-soft); border-radius: 12px; padding: 12px 16px; }

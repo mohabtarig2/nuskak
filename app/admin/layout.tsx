@@ -25,6 +25,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     ] },
     { href: "/admin/gifts", label: "إهداء العمرة", icon: "gift" },
     { href: "/admin/replies", label: "الردود الجاهزة", icon: "replies" },
+    { href: "/admin/articles", label: "المقالات", icon: "articles" },
     { href: "/admin/suppliers", label: "الموردون", icon: "suppliers" },
     { label: "الحسابات", icon: "wallet", items: [
       { href: "/admin/topups", label: "الشحن والمحافظ", icon: "topup", count: topups },
