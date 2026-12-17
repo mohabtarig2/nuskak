@@ -717,3 +717,70 @@ model Article {
 
   @@index([published, publishedAt])
 }
+
+enum TripAudience {
+  ALL
+  PILGRIMS // الأفراد فقط
+  AGENCIES // الوكالات فقط (تظهر لحساب وكالة مسجّل دخوله)
+}
+
+/** عرض أو فوج عمرة (/offers). كل فوج له سعره وتواريخه وعدده وعربونه وشروط إلغائه */
+model Trip {
+  id           String       @id @default(cuid())
+  slug         String       @unique
+  title        String
+  excerpt      String       @default("")
+  audience     TripAudience @default(ALL)
+  departAt     DateTime?    // فاضي = عرض مفتوح بدون موعد
+  returnAt     DateTime?
+  closeAt      DateTime?    // آخر يوم للحجز
+  fromCity     String       @default("")
+  transport    String       @default("")
+  hotels       String       @default("")
+  includes     String       @default("") // بند في كل سطر
+  excludes     String       @default("")
+  body         String       @default("") // البرنامج، بصيغة المقالات
+  currency     String       @default("SAR")
+  price        Decimal      @db.Decimal(12, 2)
+  oldPrice     Decimal?     @db.Decimal(12, 2)
+  agencyPrice  Decimal?     @db.Decimal(12, 2) // لا يظهر إلا لحساب وكالة
+  deposit      Decimal?     @db.Decimal(12, 2) // للشخص
+  cancelPolicy String       @default("")
+  capacity     Int?         // فاضي = بدون حد
+  minSize      Int?
+  holdHours    Int          @default(24)
+  featured     Boolean      @default(false)
+  published    Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  bookings     TripBooking[]
+
+  @@index([published, departAt])
+}
+
+enum TripBookingStatus {
+  HELD      // حجز مؤقت ينتهي في holdUntil
+  CONFIRMED
+  CANCELLED
+}
+
+/** مقاعد محجوزة في فوج لشخص أو مكتب. تُسجّل من الإدارة */
+model TripBooking {
+  id        String            @id @default(cuid())
+  tripId    String
+  trip      Trip              @relation(fields: [tripId], references: [id])
+  office    Boolean           @default(false)
+  name      String
+  phone     String?
+  seats     Int
+  unitPrice Decimal           @db.Decimal(12, 2)
+  paid      Decimal           @default(0) @db.Decimal(12, 2)
+  status    TripBookingStatus @default(HELD)
+  holdUntil DateTime?
+  note      String            @default("")
+  createdBy String
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([tripId, status])
+}

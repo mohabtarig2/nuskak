@@ -1,5 +1,6 @@
 import { LANDING_CSS, LANDING_GATE, LANDING_SYMBOL, LANDING_TAWAF } from "./landing-art";
 import { categoryLabel, type ArticleCard } from "./articles";
+import type { TripCard } from "./trips";
 import { SPLASH_BOOT, SPLASH_CSS, SPLASH_HTML } from "./splash";
 
 /**
@@ -8,7 +9,7 @@ import { SPLASH_BOOT, SPLASH_CSS, SPLASH_HTML } from "./splash";
  */
 export type LandingButton = { label: string; href: string };
 export type LandingItem = { title: string; text: string; icon?: string };
-export type SectionType = "strip" | "steps" | "cards" | "list" | "faq" | "text" | "cta" | "guide" | "articles";
+export type SectionType = "strip" | "steps" | "cards" | "list" | "faq" | "text" | "cta" | "guide" | "articles" | "trips";
 export type LandingSection = {
   id: string;
   type: SectionType;
@@ -48,6 +49,7 @@ export const SECTION_TYPES: { key: SectionType; label: string; hint: string; ite
   { key: "cta", label: "دعوة للتواصل", hint: "خلفية خضراء ونص وأزرار" },
   { key: "guide", label: "دليل العمرة المتحرك", hint: "رسم الطواف المتحرك ونص وأزرار" },
   { key: "articles", label: "آخر المقالات", hint: "آخر 3 مقالات منشورة، تتحدث براها" },
+  { key: "trips", label: "العروض والأفواج", hint: "أول 3 عروض حجزها مفتوح، والمميز قبل" },
 ];
 
 export const ICON_PATHS: Record<string, { label: string; svg: string }> = {
@@ -84,6 +86,16 @@ export const ARTICLES_SECTION = sec({
   id: "articles", type: "articles", menu: "المقالات", kick: "قبل ما تسافر", title: "اقرا واستعد",
   buttons: [{ label: "كل المقالات", href: "/blog" }],
 });
+export const TRIPS_SECTION = sec({
+  id: "trips", type: "trips", menu: "العروض", kick: "سافر مع جماعة", title: "أفواج وعروض العمرة",
+  buttons: [{ label: "كل العروض", href: "/offers" }],
+});
+/** يضيف قسم العروض بعد السعر (أو بعد الشريط)، ولا يكرره. القسم لا يظهر لو ما في عرض منشور */
+export function withTrips(c: Landing): Landing {
+  if (c.sections.some((s) => s.type === "trips")) return c;
+  const at = Math.max(c.sections.findIndex((s) => s.id === "price"), c.sections.findIndex((s) => s.type === "strip")) + 1;
+  return { ...c, sections: [...c.sections.slice(0, at), TRIPS_SECTION, ...c.sections.slice(at)] };
+}
 /** يضيف القسمين قبل الأسئلة (أو في الآخر)، ولا يكرر الموجود */
 export function withGuide(c: Landing): Landing {
   const add = [GUIDE_SECTION, ARTICLES_SECTION].filter((n) => !c.sections.some((s) => s.type === n.type));
@@ -93,7 +105,7 @@ export function withGuide(c: Landing): Landing {
   return { ...c, sections: [...c.sections.slice(0, i), ...add, ...c.sections.slice(i)] };
 }
 
-export const DEFAULT_LANDING: Landing = withGuide({
+export const DEFAULT_LANDING: Landing = withTrips(withGuide({
   seo: { title: "زائرون | تأشيرات عمرة", description: "تأشيرة العمرة بخطوات سهلة ومتابعة من التقديم حتى موعد السفر." },
   whatsapp: "",
   nav: LOGIN,
@@ -138,7 +150,7 @@ export const DEFAULT_LANDING: Landing = withGuide({
     }),
   ],
   footer: { text: "زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.", note: "© زائرون" },
-});
+}));
 
 /**
  * نص مقترح: تأشيرة بدون خدمات بسعر معلن. الأقسام المخفية جاهزة لوقتها:
@@ -146,7 +158,7 @@ export const DEFAULT_LANDING: Landing = withGuide({
  */
 const APPLY = { label: "قدّم الآن", href: "/register" };
 const ASK = { label: "اسألنا على واتساب", href: WA };
-export const SUGGESTED_LANDING: Landing = {
+export const SUGGESTED_LANDING: Landing = withTrips({
   seo: { title: "زائرون | تأشيرة عمرة من السودان بسعر معلن", description: "تأشيرة عمرة بدون خدمات: السعر والمطلوبات قدامك من البداية، وتتابع طلبك أونلاين حتى صدور التأشيرة." },
   whatsapp: "",
   nav: LOGIN,
@@ -229,7 +241,7 @@ export const SUGGESTED_LANDING: Landing = {
     }),
   ],
   footer: { text: "زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.", note: "© زائرون" },
-};
+});
 
 // ── التنظيف قبل الحفظ (والقراءة): حدود للطول والعدد، وروابط آمنة فقط ──
 export const LIMITS = { short: 160, text: 3000, sections: 30, items: 40, buttons: 4 };
@@ -279,7 +291,7 @@ const rich = (s: string) => esc(s).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").re
 const paras = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${rich(p)}</p>`).join("");
 const arDigits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
 
-export function renderLandingBody(raw: Landing, price?: string | null, articles: ArticleCard[] = []): string {
+export function renderLandingBody(raw: Landing, price?: string | null, articles: ArticleCard[] = [], trips: TripCard[] = []): string {
   const c = withPrice(raw, price);
   const link = (b: LandingButton, cls: string, style = "") => {
     const href = b.href === WA ? (c.whatsapp ? `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`السلام عليكم، من موقع زائرون: ${b.label}`)}` : "") : cleanHref(b.href);
@@ -310,6 +322,9 @@ export function renderLandingBody(raw: Landing, price?: string | null, articles:
       const fill = (t: string) => esc(t.split(PRICE).join(price || NO_PRICE));
       return `<section class="band${alt}" ${at}><div class="wrap">${head(s)}<div class="posts">${articles.map((a) => `<a class="post" href="/blog/${encodeURIComponent(a.slug)}"><small>${esc(categoryLabel(a.category))}</small><h3>${fill(a.title)}</h3><p>${fill(a.excerpt)}</p><span>اقرا المقال</span></a>`).join("")}</div>${foot}</div></section>`;
     }
+    if (s.type === "trips") {
+      return `<section class="band${alt}" ${at}><div class="wrap">${head(s)}<div class="trips">${trips.map((t) => `<a class="trip" href="/offers/${encodeURIComponent(t.slug)}"><small>${esc(t.when)}</small><h3>${esc(t.title)}</h3>${t.excerpt ? `<p>${esc(t.excerpt)}</p>` : ""}<div><b>${esc(t.price)}</b>${t.oldPrice ? ` <s>${esc(t.oldPrice)}</s>` : ""}<span>${esc(t.seats)}</span></div></a>`).join("")}</div>${foot}</div></section>`;
+    }
     if (s.type === "steps" || s.type === "cards") {
       const last = s.items.length - 1;
       return `<section class="band${alt}" ${at}><div class="wrap">${head(s)}<div class="steps">${s.items.map((i, n) => `<article class="step${s.type === "steps" && n === last && n ? " last" : ""}">${s.type === "steps" ? `<div class="num">${arDigits(n + 1)}</div>` : ""}${i.title ? `<h3>${esc(i.title)}</h3>` : ""}${i.text ? `<p>${rich(i.text)}</p>` : ""}</article>`).join("")}</div>${foot}</div></section>`;
@@ -324,7 +339,7 @@ export function renderLandingBody(raw: Landing, price?: string | null, articles:
     return `<section class="band${alt}" ${at}><div class="wrap">${head({ ...s, text: "" })}<div class="prose">${paras(s.text)}${foot}</div></div></section>`;
   };
 
-  const shown = c.sections.filter((s) => s.on && (s.type !== "articles" || articles.length));
+  const shown = c.sections.filter((s) => s.on && (s.type !== "articles" || articles.length) && (s.type !== "trips" || trips.length));
   const menu = shown.filter((s) => s.menu).map((s) => `<a href="#${esc(s.id)}">${esc(s.menu)}</a>`).join("");
   const heroActs = row(c.hero.buttons, "b-gold", "b-line");
   return `${LANDING_SYMBOL}
@@ -349,7 +364,7 @@ ${c.footer.note ? `<span>${esc(c.footer.note)}</span>` : ""}
 }
 
 /** الصفحة كاملة. preview: داخل محرر الإدارة (بدون شاشة البداية وبدون سكربت) */
-export function renderLanding(raw: Landing, opts: { base: string; price?: string | null; articles?: ArticleCard[]; preview?: boolean }): string {
+export function renderLanding(raw: Landing, opts: { base: string; price?: string | null; articles?: ArticleCard[]; trips?: TripCard[]; preview?: boolean }): string {
   const c = withPrice(raw, opts.price);
   const title = esc(c.seo.title || "زائرون"), desc = esc(c.seo.description);
   return `<!DOCTYPE html>
@@ -371,7 +386,7 @@ ${LANDING_CSS}${opts.preview ? "[data-s]{cursor:pointer}[data-s]:hover{outline:3
 </head>
 <body>
 ${opts.preview ? "" : `<script>${SPLASH_BOOT}</script><div class="zr-splash" aria-hidden="true">${SPLASH_HTML}</div>`}
-${renderLandingBody(c, opts.price, opts.articles)}
+${renderLandingBody(c, opts.price, opts.articles, opts.trips)}
 </body>
 </html>`;
 }

@@ -5,7 +5,7 @@
  */
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { cleanLanding, withGuide } from "../lib/landing";
+import { cleanLanding, withGuide, withTrips } from "../lib/landing";
 import { STARTER_ARTICLES } from "../lib/starter-articles";
 
 const db = new PrismaClient();
@@ -116,6 +116,13 @@ async function main() {
       db.setting.create({ data: { key: "oneoff.articles", value: true } }),
     ]);
     console.log(`✓ ${STARTER_ARTICLES.length} مقالات بداية${saved ? " وقسمان في الصفحة التعريفية" : ""}`);
+  }
+
+  // قسم العروض في الصفحة التعريفية المحفوظة: مرة واحدة، ولا يظهر للناس حتى يُنشر عرض
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.trips" } }))) {
+    const saved = await db.setting.findUnique({ where: { key: "landing" } });
+    if (saved) await db.setting.update({ where: { key: "landing" }, data: { value: withTrips(cleanLanding(saved.value)) as never } });
+    await db.setting.create({ data: { key: "oneoff.trips", value: true } });
   }
 
   if (process.env.SEED_DEMO === "1") {

@@ -109,6 +109,18 @@ p b,p strong{color:inherit}
 .post p{margin:0;color:var(--mut)}
 .post span{margin-top:auto;padding-top:8px;font-weight:600;text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:2px;text-underline-offset:6px}
 .post:hover h3{color:#7A5A1E}
+/* العروض والأفواج */
+.trips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:20px}
+.trip{display:flex;flex-direction:column;gap:8px;max-width:560px;padding:0 24px 20px;border-radius:20px;overflow:hidden;background:var(--p);text-decoration:none;border:1.5px solid var(--line);transition:border-color .15s}
+.alt .trip{background:var(--c)}
+.trip:hover{border-color:var(--gold)}
+.trip small{margin:0 -24px 10px;padding:14px 24px;background:var(--g);color:var(--c);font-weight:600;font-size:16px}
+.trip h3{font-size:22px;line-height:1.5;font-weight:800}
+.trip p{margin:0;color:var(--mut)}
+.trip div{margin-top:auto;padding-top:12px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+.trip b{font:800 24px Alexandria,sans-serif}
+.trip s{color:var(--mut)}
+.trip div span{margin-inline-start:auto;color:#7A5A1E;font-weight:600}
 `;
 
 export const LANDING_SYMBOL = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">

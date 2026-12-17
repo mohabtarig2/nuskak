@@ -9,6 +9,7 @@ import {
   type Landing, type LandingButton, type LandingItem, type LandingSection, type SectionType,
 } from "@/lib/landing";
 import type { ArticleCard } from "@/lib/articles";
+import type { TripCard } from "@/lib/trips";
 
 const typeOf = (t: SectionType) => SECTION_TYPES.find((x) => x.key === t)!;
 const move = <T,>(a: T[], i: number, d: -1 | 1) => {
@@ -117,7 +118,7 @@ function Items({ type, list, onChange }: { type: SectionType; list: LandingItem[
 
 const DESK = 1200;
 
-function Preview({ c, price, articles, onPick }: { c: Landing; price: string | null; articles: ArticleCard[]; onPick: (id: string) => void }) {
+function Preview({ c, price, articles, trips, onPick }: { c: Landing; price: string | null; articles: ArticleCard[]; trips: TripCard[]; onPick: (id: string) => void }) {
   const [desk, setDesk] = useState(false);
   const [w, setW] = useState(0);
   const box = useRef<HTMLDivElement>(null);
@@ -125,8 +126,8 @@ function Preview({ c, price, articles, onPick }: { c: Landing; price: string | n
   const pick = useRef(onPick);
   pick.current = onPick;
   // المستند يُكتب مرة واحدة، وبعدها نبدّل المحتوى فقط: مكان التمرير يبقى كما هو
-  const [first] = useState(() => renderLanding(c, { base: "", price, articles, preview: true }));
-  const body = useMemo(() => renderLandingBody(c, price, articles), [c, price, articles]);
+  const [first] = useState(() => renderLanding(c, { base: "", price, articles, trips, preview: true }));
+  const body = useMemo(() => renderLandingBody(c, price, articles, trips), [c, price, articles, trips]);
   const latest = useRef(body);
   latest.current = body;
   const paint = () => {
@@ -171,7 +172,7 @@ function Preview({ c, price, articles, onPick }: { c: Landing; price: string | n
   );
 }
 
-export function LandingEditor({ initial, hasPrev, live, price, articles }: { initial: Landing; hasPrev: boolean; live: boolean; price: string | null; articles: ArticleCard[] }) {
+export function LandingEditor({ initial, hasPrev, live, price, articles, trips }: { initial: Landing; hasPrev: boolean; live: boolean; price: string | null; articles: ArticleCard[]; trips: TripCard[] }) {
   const [c, setC] = useState(initial);
   const [saved, setSaved] = useState(() => JSON.stringify(initial));
   const [prev, setPrev] = useState(hasPrev);
@@ -266,8 +267,9 @@ export function LandingEditor({ initial, hasPrev, live, price, articles }: { ini
                   </>
                 ) : null}
                 {s.type === "articles" ? <Notice tone="info">آخر 3 مقالات منشورة بتظهر هنا براها. أضف وعدّل من <a href="/admin/articles">صفحة المقالات</a>.{articles.length ? "" : " ما عندك مقال منشور حالياً، فالقسم ما ظاهر."}</Notice> : null}
+                {s.type === "trips" ? <Notice tone="info">أول 3 عروض حجزها مفتوح بتظهر هنا براها، والمميز قبل. أضف وعدّل من <a href="/admin/trips">العروض والأفواج</a>.{trips.length ? "" : " ما عندك عرض منشور حالياً، فالقسم ما ظاهر."}</Notice> : null}
                 {t.item ? <Items type={s.type} list={s.items} onChange={(items) => editSec(i, { items })} /> : null}
-                {!["strip", "cta", "guide", "articles"].includes(s.type) ? <Text label="ملاحظة في صندوق أخضر (اختياري)" value={s.note} onChange={(note) => editSec(i, { note })} /> : null}
+                {!["strip", "cta", "guide", "articles", "trips"].includes(s.type) ? <Text label="ملاحظة في صندوق أخضر (اختياري)" value={s.note} onChange={(note) => editSec(i, { note })} /> : null}
                 {s.type !== "strip" ? <Buttons list={s.buttons} onChange={(buttons) => editSec(i, { buttons })} {...common} /> : null}
                 <Text label="اسمه في القائمة العلوية (اختياري)" max={40} value={s.menu} onChange={(menu) => editSec(i, { menu })} hint="فاضي = ما يظهر في القائمة." />
               </>
@@ -298,7 +300,7 @@ export function LandingEditor({ initial, hasPrev, live, price, articles }: { ini
             </>
           ))}
         </div>
-        <Preview c={{ ...c, sections: c.sections.map((s) => (s.id === open && !s.on ? { ...s, on: true } : s)) }} price={price} articles={articles} onPick={goTo} />
+        <Preview c={{ ...c, sections: c.sections.map((s) => (s.id === open && !s.on ? { ...s, on: true } : s)) }} price={price} articles={articles} trips={trips} onPick={goTo} />
       </div>
     </>
   );
