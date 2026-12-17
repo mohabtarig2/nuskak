@@ -79,6 +79,17 @@ export async function settleGifts(accountId: string) {
   }
 }
 
+/** المتبقي لشحن هدية منتظرة: سعرها وسعر الأقدم منها، ناقص الرصيد والإشعارات التي تنتظر الاعتماد */
+export async function giftNeed(g: { buyerId: string; currency: string; createdAt: Date }) {
+  const [due, pend, has] = await Promise.all([
+    db.gift.aggregate({ where: { buyerId: g.buyerId, currency: g.currency, status: "AWAITING", createdAt: { lte: g.createdAt } }, _sum: { amount: true } }),
+    db.topUp.aggregate({ where: { accountId: g.buyerId, currency: g.currency, status: "PENDING" }, _sum: { amount: true } }),
+    balanceOf(db, g.buyerId, g.currency),
+  ]);
+  const pending = Number(pend._sum.amount ?? 0);
+  return { pending, need: Math.max(0, Math.round((Number(due._sum.amount ?? 0) - has - pending) * 100) / 100) };
+}
+
 /** قبل الدفع فقط */
 export async function cancelUnpaidGift(id: string, accountId: string) {
   const r = await db.gift.updateMany({ where: { id, buyerId: accountId, status: "AWAITING" }, data: { status: "CANCELLED" } });

@@ -2,13 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCustomer } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { giftNo, giftStage } from "@/lib/gifts";
+import { giftNeed, giftNo, giftStage } from "@/lib/gifts";
 import { appUrl } from "@/lib/google";
 import { dateTime, money } from "@/lib/format";
 import { PageHead } from "@/components/shell";
 import { Button, Flash, Notice } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { GiftCard } from "@/components/gift-card";
+import { GiftSteps } from "@/components/gift-steps";
 import { GiftShare } from "@/components/gift-share";
 import { cancelGiftAction } from "@/app/actions/portal";
 import { giftStartAction } from "@/app/actions/auth";
@@ -21,17 +22,24 @@ export default async function GiftDetail({ params, searchParams }: { params: Pro
   const u = await requireCustomer();
   const g = await db.gift.findFirst({ where: { id, buyerId: u.account.id }, include: { requests: { where: { status: "approved" }, select: { status: true }, take: 1 } } });
   if (!g) notFound();
+  const top = g.status === "AWAITING" ? await giftNeed(g) : null;
   const st = giftStage(g.status, g.requests[0]?.status);
   return (
     <>
       <PageHead title={`إهداء ${giftNo(g.number)}`} sub={`إلى ${g.greetName}`}><Button href="/portal/gifts" variant="ghost">كل الإهداءات</Button></PageHead>
+      {g.status === "AWAITING" || g.status === "READY" ? <GiftSteps at={g.status === "READY" ? 3 : 2} /> : null}
       <Flash sp={sp} />
       <div className="cols">
         <section className="card wide">
           <div className="card-head"><h2>حالة الهدية</h2><span className={`nk-badge nk-badge-${st.tone}`}>{st.label}</span></div>
           {g.status === "AWAITING" ? (
             <>
-              <Notice tone="warning" title="بانتظار شحن الرصيد">السعر {money(g.amount, g.currency)} ثابت للهدية دي. <Link href={`/portal/topup?currency=${g.currency}`}>اشحن الرصيد</Link>، والهدية تجهز تلقائياً بعد اعتماد الشحن.</Notice>
+              {top && top.need <= 0 ? <Notice tone="info" title="إشعار التحويل وصلنا">بنراجعه، وأول ما نعتمده تجهز الهدية ويظهر هنا رابطها.</Notice> : (
+                <>
+                  <p>باقي ليها <strong>{money(top?.need ?? g.amount, g.currency)}</strong>. السعر ثابت للهدية دي، وبتجهز تلقائياً بعد اعتماد الشحن.</p>
+                  <Button variant="primary" size="lg" block href={`/portal/topup?currency=${g.currency}&gift=${g.id}`}>اشحن الرصيد وكمّل الهدية</Button>
+                </>
+              )}
               <form action={cancelGiftAction}><input type="hidden" name="id" value={g.id} /><Submit variant="ghost" size="sm" confirm="تلغي الإهداء؟ ما اتدفع فيه شي لسه.">ألغِ الإهداء</Submit></form>
             </>
           ) : null}

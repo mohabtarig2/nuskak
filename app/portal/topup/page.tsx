@@ -8,6 +8,8 @@ import { PageHead } from "@/components/shell";
 import { BankAccountCard, Field, Flash, Notice } from "@/components/ui";
 import { BankCardActions, ConfirmGate, Submit } from "@/components/client";
 import { topupAction } from "@/app/actions/portal";
+import { giftNeed } from "@/lib/gifts";
+import { GiftSteps } from "@/components/gift-steps";
 import { FileDrop } from "@/components/upload";
 
 export const metadata = { title: "شحن الرصيد" };
@@ -18,7 +20,11 @@ export default async function TopUp({ searchParams }: { searchParams: Promise<Re
   const s = await getSettings();
   const currency = sp.currency === "AED" ? "AED" : "SAR";
   const pay = sp.pay === "SDG" ? "SDG" : currency;
-  const amount = Number(sp.amount ?? "") || null;
+  // جاي من هدية منتظرة: المبلغ المتبقي جاهز، ويرجع ليها بعد رفع الإشعار
+  const gift = sp.gift ? await db.gift.findFirst({ where: { id: sp.gift, buyerId: u.account.id, currency, status: "AWAITING" } }) : null;
+  const need = gift ? (await giftNeed(gift)).need : 0;
+  const amount = Number(sp.amount ?? "") || (need > 0 ? need : null);
+  const g = gift ? `&gift=${gift.id}` : "";
   const accounts = await db.receivingAccount.findMany({ where: { active: true, currency: pay }, orderBy: { createdAt: "asc" } });
   const rate = pay === "SDG" ? await currentRate(currency, s) : null;
   const lockedAt = Date.now();
@@ -26,21 +32,23 @@ export default async function TopUp({ searchParams }: { searchParams: Promise<Re
   const until = new Date(lockedAt + s.sdgLockHours * 36e5);
   const sdg = rate?.rate && amount ? Math.round(amount * rate.rate) : null;
   const wa = s.accountsWhatsapp ? `https://wa.me/${s.accountsWhatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`السلام عليكم، أبغى أتأكد من مبلغ الشحن بالجنيه: ${amount ?? ""} ${currency}${sdg ? ` = ${sdg} SDG` : ""}`)}` : null;
-  const step1 = `/portal/topup?currency=${currency}&pay=${pay}`;
+  const step1 = `/portal/topup?currency=${currency}&pay=${pay}${g}`;
 
   return (
     <>
       <PageHead title="شحن الرصيد" sub="اختر العملة ← حوّل على الحساب ← ارفع الإشعار ← تعتمد الإدارة ويزيد رصيدك." />
+      {gift ? <GiftSteps at={2} /> : null}
       <Flash sp={sp} />
+      {gift ? <Notice tone="info" title={`هديتك إلى ${gift.greetName}`}>{need > 0 ? <>باقي ليها <strong>{money(need, currency)}</strong>. حوّل المبلغ وارفع الإشعار، والهدية تجهز تلقائياً بعد الاعتماد.</> : "إشعارك وصل وبانتظار الاعتماد، ما محتاج تحوّل تاني."} <Link href={`/portal/gifts/${gift.id}`}>شوف الهدية</Link></Notice> : null}
 
       <section className="card">
         <h2>1. عملة المحفظة وطريقة الدفع</h2>
         <div className="row">
-          {(["SAR", "AED"] as const).map((c) => <Link key={c} className={`nk-btn ${currency === c ? "nk-btn-primary" : "nk-btn-secondary"}`} href={`/portal/topup?currency=${c}&pay=${pay === "SDG" ? "SDG" : c}`}>محفظة {c}</Link>)}
+          {(gift ? [currency] as const : (["SAR", "AED"] as const)).map((c) => <Link key={c} className={`nk-btn ${currency === c ? "nk-btn-primary" : "nk-btn-secondary"}`} href={`/portal/topup?currency=${c}&pay=${pay === "SDG" ? "SDG" : c}${g}`}>محفظة {c}</Link>)}
         </div>
         <div className="row">
-          <Link className={`nk-btn nk-btn-sm ${pay !== "SDG" ? "nk-btn-primary" : "nk-btn-secondary"}`} href={`/portal/topup?currency=${currency}&pay=${currency}`}>حوّل بـ {currency}</Link>
-          <Link className={`nk-btn nk-btn-sm ${pay === "SDG" ? "nk-btn-primary" : "nk-btn-secondary"}`} href={`/portal/topup?currency=${currency}&pay=SDG`}>اشحن بالجنيه السوداني</Link>
+          <Link className={`nk-btn nk-btn-sm ${pay !== "SDG" ? "nk-btn-primary" : "nk-btn-secondary"}`} href={`/portal/topup?currency=${currency}&pay=${currency}${g}`}>حوّل بـ {currency}</Link>
+          <Link className={`nk-btn nk-btn-sm ${pay === "SDG" ? "nk-btn-primary" : "nk-btn-secondary"}`} href={`/portal/topup?currency=${currency}&pay=SDG${g}`}>اشحن بالجنيه السوداني</Link>
         </div>
         {pay === "SDG" ? <p className="caption">الجنيه عملة دفع فقط: المبلغ يُضاف لمحفظتك بالـ {currency} عشان رصيدك ما يخسر قيمته.</p> : null}
       </section>
@@ -52,7 +60,7 @@ export default async function TopUp({ searchParams }: { searchParams: Promise<Re
       ) : pay === "SDG" && !amount ? (
         <form className="card" action="/portal/topup">
           <h2>2. المبلغ المطلوب بالـ {currency}</h2>
-          <input type="hidden" name="currency" value={currency} /><input type="hidden" name="pay" value="SDG" />
+          <input type="hidden" name="currency" value={currency} /><input type="hidden" name="pay" value="SDG" />{gift ? <input type="hidden" name="gift" value={gift.id} /> : null}
           <div className="grid g2"><Field label={`المبلغ بالـ ${currency}`} name="amount" type="number" ltr required step="1" min="1" hint={`سعر اليوم: 1 ${currency} = ${rate?.rate} SDG`} /></div>
           <div><button className="nk-btn nk-btn-primary">احسب المبلغ بالجنيه</button></div>
         </form>
@@ -60,6 +68,7 @@ export default async function TopUp({ searchParams }: { searchParams: Promise<Re
         <form action={topupAction} className="stack-6">
           <input type="hidden" name="currency" value={currency} />
           <input type="hidden" name="payCurrency" value={pay} />
+          {gift ? <input type="hidden" name="gift" value={gift.id} /> : null}
           {pay === "SDG" ? <input type="hidden" name="lock" value={lock} /> : null}
 
           {pay === "SDG" && sdg ? (
@@ -75,12 +84,12 @@ export default async function TopUp({ searchParams }: { searchParams: Promise<Re
                 سعر الجنيه ممكن يتغير في أي لحظة، والمبلغ المعروض صالح فقط حتى <strong>{dateTime(until)}</strong>. أي تحويل بعد انتهاء المدة أو بدون تأكيد يُحسب بسعر لحظة الاعتماد، وممكن يطلع رصيدك بالريال أقل من المتوقع.
                 {wa ? <div style={{ marginTop: 8 }}><a className="nk-btn nk-btn-secondary nk-btn-sm" href={wa} target="_blank" rel="noreferrer">تواصل مع الحسابات</a></div> : null}
               </Notice>
-              <Link href={step1}>غيّر المبلغ</Link>
+              {gift ? null : <Link href={step1}>غيّر المبلغ</Link>}
             </section>
           ) : (
             <section className="card">
               <h2>2. المبلغ</h2>
-              <div className="grid g2"><Field label={`المبلغ بالـ ${currency}`} name="amount" type="number" ltr required step="0.01" min="1" /></div>
+              <div className="grid g2"><Field label={`المبلغ بالـ ${currency}`} name="amount" type="number" ltr required step="0.01" min="1" defaultValue={amount ?? undefined} /></div>
             </section>
           )}
 

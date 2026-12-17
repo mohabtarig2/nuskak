@@ -146,7 +146,8 @@ export async function topupAction(fd: FormData) {
   const u = await requireCustomer("topup");
   const currency = str(fd.get("currency"));
   const pay = str(fd.get("payCurrency"));
-  const back = `/portal/topup?currency=${currency}&pay=${pay}`;
+  const giftId = str(fd.get("gift")) || null;
+  const back = `/portal/topup?${new URLSearchParams({ currency, pay, ...(giftId ? { gift: giftId } : {}), ...(Number(str(fd.get("amount"))) > 0 ? { amount: str(fd.get("amount")) } : {}) })}`;
   await run(back, async () => {
     if (!["SAR", "AED"].includes(currency)) throw new RuleError("اختر عملة المحفظة.");
     const amount = Number(str(fd.get("amount")));
@@ -187,6 +188,7 @@ export async function topupAction(fd: FormData) {
       `العميل: ${u.account.name}`, `المبلغ: ${amount} ${currency}`, ...(pay === "SDG" ? [`المحوَّل: ${payAmount} SDG بسعر ${rateUsed}`] : []),
       `حساب الاستلام: ${recv.bankName}`, `رفعه: ${actorName(u)}`,
     ], `/admin/topups?account=${u.account.id}`).catch((e) => console.error("[topup-notify]", e));
+    if (giftId && (await db.gift.count({ where: { id: giftId, buyerId: u.account.id } }))) return { to: `/portal/gifts/${giftId}`, ok: "وصلنا إشعار التحويل. هديتك تجهز أول ما نعتمده." };
     return { to: "/portal/wallet", ok: "رُفع الإشعار. يزيد رصيدك بعد اعتماد الإدارة." };
   });
 }
@@ -204,7 +206,7 @@ export async function createGiftAction(fd: FormData) {
       message: str(fd.get("message")).replace(/\r\n/g, "\n").slice(0, 300), currency: str(fd.get("currency")),
     });
     await dropGiftDraft();
-    return { to: `/portal/gifts/${g.id}`, ok: g.status === "READY" ? "الإهداء جاهز. أرسل الرابط لصاحبه." : "حُفظ الإهداء، وهو بانتظار شحن الرصيد." };
+    return g.status === "READY" ? { to: `/portal/gifts/${g.id}`, ok: "الإهداء جاهز. أرسل الرابط لصاحبه." } : { to: `/portal/topup?currency=${g.currency}&gift=${g.id}`, ok: "حُفظت هديتك. باقي شحن الرصيد." };
   });
 }
 
