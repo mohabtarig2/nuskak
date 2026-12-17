@@ -20,6 +20,7 @@ const RULES: Record<string, (v: string) => string | null> = {
     if (/[^A-Za-z0-9\s-]/.test(v)) return "أحرف وأرقام لاتينية فقط.";
     return d.length >= 5 && d.length <= 15 ? null : "من 5 إلى 15 حرفاً ورقماً.";
   },
+  recipientName: (v) => (!v.trim() || /^[A-Za-z' -]+$/.test(v.trim()) ? null : "بالأحرف اللاتينية فقط كما في الجواز."),
   fullName: (v) => (!v.trim() || /^[A-Za-z' -]+$/.test(v.trim()) ? null : "بالأحرف اللاتينية فقط كما في الجواز."),
 };
 

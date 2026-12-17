@@ -1,5 +1,5 @@
 /** عد الزيارات: ما يُشترك بين الخادم والمتصفح والصفحة التعريفية */
-const FIXED: Record<string, string> = { "/": "الصفحة التعريفية", "/offers": "العروض والأفواج", "/umrah": "دليل العمرة", "/counter": "عدّاد الأشواط", "/duas": "الأدعية", "/blog": "قائمة المقالات", "/login": "تسجيل الدخول", "/register": "حساب معتمر جديد", "/join": "انضمام وكالة", "/gift": "إهداء العمرة" };
+const FIXED: Record<string, string> = { "/": "الصفحة التعريفية", "/offers": "العروض والأفواج", "/umrah": "دليل العمرة", "/counter": "عدّاد الأشواط", "/duas": "الأدعية", "/blog": "قائمة المقالات", "/login": "تسجيل الدخول", "/register": "حساب معتمر جديد", "/join": "انضمام وكالة", "/gift": "إهداء العمرة", "/gift/ready": "جهّز بطاقة إهداء" };
 /** #tap ضغط العدّاد · #tawaf و #sai كمّل السبعة */
 export const COUNTER_EVENTS = ["#tap", "#tawaf", "#sai"] as const;
 export const pageLabel = (p: string) => FIXED[p] ?? p;

@@ -1,13 +1,14 @@
 import type { MetadataRoute } from "next";
 import { publicTrips } from "@/lib/trips-store";
+import { getSettings } from "@/lib/settings";
 import { imagesIn } from "@/lib/articles";
 import { publicArticles, siteBase } from "@/lib/articles-store";
 
 export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = siteBase();
+  const base = siteBase(), gifts = (await getSettings()).giftsOn;
   return [
-    ...["/", "/umrah", "/duas", "/counter", "/blog", "/offers"].map((p) => ({ url: base + p })),
+    ...["/", "/umrah", "/duas", "/counter", "/blog", "/offers", ...(gifts ? ["/gift"] : [])].map((p) => ({ url: base + p })),
     ...(await publicArticles()).map((a) => {
       const images = [...new Set([a.cover, ...imagesIn(a.body).map((i) => i.url)].filter(Boolean))].map((x) => base + x);
       return { url: `${base}/blog/${encodeURIComponent(a.slug)}`, lastModified: a.updatedAt, ...(images.length ? { images } : {}) };

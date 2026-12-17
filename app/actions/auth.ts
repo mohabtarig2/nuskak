@@ -12,7 +12,7 @@ import { joinAck, notifyAdmin } from "@/lib/notify";
 import { readPhone } from "@/lib/phone-rule";
 import { intlPhone } from "@/lib/phone";
 import { logActivity } from "@/lib/activity";
-import { claimGift, forgetGift, pendingGift, rememberGift } from "@/lib/gifts";
+import { claimGift, draftPath, forgetGift, pendingGift, rememberGift, saveGiftDraft } from "@/lib/gifts";
 
 /** مسار داخل الموقع فقط */
 const inside = (p: string) => /^\/(?![/\\])/.test(p);
@@ -35,8 +35,9 @@ export async function loginAction(fd: FormData) {
     if (!u.active || (u.account && !u.account.active)) throw new RuleError("هذا الحساب معطّل. تواصل مع زائرون.");
     await createSession(u.id);
     await logActivity(u.id, "login");
-    const gift = u.account?.kind === "PILGRIM" ? await pendingGift() : null;
-    return { to: gift ?? (inside(next) ? next : homeFor(u)) };
+    const pilgrim = u.account?.kind === "PILGRIM";
+    const gift = pilgrim ? await pendingGift() : null;
+    return { to: gift ?? (inside(next) ? next : (pilgrim ? await draftPath() : null) ?? homeFor(u)) };
   });
 }
 
@@ -61,7 +62,7 @@ export async function registerAction(fd: FormData) {
       include: { users: true },
     });
     await createSession(acc.users[0].id);
-    return { to: gift ?? (inside(next) ? next : "/portal"), ok: "أهلاً بك في زائرون." };
+    return { to: gift ?? (inside(next) ? next : (await draftPath()) ?? "/portal"), ok: "أهلاً بك في زائرون." };
   });
 }
 
@@ -80,7 +81,16 @@ export async function savePhoneAction(fd: FormData) {
       const acc = await db.account.findUnique({ where: { id: u.accountId }, select: { phone: true } });
       if (!acc?.phone || intlPhone(acc.phone) === false) await db.account.update({ where: { id: u.accountId }, data: { phone: ph } });
     }
-    return { to: (u.account?.kind === "PILGRIM" ? await pendingGift() : null) ?? "/portal" };
+    return { to: (u.account?.kind === "PILGRIM" ? (await pendingGift()) ?? (await draftPath()) : null) ?? "/portal" };
+  });
+}
+
+/** الزائر جهّز بطاقة: نحفظها ونوريه هي، والدخول من الصفحة البعدها */
+export async function giftDraftAction(fd: FormData) {
+  const one = (k: string) => str(fd.get(k)).replace(/\s+/g, " ").slice(0, 40);
+  await run("/gift", async () => {
+    await saveGiftDraft({ greetName: one("greetName"), fromName: one("fromName"), message: str(fd.get("message")).replace(/\r\n/g, "\n").slice(0, 300) });
+    return { to: "/gift/ready" };
   });
 }
 

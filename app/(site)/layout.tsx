@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Amiri } from "next/font/google";
 import { currentUser, homeFor } from "@/lib/auth";
+import { getSettings } from "@/lib/settings";
 import { hasTrips } from "@/lib/trips-store";
 import { Mark } from "@/components/ui";
 import { SiteNav } from "@/components/site/site-nav";
@@ -11,14 +12,15 @@ const naskh = Amiri({ subsets: ["arabic"], weight: ["400", "700"], variable: "--
 /** صفحات الموقع العامة: المقالات ودليل العمرة والأدعية */
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const u = await currentUser();
-  const offers = await hasTrips(u);
+  const [offers, s] = await Promise.all([hasTrips(u), getSettings()]);
   return (
     <div className={`zs ${naskh.variable}`}>
       <a className="zs-skip" href="#main">تخطَّ إلى المحتوى</a>
       <header className="zs-top"><div className="zs-wrap">
         <Link href="/" className="zs-brand"><Mark size={26} /> زائرون</Link>
         <SiteNav offers={offers} />
-        <Link href={u ? homeFor(u) : "/login"} className="zs-btn gold sm">{u ? "حسابي" : "تسجيل الدخول"}</Link>
+        {!u && s.giftsOn ? <div className="zs-top-acts"><Link href="/login" className="zs-login">دخول</Link><Link href="/gift" className="zs-btn gold sm">أهدِ عمرة</Link></div>
+          : <Link href={u ? homeFor(u) : "/login"} className="zs-btn gold sm">{u ? "حسابي" : "تسجيل الدخول"}</Link>}
       </div></header>
       <main id="main">{children}</main>
       <footer className="zs-foot"><div className="zs-wrap">

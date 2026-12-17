@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { createSession, homeFor } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { registerClosed } from "@/lib/settings";
-import { pendingGift } from "@/lib/gifts";
+import { draftPath, pendingGift } from "@/lib/gifts";
 import { appUrl, googleConfig, googleProfile } from "@/lib/google";
 
 const go = (path: string) => NextResponse.redirect(new URL(path, appUrl()));
@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   const c = await cookies();
   const state = c.get("g_state")?.value;
   c.delete("g_state");
-  if (q.get("error") === "access_denied") return go("/login"); // ضغط «إلغاء» في Google
+  if (q.get("error") === "access_denied") return go((await draftPath()) ? "/gift/ready" : "/login"); // ضغط «إلغاء» في Google
   const code = q.get("code");
   const cfg = await googleConfig();
   if (!cfg || !code || !state || state !== q.get("state")) return go("/login?google=fail");
@@ -51,5 +51,5 @@ export async function GET(req: Request) {
   }
   await createSession(user.id);
   await logActivity(user.id, "login_google");
-  return go(user.phone ? (await pendingGift()) ?? homeFor(user) : "/portal/phone");
+  return go(user.phone ? (await pendingGift()) ?? (await draftPath()) ?? homeFor(user) : "/portal/phone");
 }

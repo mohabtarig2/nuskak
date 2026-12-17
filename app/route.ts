@@ -1,5 +1,5 @@
 import { getSettings } from "@/lib/settings";
-import { renderLanding } from "@/lib/landing";
+import { renderLanding, withoutGift } from "@/lib/landing";
 import { latestArticles } from "@/lib/articles-store";
 import { getLanding, landingPrice } from "@/lib/landing-store";
 import { featuredTrips } from "@/lib/trips-store";
@@ -11,6 +11,7 @@ export async function GET() {
   const s = await getSettings();
   // رابط نسبي: خلف البروكسي req.url يكون عنوان الحاوية الداخلي وليس الدومين
   if (s.homeMode !== "landing") return new Response(null, { status: 307, headers: { Location: "/login", "cache-control": "no-store" } });
-  const html = renderLanding(await getLanding(), { price: await landingPrice(), articles: await latestArticles(), trips: await featuredTrips(), base: process.env.APP_PUBLIC_URL ?? "https://zairoon.com" });
+  const c = await getLanding();
+  const html = renderLanding(s.giftsOn ? c : withoutGift(c), { price: await landingPrice(), articles: await latestArticles(), trips: await featuredTrips(), base: process.env.APP_PUBLIC_URL ?? "https://zairoon.com" });
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }

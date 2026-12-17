@@ -109,6 +109,32 @@ export async function tellBuyer(giftId: string) {
   if (g && g.buyerId !== g.claimedById) await notifyAccount(g.buyerId, "gift_issued", "صدرت تأشيرة هديتك", [`إلى: ${g.greetName}`, `رقم الإهداء: ${giftNo(g.number)}`], `/portal/gifts/${g.id}`);
 }
 
+// ── بطاقة كتبها الزائر قبل الدخول: تُحفظ في متصفحه ساعتين وتُعبّأ في نموذج الإهداء ──
+const DRAFT = "zr_gift_draft";
+export const NEW_GIFT = "/portal/gifts/new";
+export type GiftDraft = { greetName: string; fromName: string; message: string };
+export async function saveGiftDraft(d: GiftDraft) {
+  if (!d.greetName || !d.fromName) throw new RuleError("اكتب الاسم على البطاقة واسمك.");
+  (await cookies()).set(DRAFT, Buffer.from(JSON.stringify(d)).toString("base64url"), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 7200, path: "/" });
+}
+export async function dropGiftDraft() {
+  (await cookies()).delete(DRAFT);
+}
+export async function giftDraft(): Promise<GiftDraft | null> {
+  const raw = (await cookies()).get(DRAFT)?.value;
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Record<string, unknown>;
+    const s = (k: string, max: number) => (typeof v[k] === "string" ? (v[k] as string).slice(0, max) : "");
+    const d = { greetName: s("greetName", 40), fromName: s("fromName", 40), message: s("message", 300) };
+    return d.greetName && d.fromName ? d : null;
+  } catch {
+    return null;
+  }
+}
+/** بعد الدخول: يرجع المعتمر لبطاقته لو كتبها قبل شوية */
+export const draftPath = async () => ((await giftDraft()) && (await getSettings()).giftsOn ? NEW_GIFT : null);
+
 // ── كوكي الهدية: تحفظ الرابط حتى يكمل الزائر الدخول أو التسجيل ──
 const COOKIE = "zr_gift";
 export const isGiftCode = (c: string) => /^[\w-]{16}$/.test(c);

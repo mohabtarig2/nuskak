@@ -17,7 +17,7 @@ import { notifyAdmin } from "@/lib/notify";
 import { currentRate, readLock } from "@/lib/rates";
 import { readPhone } from "@/lib/phone-rule";
 import { ALL_PERMISSIONS, type Permission } from "@/lib/permissions";
-import { cancelUnpaidGift, createGift } from "@/lib/gifts";
+import { cancelUnpaidGift, createGift, dropGiftDraft } from "@/lib/gifts";
 
 const actor = async (u: Awaited<ReturnType<typeof requireCustomer>>) => ({ name: actorName(u), kind: "customer" as const });
 
@@ -202,6 +202,7 @@ export async function createGiftAction(fd: FormData) {
       recipientName: one("recipientName", 80).toUpperCase(), greetName: one("greetName", 40), fromName: one("fromName", 40),
       message: str(fd.get("message")).replace(/\r\n/g, "\n").slice(0, 300), currency: str(fd.get("currency")),
     });
+    await dropGiftDraft();
     return { to: `/portal/gifts/${g.id}`, ok: g.status === "READY" ? "الإهداء جاهز. أرسل الرابط لصاحبه." : "حُفظ الإهداء، وهو بانتظار شحن الرصيد." };
   });
 }

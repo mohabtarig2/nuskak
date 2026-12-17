@@ -19,6 +19,7 @@ a{color:inherit}
 nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--g) 94%,transparent);backdrop-filter:blur(8px);color:var(--c)}
 nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px max(5vw,16px);flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:24px;text-decoration:none}
+.enter{color:inherit;text-decoration:none;font-size:15px;padding:8px}.enter:hover{color:var(--gold2)}
 .links{display:flex;gap:24px;font-size:15px}
 .links a{text-decoration:none;opacity:.85}.links a:hover{opacity:1;color:var(--gold2)}
 @media(max-width:760px){.links{display:none}}

@@ -5,7 +5,7 @@
  */
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { cleanLanding, withGuide, withTrips } from "../lib/landing";
+import { cleanLanding, withGift, withGuide, withTrips } from "../lib/landing";
 import { STARTER_ARTICLES } from "../lib/starter-articles";
 
 const db = new PrismaClient();
@@ -123,6 +123,13 @@ async function main() {
     const saved = await db.setting.findUnique({ where: { key: "landing" } });
     if (saved) await db.setting.update({ where: { key: "landing" }, data: { value: withTrips(cleanLanding(saved.value)) as never } });
     await db.setting.create({ data: { key: "oneoff.trips", value: true } });
+  }
+
+  // «أهدِ عمرة» بدل «تسجيل الدخول» أعلى الصفحة المحفوظة: مرة واحدة
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.giftButton" } }))) {
+    const saved = await db.setting.findUnique({ where: { key: "landing" } });
+    if (saved) await db.setting.update({ where: { key: "landing" }, data: { value: withGift(cleanLanding(saved.value)) as never } });
+    await db.setting.create({ data: { key: "oneoff.giftButton", value: true } });
   }
 
   if (process.env.SEED_DEMO === "1") {
