@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { db } from "./db";
 import { notifyAdmin } from "./notify";
 
-export type ActivityType = "link_opened" | "activated" | "password_reset" | "login" | "login_google" | "login_failed";
+export type ActivityType = "link_opened" | "activated" | "password_reset" | "login" | "login_google" | "login_failed" | "contact_request" | "email_changed" | "phone_changed";
 
 export const ACTIVITY_LABEL: Record<string, string> = {
   link_opened: "فتح رابط التفعيل",
@@ -12,6 +12,9 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   login: "سجّل دخول",
   login_google: "سجّل دخول بحساب Google",
   login_failed: "محاولة دخول بكلمة مرور خاطئة",
+  contact_request: "طلب تغيير بريده أو هاتفه",
+  email_changed: "غيّر بريده بعد التأكيد",
+  phone_changed: "غيّر هاتفه بعد التأكيد",
 };
 
 /** وصف مختصر للجهاز من User-Agent: «جوال · Chrome» */

@@ -1,8 +1,11 @@
 import { requireCustomer } from "@/lib/auth";
 import { PageHead } from "@/components/shell";
-import { Avatar, Field, Flash } from "@/components/ui";
+import { Avatar, Field, Flash, Notice } from "@/components/ui";
 import { Submit } from "@/components/client";
 import { agencyInvoiceAction, changePasswordAction, logoAction } from "@/app/actions/portal";
+import { FormGuard } from "@/components/form-guard";
+import { dropChangeAction, saveProfileAction } from "@/app/actions/contact";
+import { pendingChange } from "@/lib/contact-change";
 import { INVOICE_COLORS, invoiceCfgOf } from "@/lib/agency-invoice";
 import { ColorPick } from "@/components/color-pick";
 import { getSettings } from "@/lib/settings";
@@ -13,18 +16,29 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const u = await requireCustomer();
   const inv = u.account.kind === "AGENCY" && (await getSettings()).agencyInvoiceOn ? invoiceCfgOf(u.account) : null;
+  const wait = await pendingChange(u.id);
   return (
     <>
       <PageHead title="حسابي" />
       <Flash sp={sp} />
-      <section className="card" style={{ maxWidth: 720 }}>
-        <dl className="dl">
-          <dt>الاسم</dt><dd>{u.name}</dd>
-          <dt>البريد</dt><dd className="ltr" style={{ textAlign: "right" }}>{u.email}</dd>
-          <dt>الهاتف</dt><dd className="num" style={{ textAlign: "right" }}>{u.phone ?? "—"}</dd>
-          {u.account.kind === "AGENCY" ? <><dt>الوكالة</dt><dd>{u.account.name}</dd></> : null}
-        </dl>
-      </section>
+      {wait ? (
+        <section className="card stack" style={{ maxWidth: 720 }}>
+          <Notice tone="warning" title="تغيير ينتظر تأكيدك">{wait.step === "new" ? "افتح الرابط الوصلك على بريدك الجديد:" : "افتح الرابط الوصلك على بريدك الحالي:"} <span dir="ltr">{wait.step === "new" ? wait.email : wait.fromEmail}</span>. بياناتك زي ما هي لحد ما تأكد.</Notice>
+          <form action={dropChangeAction}><Submit size="sm" variant="ghost">ألغِ طلب التغيير</Submit></form>
+        </section>
+      ) : null}
+      <form action={saveProfileAction} className="card" style={{ maxWidth: 720 }}>
+        <FormGuard storeKey="profile" />
+        <h2>بياناتي{u.account.kind === "AGENCY" ? <span className="caption"> · {u.account.name}</span> : null}</h2>
+        <div className="grid g2">
+          <Field wide label="الاسم" name="name" required defaultValue={u.name} autoComplete="name" />
+          <Field label="البريد الإلكتروني" name="email" type="email" ltr required defaultValue={u.email} autoComplete="email" />
+          <Field label="رقم الهاتف (واتساب)" name="phone" type="tel" defaultValue={u.phone} />
+          {u.passwordHash ? <Field wide id="f-profile-current" label="كلمة المرور، لحفظ التعديل" name="current" type="password" ltr required autoComplete="current-password" /> : null}
+        </div>
+        <p className="caption">تغيير البريد أو الهاتف بيتأكد برابط نرسله على بريدك الحالي، والبريد الجديد بيتأكد برابط تاني عليه هو.</p>
+        <div><Submit>احفظ</Submit></div>
+      </form>
       {u.account.kind === "AGENCY" && u.isOwner ? (
         <section className="card stack" style={{ maxWidth: 720 }}>
           <h2>شعار وكالتك</h2>

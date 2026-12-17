@@ -17,6 +17,7 @@ import { notifyAdmin } from "@/lib/notify";
 import { currentRate, readLock } from "@/lib/rates";
 import { readPhone } from "@/lib/phone-rule";
 import { ALL_PERMISSIONS, type Permission } from "@/lib/permissions";
+import { closeChanges } from "@/lib/contact-change";
 import { cancelUnpaidGift, createGift, dropGiftDraft } from "@/lib/gifts";
 
 const actor = async (u: Awaited<ReturnType<typeof requireCustomer>>) => ({ name: actorName(u), kind: "customer" as const });
@@ -314,6 +315,7 @@ export async function changePasswordAction(fd: FormData) {
     if (u.passwordHash && !(await checkPassword(str(fd.get("current")), u.passwordHash))) throw new RuleError("كلمة المرور الحالية غير صحيحة.");
     if (pw.length < 8) throw new RuleError("كلمة المرور 8 أحرف على الأقل.");
     await db.user.update({ where: { id: u.id }, data: { passwordHash: await hashPassword(pw) } });
+    await closeChanges(u.id);
     return "تغيّرت كلمة المرور.";
   });
 }

@@ -66,6 +66,7 @@ export async function consumeReset(id: string, userId: string, passwordHash: str
     await tx.user.update({ where: { id: userId }, data: { passwordHash } });
     await tx.passwordReset.deleteMany({ where: { userId, id: { not: id } } });
     await tx.session.deleteMany({ where: { userId } });
+    await tx.contactChange.updateMany({ where: { userId, closedAt: null }, data: { closedAt: new Date() } });
   });
 }
 

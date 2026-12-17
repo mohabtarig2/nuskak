@@ -103,6 +103,23 @@ model User {
   sessions     Session[]
   resets       PasswordReset[]
   activities   Activity[]
+  changes      ContactChange[]
+}
+
+/// تغيير البريد أو الهاتف بانتظار التأكيد (lib/contact-change.ts)
+model ContactChange {
+  id        String    @id // بصمة رمز الرابط
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  step      String    @default("old") // old = رابط البريد الحالي · new = رابط البريد الجديد
+  email     String?
+  phone     String?
+  fromEmail String
+  expiresAt DateTime
+  closedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
 }
 
 /** نشاط المستخدمين: فتح رابط التفعيل، التفعيل، الدخول */

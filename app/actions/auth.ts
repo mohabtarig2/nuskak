@@ -74,7 +74,7 @@ export async function savePhoneAction(fd: FormData) {
   await run("/portal/phone", async () => {
     const ph = readPhone(phone, true);
     await db.user.update({ where: { id: u.id }, data: { phone: ph } });
-    // رقم الحساب = رقم واتساب الإشعارات: يُحفظ مرة واحدة من صاحب الحساب، وتغييره بعدها عبر الإدارة
+    // رقم الحساب = رقم واتساب الإشعارات: يُحفظ هنا مرة واحدة من صاحب الحساب، وتغييره بعدها من «حسابي» بتأكيد البريد
     const owner = u.isOwner || u.account?.kind === "PILGRIM";
     // رقم قديم بدون رمز دولة يُستبدل كمان
     if (u.accountId && owner) {
