@@ -8,6 +8,7 @@ import { dateTime, reqNo } from "@/lib/format";
 import { PageHead } from "@/components/shell";
 import { Button, Empty, Flash, Notice, StatusBadge, WalletBalance } from "@/components/ui";
 import { Submit } from "@/components/client";
+import { openGifts } from "@/lib/gifts";
 import { DashNotes } from "@/components/dash-notes";
 
 export const metadata = { title: "الرئيسية" };
@@ -26,6 +27,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
     db.notification.count({ where: { accountId: acc.id } }),
     db.visaRequest.groupBy({ by: ["status"], where: scope, _count: true }),
   ]);
+  const gifts = acc.kind === "PILGRIM" ? await openGifts(acc.id) : [];
   const c = (s: string[]) => counts.filter((x) => s.includes(x.status)).reduce((a, b) => a + b._count, 0);
 
   return (
@@ -35,6 +37,12 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
       </PageHead>
       <Flash sp={sp} />
       {sp.denied ? <Notice tone="warning">ليس لديك صلاحية لهذه الصفحة. تواصل مع الحساب الرئيسي للوكالة.</Notice> : null}
+
+      {gifts.map((g) => (
+        <Notice key={g.id} tone="success" title={`هدية عمرة من ${g.fromName}`}>
+          تأشيرة {g.greetName} مدفوعة. قدّم المستندات لما تكون جاهزة. <Link href={g.href}>كمّل التقديم</Link>
+        </Notice>
+      ))}
 
       <section className="grid g4" aria-label="ملخص الطلبات">
         <Link className="stat" href="/portal/requests?s=under_review"><span className="k">قيد المراجعة</span><span className="v">{c(["under_review"])}</span></Link>
@@ -62,7 +70,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
                   <tr key={r.id}>
                     <td><Link className="rowlink num" href={`/portal/requests/${r.id}`}>{reqNo(r.number)}</Link></td>
                     <td><div style={{ fontWeight: 600 }} dir="ltr">{r.fullName}</div><div className="num caption">{r.passportNo}</div></td>
-                    <td><StatusBadge status={r.status} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded} /></td>
+                    <td><StatusBadge status={r.status} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded && !r.giftId} /></td>
                     <td className="caption">{dateTime(r.updatedAt)}</td>
                   </tr>))}
                 </tbody></table></div>

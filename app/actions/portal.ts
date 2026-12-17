@@ -17,6 +17,7 @@ import { notifyAdmin } from "@/lib/notify";
 import { currentRate, readLock } from "@/lib/rates";
 import { readPhone } from "@/lib/phone-rule";
 import { ALL_PERMISSIONS, type Permission } from "@/lib/permissions";
+import { cancelUnpaidGift, createGift } from "@/lib/gifts";
 
 const actor = async (u: Awaited<ReturnType<typeof requireCustomer>>) => ({ name: actorName(u), kind: "customer" as const });
 
@@ -24,8 +25,10 @@ const actor = async (u: Awaited<ReturnType<typeof requireCustomer>>) => ({ name:
 export async function createRequestAction(fd: FormData) {
   const u = await requireCustomer("submit");
   const intent = str(fd.get("intent"));
-  await run("/portal/new", async () => {
+  const giftId = str(fd.get("giftId")) || null;
+  await run(giftId ? `/portal/new?gift=${encodeURIComponent(giftId)}` : "/portal/new", async () => {
     if (u.account.kind === "PILGRIM") { const closed = await pilgrimsClosed(); if (closed) throw new RuleError(closed); }
+    if (giftId && !(await db.gift.findFirst({ where: { id: giftId, claimedById: u.account.id, status: "CLAIMED" } }))) throw new RuleError("الإهداء غير موجود أو استُخدم.");
     const issues: string[] = [];
     const data = await readApplicant(fd, u.account.id, undefined, undefined, issues);
     if (isService(data.service) && !(await openServices(u.account)).includes(data.service)) throw new RuleError("هذه الخدمة غير مفعّلة لهذا الحساب.");
@@ -33,7 +36,7 @@ export async function createRequestAction(fd: FormData) {
     const r = await db.visaRequest.create({
       data: {
         ...(data as Prisma.VisaRequestUncheckedCreateInput),
-        accountId: u.account.id, createdById: u.id, createdByName: u.name,
+        accountId: u.account.id, createdById: u.id, createdByName: u.name, giftId,
         fieldSources: sources(fd),
         ...readElig(fd, u.name, u.account.kind === "AGENCY" ? u.account.name : null),
       },
@@ -87,10 +90,10 @@ export async function requestCancelAction(fd: FormData) {
   const u = await requireCustomer("track");
   const id = str(fd.get("id"));
   await run(`/portal/requests/${id}`, async () => {
-    await ownRequest(u, id);
+    const { giftId } = await ownRequest(u, id);
     const r = await customerRequestCancel(id, str(fd.get("reason")), await actor(u));
     if (r === "deleted") return { to: "/portal/requests", ok: "حُذفت المسودة." };
-    return r === "cancelled" ? "أُلغي الطلب ورجع المبلغ لمحفظتك." : "أُرسل طلب الإلغاء للإدارة.";
+    return r === "cancelled" ? (giftId ? "أُلغي الطلب، والإهداء متاح لتقدّم به من جديد." : "أُلغي الطلب ورجع المبلغ لمحفظتك.") : "أُرسل طلب الإلغاء للإدارة.";
   });
 }
 
@@ -184,6 +187,30 @@ export async function topupAction(fd: FormData) {
       `حساب الاستلام: ${recv.bankName}`, `رفعه: ${actorName(u)}`,
     ], `/admin/topups?account=${u.account.id}`).catch((e) => console.error("[topup-notify]", e));
     return { to: "/portal/wallet", ok: "رُفع الإشعار. يزيد رصيدك بعد اعتماد الإدارة." };
+  });
+}
+
+// ── إهداء العمرة ──
+
+export async function createGiftAction(fd: FormData) {
+  const u = await requireCustomer();
+  await run("/portal/gifts/new", async () => {
+    if (u.account.kind !== "PILGRIM") throw new RuleError("إهداء العمرة لحسابات المعتمرين.");
+    if (fd.get("terms") !== "on") throw new RuleError("وافق على شرط الإهداء أولاً.");
+    const one = (k: string, max: number) => str(fd.get(k)).replace(/\s+/g, " ").slice(0, max);
+    const g = await createGift(u.account.id, {
+      recipientName: one("recipientName", 80).toUpperCase(), greetName: one("greetName", 40), fromName: one("fromName", 40),
+      message: str(fd.get("message")).replace(/\r\n/g, "\n").slice(0, 300), currency: str(fd.get("currency")),
+    });
+    return { to: `/portal/gifts/${g.id}`, ok: g.status === "READY" ? "الإهداء جاهز. أرسل الرابط لصاحبه." : "حُفظ الإهداء، وهو بانتظار شحن الرصيد." };
+  });
+}
+
+export async function cancelGiftAction(fd: FormData) {
+  const u = await requireCustomer();
+  await run("/portal/gifts", async () => {
+    await cancelUnpaidGift(str(fd.get("id")), u.account.id);
+    return "أُلغي الإهداء.";
   });
 }
 

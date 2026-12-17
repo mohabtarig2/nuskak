@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { actorName, checkPassword, hashPassword, randomPassword, requireAdmin } from "@/lib/auth";
 import {
-  adminAssignSupplier, adminDeliver, adminForward, adminIssue, setPrice, adminReject, adminReturn, cancelRequest, compensate, editVisa, processAwaiting, reopenAsDraft, resolveCancelRequest, transferRequest, askExtraFile, addExtraFile, removeExtraFile, submitRequest, RETURNABLE_FIELDS, RuleError, type VisaOcr,
+  adminAssignSupplier, approveGiftName, adminDeliver, adminForward, adminIssue, setPrice, adminReject, adminReturn, cancelRequest, compensate, editVisa, processAwaiting, reopenAsDraft, resolveCancelRequest, transferRequest, askExtraFile, addExtraFile, removeExtraFile, submitRequest, RETURNABLE_FIELDS, RuleError, type VisaOcr,
 } from "@/lib/requests";
 import { addEntry } from "@/lib/wallet";
 import { membershipConflict, priceEditConflicts } from "@/lib/pricing";
@@ -53,9 +53,14 @@ export async function requestAction(fd: FormData) {
         await adminReturn(id, reason, fields, actor);
         return "أُرجع الطلب للوكيل.";
       }
-      case "reject":
+      case "gift_name":
+        await approveGiftName(id, actor);
+        return "اعتُمد الاسم. كمّل الطلب.";
+      case "reject": {
         await adminReject(id, str(fd.get("reason")), actor);
-        return "رُفض الطلب ورجع المبلغ كاملاً للمحفظة.";
+        const { giftId } = await db.visaRequest.findUniqueOrThrow({ where: { id }, select: { giftId: true } });
+        return giftId ? "رُفض الطلب، والإهداء متاح لصاحبه ليقدّم من جديد." : "رُفض الطلب ورجع المبلغ كاملاً للمحفظة.";
+      }
       case "cancel":
         await cancelRequest(id, str(fd.get("reason")), actor, str(fd.get("refund")) === "none" ? "none" : "full");
         return "أُلغي الطلب.";
@@ -920,5 +925,15 @@ export async function privacySaveAction(fd: FormData) {
     await savePrivacy({ enabled, months, includeVisa: fd.get("includeVisa") === "on", includeExtra: fd.get("includeExtra") === "on" }, actor.name);
     await notifyAdmin("privacy", enabled ? "تفعيل الحذف التلقائي للمستندات" : "إيقاف الحذف التلقائي للمستندات", [`بواسطة: ${actor.name}`, `المدة: ${months} شهر`], "/admin/privacy").catch(() => {});
     return { to: "/admin/privacy", ok: enabled ? "فُعّل الحذف التلقائي. أول تشغيل خلال ساعة." : "أُوقف الحذف التلقائي." };
+  });
+}
+
+/** إظهار إهداء العمرة للعملاء أو إخفاؤه (المدفوع يبقى شغالاً) */
+export async function giftsOnAction(fd: FormData) {
+  await admin();
+  await run("/admin/gifts", async () => {
+    const on = fd.get("on") === "1";
+    await setSettings({ giftsOn: on });
+    return on ? "الإهداء مفتوح للعملاء." : "أُخفي الإهداء.";
   });
 }

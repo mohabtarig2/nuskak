@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { createSession, homeFor } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { registerClosed } from "@/lib/settings";
+import { pendingGift } from "@/lib/gifts";
 import { appUrl, googleConfig, googleProfile } from "@/lib/google";
 
 const go = (path: string) => NextResponse.redirect(new URL(path, appUrl()));
@@ -39,7 +40,7 @@ export async function GET(req: Request) {
     ]);
   }
   if (!user) {
-    const closed = await registerClosed();
+    const closed = (await pendingGift()) ? null : await registerClosed();
     if (closed) return deny(closed);
     const name = info.name?.trim() || info.email;
     const acc = await db.account.create({
@@ -50,5 +51,5 @@ export async function GET(req: Request) {
   }
   await createSession(user.id);
   await logActivity(user.id, "login_google");
-  return go(user.phone ? homeFor(user) : "/portal/phone");
+  return go(user.phone ? (await pendingGift()) ?? homeFor(user) : "/portal/phone");
 }

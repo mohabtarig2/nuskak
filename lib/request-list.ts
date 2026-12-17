@@ -168,7 +168,7 @@ export function columns(aud: Aud, opts: { price?: boolean; by?: boolean } = {}):
     ...base,
     { header: "الحالة", width: 18, value: (r) => statusLabel(r.status, "customer") },
     ...(opts.price ? [
-      { header: "السعر", width: 11, value: (r: ListRow) => num(r.salePrice), money: true },
+      { header: "السعر", width: 11, value: (r: ListRow) => (r.giftId ? null : num(r.salePrice)), money: true },
       { header: "العملة", width: 7, value: (r: ListRow) => r.currency },
     ] : []),
     ...visa,

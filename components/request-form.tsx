@@ -20,7 +20,7 @@ const GENDERS = [{ value: "M", label: "ذكر" }, { value: "F", label: "أنثى
  * فورم بيانات المتقدم — الحقول بترتيب القسم 1 من قواعد المنصة.
  * عند الإرجاع: الحقول المحددة فقط قابلة للتعديل.
  */
-export function RequestForm({ action, r, mode, nationalities, prices, agencyName, defaults, contact, hidden, service: svc }: {
+export function RequestForm({ action, r, mode, nationalities, prices, agencyName, defaults, contact, hidden, service: svc, gift }: {
   action: (fd: FormData) => Promise<void>;
   r?: VisaRequest | null;
   mode: Mode;
@@ -35,6 +35,8 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
   hidden?: Record<string, string>;
   /** الخدمة: SD عمرة من السودان (افتراضي) · AE مقيم الإمارات */
   service?: Service;
+  /** طلب مدفوع بإهداء: اسم المُهدى له، وبدون قسم الدفع */
+  gift?: { recipientName: string } | null;
 }) {
   const service: Service = r?.service ?? svc ?? "SD";
   const ae = service === "AE";
@@ -47,7 +49,7 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
 
   return (
     <form action={action} className="stack-6">
-      <FormGuard storeKey={r ? r.id : `new${hidden?.accountId ? `:${hidden.accountId}` : ""}`} />
+      <FormGuard storeKey={r ? r.id : `new${hidden?.accountId || hidden?.giftId ? `:${hidden.accountId || hidden.giftId}` : ""}`} />
       {r ? <input type="hidden" name="id" value={r.id} /> : null}
       {hidden ? Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />) : null}
       <input type="hidden" name="service" value={service} />
@@ -168,7 +170,9 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
           defaultValue={r ? { deported: r.eligDeported, activeVisa: r.eligActiveVisa, ack: r.eligAck } : undefined}
           submitLabel="أرسل الطلب"
           draftLabel="احفظ مسودة"
-          extra={
+          extra={gift ? (
+            <Notice tone="success" title="التأشيرة مدفوعة بإهداء">ما عليك أي مبلغ. الطلب لازم يكون باسم صاحب الهدية كما في الجواز: <strong className="ltr">{gift.recipientName}</strong></Notice>
+          ) : (
             <section className="card">
               <h2>الدفع</h2>
               <div className="grid g2">
@@ -177,7 +181,7 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
               </div>
               <Notice tone="warning" title="المبلغ لا يُسترجع بعد دخول نظام العمرة">يُخصم سعر الطلب من محفظتك عند الإرسال. إذا ما كفى الرصيد، يبقى الطلب «بانتظار شحن الرصيد» ويكمل تلقائياً بعد الشحن.</Notice>
             </section>
-          }
+          )}
         />
       )}
     </form>

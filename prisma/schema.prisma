@@ -75,6 +75,8 @@ model Account {
   notifications   Notification[]
   events          AccountEvent[]
   watched         WatchedPassport[]
+  giftsBought     Gift[]          @relation("GiftBuyer")
+  giftsClaimed    Gift[]          @relation("GiftClaimer")
 }
 
 enum UserRole {
@@ -353,6 +355,10 @@ model VisaRequest {
   originalPurchasePrice Decimal? @db.Decimal(12, 2)
   refunded         Boolean       @default(false)
 
+  // طلب مدفوع بإهداء (لا خصم من محفظة صاحب الطلب)
+  giftId           String?
+  gift             Gift?         @relation(fields: [giftId], references: [id])
+
   // المورّد ونقطة اللاعودة (القسم 3)
   supplierId       String?
   supplier         Account?      @relation("RequestSupplier", fields: [supplierId], references: [id])
@@ -391,6 +397,44 @@ model VisaRequest {
   @@index([supplierId, status])
   @@index([clientMark])
   @@index([service, status])
+  @@index([giftId])
+}
+
+// ─── إهداء العمرة ─────────────────────────────────────
+
+enum GiftStatus {
+  AWAITING  // بانتظار رصيد المُهدي
+  READY     // مدفوع، ورابطه جاهز
+  CLAIMED   // استلمه المُهدى له
+  USED      // قُدِّم به طلب
+  CANCELLED // أُلغي قبل الدفع
+}
+
+/** مدفوع مسبقاً من محفظة المُهدي، لشخص واحد بالاسم، لا يُحوَّل ولا يُسترد */
+model Gift {
+  id            String        @id @default(cuid())
+  number        Int           @unique @default(autoincrement()) // GFT-1001
+  code          String        @unique // رمز الرابط الخاص
+  status        GiftStatus    @default(AWAITING)
+  buyerId       String
+  buyer         Account       @relation("GiftBuyer", fields: [buyerId], references: [id])
+  fromName      String        // اسم المُهدي على البطاقة
+  recipientName String        // كما في الجواز
+  greetName     String        // الاسم على البطاقة
+  message       String?
+  currency      String
+  amount        Decimal       @db.Decimal(12, 2)
+  approvedName  String?       // اسم جواز اعتمدته الإدارة رغم اختلافه عن اسم الإهداء
+  paidAt        DateTime?
+  claimedById   String?
+  claimedBy     Account?      @relation("GiftClaimer", fields: [claimedById], references: [id])
+  claimedAt     DateTime?
+  usedAt        DateTime?
+  createdAt     DateTime      @default(now())
+  requests      VisaRequest[]
+
+  @@index([buyerId, status])
+  @@index([claimedById, status])
 }
 
 /** ملفات إضافية للطلب: مطلوبة (fileId فاضي) أو مرفوعة */

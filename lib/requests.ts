@@ -8,6 +8,7 @@ import { REQUEST_FILE_KEYS, SERVICES } from "./services";
 import { reqNo } from "./format";
 import { eventKeyOf, queueNotify, notifyAdmin } from "./notify";
 import { reviewDocs } from "./doc-checks";
+import { giftNameOk, giftNo, settleGifts, tellBuyer } from "./gifts";
 
 type Tx = Prisma.TransactionClient;
 export class RuleError extends Error {}
@@ -69,6 +70,10 @@ async function event(tx: Tx, r: VisaRequest, to: RequestStatus | null, action: s
   // إشعارات خارجية (واتساب / إيميل / n8n) — لا تُفشل الطلب لو تعطّلت
   const key = eventKeyOf(action, to);
   if (key) await queueNotify(tx, r.id, key, internal ? null : reason).catch((e) => console.error("[notify]", e));
+  if (to === "approved" && r.giftId) {
+    const g = r.giftId; // بعد اكتمال المعاملة
+    setTimeout(() => void tellBuyer(g).catch((e) => console.error("[gift]", e)), 1000);
+  }
 }
 
 async function notify(tx: Tx, accountId: string | null, title: string, body?: string, link?: string) {
@@ -88,6 +93,12 @@ function need(cond: unknown, msg: string): asserts cond {
 /** استرجاع كامل لمبلغ الطلب إلى المحفظة بنفس عملة الخصم */
 async function refundFull(tx: Tx, r: VisaRequest, actor: Actor, note: string) {
   if (!r.charged || r.refunded || !r.salePrice || !r.currency) return false;
+  if (r.giftId) {
+    // الإهداء لا يُسترد: يرجع متاحاً لنفس صاحبه ليقدّم من جديد
+    await tx.gift.updateMany({ where: { id: r.giftId, status: "USED" }, data: { status: "CLAIMED", usedAt: null } });
+    await tx.visaRequest.update({ where: { id: r.id }, data: { refunded: true } });
+    return true;
+  }
   await addEntry(tx, { accountId: r.accountId, currency: r.currency, amount: r.salePrice, type: "REFUND", requestId: r.id, actorName: actor.name, note });
   await tx.visaRequest.update({ where: { id: r.id }, data: { refunded: true } });
   return true;
@@ -97,6 +108,22 @@ async function refundFull(tx: Tx, r: VisaRequest, actor: Actor, note: string) {
 async function reversePurchase(tx: Tx, r: VisaRequest, actor: Actor, note: string) {
   if (!r.supplierId || !r.purchasePrice || !r.purchaseCurrency) return;
   await addEntry(tx, { accountId: r.supplierId, currency: r.purchaseCurrency, amount: r.purchasePrice, type: "PURCHASE", requestId: r.id, actorName: actor.name, note });
+}
+
+/** طلب الإهداء لا يتحول للمورّد ولا يصدر باسم غير المُهدى له، إلا باعتماد الإدارة */
+async function needGiftName(tx: Tx, r: VisaRequest) {
+  if (!r.giftId) return;
+  const g = await tx.gift.findUnique({ where: { id: r.giftId } });
+  need(!g || giftNameOk(g, r.fullName), `اسم الجواز يختلف عن اسم الإهداء (${g?.recipientName}). راجعه واعتمد الاسم أولاً.`);
+}
+
+export async function approveGiftName(id: string, actor: Actor) {
+  return db.$transaction(async (tx) => {
+    const r = await load(tx, id);
+    need(r.giftId, "الطلب ليس من إهداء.");
+    await tx.gift.update({ where: { id: r.giftId }, data: { approvedName: r.fullName } });
+    await event(tx, r, null, "gift_name", actor, r.fullName, true);
+  });
 }
 
 // ─── فحوص الإرسال ─────────────────────────────────
@@ -189,6 +216,17 @@ export async function submitRequest(id: string, currency: string, actor: Actor) 
     need((await openServices(account, st)).includes(r.service), `خدمة «${SERVICES[r.service].label}» غير متاحة لحسابك حالياً. تواصل مع زائرون.`);
     const resErr = residenceProblem(r, st.minResidenceMonths);
     need(!resErr, resErr!);
+    if (r.giftId) {
+      const g = await tx.gift.findUniqueOrThrow({ where: { id: r.giftId } });
+      need(g.claimedById === r.accountId, "الإهداء غير مربوط بهذا الحساب.");
+      need(r.service === "SD" && r.nationality === "SD", "الإهداء لتأشيرة عمرة بالجواز السوداني فقط.");
+      const took = await tx.gift.updateMany({ where: { id: g.id, status: "CLAIMED" }, data: { status: "USED", usedAt: new Date() } });
+      need(took.count, "الإهداء استُخدم في طلب آخر.");
+      await tx.visaRequest.update({ where: { id }, data: { currency: g.currency, salePrice: g.amount, salePriceSource: `إهداء ${giftNo(g.number)}`, charged: true, submittedAt: new Date(), status: "under_review" } });
+      await event(tx, r, "under_review", "submitted", actor);
+      await notifyAdmin("request_submitted", `طلب جديد ${reqNo(r.number)} (إهداء)`, [`المتقدم: ${r.fullName}`, ...(giftNameOk(g, r.fullName) ? [] : [`تنبيه: اسم الإهداء ${g.recipientName}`]), `العميل: ${account.name}`], `/admin/requests/${r.id}`, tx);
+      return "under_review" as RequestStatus;
+    }
     const price = await resolveSalePrice(account, r.nationality, currency, r.service);
     if (!price) {
       await notifyAdmin("no_price", "طلب بدون سعر", [`لا يوجد سعر بيع لـ ${account.name} — جنسية ${r.nationality} بعملة ${currency}.`], `/admin/accounts/${account.id}`, tx);
@@ -223,6 +261,7 @@ export async function processAwaiting(accountId: string) {
     });
     if (!done) break;
   }
+  await settleGifts(accountId);
 }
 
 // ─── الإدارة ──────────────────────────────────────
@@ -245,6 +284,7 @@ export async function adminForward(id: string, supplierId: string, actor: Actor)
     const r = await load(tx, id);
     need(r.status === "under_review" || r.status === "supplier_returned", "لا يمكن تحويل الطلب في حالته الحالية.");
     need(!r.cancelRequested, "على الطلب طلب إلغاء معلّق. قرّر فيه أولاً.");
+    await needGiftName(tx, r);
     const supplier = await tx.account.findFirst({ where: { id: supplierId, kind: "SUPPLIER", active: true } });
     need(supplier, "اختر مورّداً مفعّلاً.");
     need(supplier.services.includes(r.service), "هذا المورّد غير مفعّل لخدمة هذا الطلب.");
@@ -369,8 +409,10 @@ export async function reopenAsDraft(id: string, actor: Actor) {
     need(REOPENABLE.includes(r.status), "يمكن فتح الطلبات الملغية أو المرفوضة فقط كمسودة.");
     const dup = await tx.visaRequest.findFirst({ where: { accountId: r.accountId, passportNo: r.passportNo, status: "draft" }, select: { number: true } });
     need(!dup, `توجد مسودة بنفس رقم الجواز: ${dup ? reqNo(dup.number) : ""}.`);
+    const gift = r.giftId ? await tx.gift.findFirst({ where: { id: r.giftId, status: "CLAIMED", claimedById: r.accountId }, select: { id: true } }) : null;
     const n = await tx.visaRequest.create({
       data: {
+        giftId: gift?.id ?? null,
         accountId: r.accountId, createdById: r.createdById, createdByName: r.createdByName,
         passportFileId: r.passportFileId, photoFileId: r.photoFileId,
         fullName: r.fullName, passportNo: r.passportNo, nationality: r.nationality,
@@ -400,6 +442,7 @@ export async function transferRequest(id: string, toId: string, actor: Actor) {
   const out = await db.$transaction(async (tx) => {
     const r = await load(tx, id);
     need(r.accountId !== toId, "الطلب أصلاً في هذا الحساب.");
+    need(!r.giftId, "طلب الإهداء مربوط بصاحبه ولا يُنقل.");
     need(r.status !== "cancelled" && r.status !== "rejected", "لا يُنقل طلب ملغي أو مرفوض.");
     const from = await tx.account.findUniqueOrThrow({ where: { id: r.accountId } });
     const to = await tx.account.findUnique({ where: { id: toId } });
@@ -684,6 +727,7 @@ export async function adminIssue(id: string, visa: VisaInput & { fileId: string 
     const r = await load(tx, id);
     need(["under_review", "supplier_returned", "in_progress"].includes(r.status), "لا يمكن إصدار التأشيرة في حالة الطلب الحالية.");
     need(!r.cancelRequested, "على الطلب طلب إلغاء معلّق. قرّر فيه أولاً.");
+    await needGiftName(tx, r);
     const name = await setSupplier(tx, r, choice, actor);
     await tx.visaRequest.update({
       where: { id },
@@ -720,6 +764,7 @@ export async function setPrice(id: string, kind: "sale" | "purchase", amount: nu
     const r = await load(tx, id);
     need(!["draft", "cancelled", "rejected"].includes(r.status), "لا يمكن تعديل السعر في حالة الطلب الحالية.");
     const sale = kind === "sale";
+    need(!sale || !r.giftId, "الطلب مدفوع بإهداء، وسعره ثابت.");
     const old = sale ? r.salePrice : r.purchasePrice;
     const cur = sale ? r.currency : r.purchaseCurrency;
     need(old !== null && cur, sale ? "الطلب بدون سعر بيع." : "الطلب غير مسند لشركة.");

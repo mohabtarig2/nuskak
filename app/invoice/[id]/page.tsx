@@ -32,6 +32,8 @@ export default async function Invoice({ params, searchParams }: { params: Promis
   const admin = u.role === "ADMIN";
   const ok = admin || (party === "customer" ? u.account?.id === r.accountId && u.account.kind !== "SUPPLIER" && can(u, "wallet") : u.account?.kind === "SUPPLIER" && u.account.id === r.supplierId);
   if (!ok) notFound();
+  // سعر الهدية لا يظهر لمن استلمها
+  if (!admin && party === "customer" && r.giftId) notFound();
 
   const sale = party === "customer";
   const price = sale ? r.salePrice : r.purchasePrice;

@@ -63,12 +63,12 @@ export default async function Requests({ searchParams }: { searchParams: Promise
                 <tr key={r.id}>
                   <td><Link className="rowlink num" href={`/portal/requests/${r.id}`}>{reqNo(r.number)}</Link></td>
                   <td><div className="nk-applicant"><div><div style={{ fontWeight: 600 }} dir="ltr">{r.fullName}</div><div className="num caption">{r.passportNo} {r.service === "AE" ? <span className="nk-svc-tag" title="عمرة لمقيمي الإمارات">الإمارات</span> : null}</div>{r.clientMark ? <span className="nk-mark" title="علامة العميل">{r.clientMark}</span> : null}</div><WatchBell passportNo={r.passportNo} on={watched.has(r.passportNo)} back={back} /></div></td>
-                  <td><StatusBadge status={r.status} reason={["returned", "rejected", "cancelled"].includes(r.status) ? r.reason : null} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded} /></td>
-                  {showPrice ? <td className="n"><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} /></td> : null}
+                  <td><StatusBadge status={r.status} reason={["returned", "rejected", "cancelled"].includes(r.status) ? r.reason : null} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded && !r.giftId} /></td>
+                  {showPrice ? <td className="n">{r.giftId ? "إهداء" : <PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} />}</td> : null}
                   {showBy ? <td className="caption">{r.createdByName}</td> : null}
                   <td className="caption">{dateTime(r.createdAt)}</td>
                   <td className="no-print"><span className="nk-print-menu">
-                    {(ourInv && r.salePrice) || visa || (agency && r.salePrice) ? <PrintMenu id={r.id} party={ourInv && r.salePrice ? "customer" : undefined} agency={agency && !!r.salePrice} visaFileId={visa} visaMime={visa ? mimes[visa] : null} small /> : null}
+                    {(ourInv && r.salePrice && !r.giftId) || visa || (agency && r.salePrice) ? <PrintMenu id={r.id} party={ourInv && r.salePrice && !r.giftId ? "customer" : undefined} agency={agency && !!r.salePrice} visaFileId={visa} visaMime={visa ? mimes[visa] : null} small /> : null}
                     {r.status !== "draft" ? <SendMenu id={r.id} channels={channels} phone={u.account.phone} email={r.email} visa={!!visa} small lockPhone /> : null}
                   </span></td>
                 </tr>

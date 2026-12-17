@@ -36,7 +36,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
   const st = await getSettings();
   const r = await db.visaRequest.findFirst({
     where: { id, accountId: u.account.id, ...(can(u, "all_requests") ? {} : { createdById: u.id }) },
-    include: { events: { orderBy: { createdAt: "asc" } }, extraFiles: { orderBy: { createdAt: "asc" } } },
+    include: { events: { orderBy: { createdAt: "asc" } }, extraFiles: { orderBy: { createdAt: "asc" } }, gift: { select: { recipientName: true } } },
   });
   if (!r) notFound();
   const nat = await db.nationality.findMany();
@@ -50,7 +50,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
   const watching = !!(await db.watchedPassport.findUnique({ where: { accountId_passportNo: { accountId: u.account.id, passportNo: r.passportNo } } }));
 
   let prices: { currency: string; amount: number | null }[] | null = null;
-  if (r.status === "draft") {
+  if (r.status === "draft" && !r.giftId) {
     prices = (await Promise.all(["SAR", "AED"].map(async (c) => ({ currency: c, amount: (await resolveSalePrice(u.account, r.nationality, c))?.amount ?? null })))).filter((p) => p.amount !== null);
     if (!can(u, "wallet")) prices = prices.map((p) => ({ ...p, amount: null }));
   }
@@ -67,18 +67,18 @@ export default async function RequestDetail({ params, searchParams }: { params: 
 
       <section className="card">
         <div className="card-head">
-          <StatusBadge status={r.status} reason={["returned", "rejected", "cancelled"].includes(r.status) ? r.reason : null} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded} />
-          {can(u, "wallet") && r.salePrice ? <span className="row" style={{ gap: 8 }}><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} /><PrintMenu id={r.id} party={st.customerInvoiceOn ? "customer" : undefined} agency={u.account.kind === "AGENCY" && st.agencyInvoiceOn} small /></span> : null}
+          <StatusBadge status={r.status} reason={["returned", "rejected", "cancelled"].includes(r.status) ? r.reason : null} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded && !r.giftId} />
+          {r.giftId ? <span className="chip">مدفوع بإهداء</span> : can(u, "wallet") && r.salePrice ? <span className="row" style={{ gap: 8 }}><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} /><PrintMenu id={r.id} party={st.customerInvoiceOn ? "customer" : undefined} agency={u.account.kind === "AGENCY" && st.agencyInvoiceOn} small /></span> : null}
         </div>
         {r.status === "returned" ? (
           <Notice tone="warning" title="الطلب مُرجع للتعديل">
-            {r.reason}. صلّح الحقول المعلّمة فقط ثم اضغط «أعد الإرسال».{r.returnDeadline ? <> آخر موعد: <strong>{dateTime(r.returnDeadline)}</strong>، بعده يُلغى الطلب تلقائياً ويرجع المبلغ كاملاً.</> : null}
+            {r.reason}. صلّح الحقول المعلّمة فقط ثم اضغط «أعد الإرسال».{r.returnDeadline ? <> آخر موعد: <strong>{dateTime(r.returnDeadline)}</strong>، بعده يُلغى الطلب تلقائياً{r.giftId ? "، والإهداء يبقى متاحاً لتقدّم به من جديد" : " ويرجع المبلغ كاملاً"}.</> : null}
             <div style={{ marginTop: 6 }}>{r.returnedFields.map((f) => <span key={f} className="chip" style={{ marginInlineEnd: 6 }}>{RETURNABLE_FIELDS[f]}</span>)}</div>
           </Notice>
         ) : null}
         {editable ? <DocChecks r={r} compute /> : null}
         {r.status === "awaiting_balance" ? <Notice tone="warning" title="بانتظار شحن الرصيد">رصيدك بـ {r.currency} لا يكفي لسعر الطلب ({money(r.salePrice, r.currency)}). <Link href={`/portal/topup?currency=${r.currency}`}>اشحن الرصيد</Link> والطلب يكمل تلقائياً بعد الاعتماد.</Notice> : null}
-        {r.inUmrahSystem && r.status !== "approved" && r.status !== "rejected" ? <Notice tone="info" title="طلبك قُدِّم رسمياً">دخل الطلب نظام العمرة. من الآن لا يمكن إلغاؤه، وإذا رُفض لا يُسترجع المبلغ.</Notice> : null}
+        {r.inUmrahSystem && r.status !== "approved" && r.status !== "rejected" ? <Notice tone="info" title="طلبك قُدِّم رسمياً">دخل الطلب نظام العمرة. من الآن لا يمكن إلغاؤه{r.giftId ? "" : "، وإذا رُفض لا يُسترجع المبلغ"}.</Notice> : null}
         {REOPENABLE.includes(r.status) && can(u, "submit") ? (
           <Notice tone="info" title="تبغى تقدّم الطلب من جديد؟">
             افتحه كمسودة جديدة بنفس البيانات والمرفقات بدل ما تعبّيها من الأول. الطلب الحالي يبقى في السجل كما هو.
@@ -106,7 +106,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
       </section>
 
       {editable ? (
-        <RequestForm action={updateRequestAction} r={r} mode={r.status === "returned" ? "returned" : "draft"} nationalities={nat} prices={prices}
+        <RequestForm action={updateRequestAction} r={r} mode={r.status === "returned" ? "returned" : "draft"} nationalities={r.giftId ? nat.filter((n) => n.code === "SD") : nat} prices={prices} gift={r.gift}
           agencyName={u.account.kind === "AGENCY" ? u.account.name : null}
           contact={(u.account.phone ?? u.phone) ? { email: u.account.email ?? u.email, phone: u.account.phone ?? u.phone } : null} />
       ) : (
@@ -155,7 +155,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
             <form action={requestCancelAction} className="stack">
               <input type="hidden" name="id" value={r.id} />
               {r.status !== "draft" ? <Field label="سبب الإلغاء" name="reason" textarea required /> : <input type="hidden" name="reason" value="حذف مسودة" />}
-              <p className="caption">{r.status === "draft" ? "المسودة تُحذف نهائياً." : "قبل التحويل للمورّد يرجع المبلغ كاملاً لمحفظتك بعد اعتماد الإدارة. بعد الدخول في نظام العمرة لا يمكن الإلغاء."}</p>
+              <p className="caption">{r.status === "draft" ? "المسودة تُحذف نهائياً." : r.giftId ? "لو أُلغي الطلب قبل تقديمه، يبقى الإهداء متاحاً لتقدّم به من جديد. بعد الدخول في نظام العمرة لا يمكن الإلغاء." : "قبل التحويل للمورّد يرجع المبلغ كاملاً لمحفظتك بعد اعتماد الإدارة. بعد الدخول في نظام العمرة لا يمكن الإلغاء."}</p>
               <div><Submit variant="danger" confirm={r.status === "draft" ? "تحذف المسودة نهائياً؟" : undefined}>{r.status === "draft" ? "احذف المسودة" : "أرسل طلب الإلغاء"}</Submit></div>
             </form>
           </ActionDialog>

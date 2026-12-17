@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS = {
   registerOpen: false, // تسجيل معتمر جديد (بريد أو Google)
   joinOpen: true, // نموذج «سجّل بيانات وكالتك» (طلب انضمام، والحساب ننشئه يدوياً)
   homeMode: "login", // الصفحة الرئيسية: login = تحويل لتسجيل الدخول · landing = الصفحة التعريفية
+  giftsOn: false, // إهداء العمرة: يظهر للمعتمرين وصفحة /gift
   pilgrimsOpen: true, // استقبال المعتمرين (تسجيل + طلبات جديدة)
   pilgrimsClosedMsg: "استقبال طلبات المعتمرين متوقف مؤقتاً. تابعنا وحنرجع قريباً بإذن الله.",
 };

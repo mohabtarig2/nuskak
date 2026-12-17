@@ -12,6 +12,10 @@ import { joinAck, notifyAdmin } from "@/lib/notify";
 import { readPhone } from "@/lib/phone-rule";
 import { intlPhone } from "@/lib/phone";
 import { logActivity } from "@/lib/activity";
+import { claimGift, forgetGift, pendingGift, rememberGift } from "@/lib/gifts";
+
+/** مسار داخل الموقع فقط */
+const inside = (p: string) => /^\/(?![/\\])/.test(p);
 
 export async function logoutAction() {
   await destroySession();
@@ -31,7 +35,8 @@ export async function loginAction(fd: FormData) {
     if (!u.active || (u.account && !u.account.active)) throw new RuleError("هذا الحساب معطّل. تواصل مع زائرون.");
     await createSession(u.id);
     await logActivity(u.id, "login");
-    return { to: next.startsWith("/") && !next.startsWith("//") ? next : homeFor(u) };
+    const gift = u.account?.kind === "PILGRIM" ? await pendingGift() : null;
+    return { to: gift ?? (inside(next) ? next : homeFor(u)) };
   });
 }
 
@@ -41,8 +46,11 @@ export async function registerAction(fd: FormData) {
   const email = str(fd.get("email")).toLowerCase();
   const phone = str(fd.get("phone"));
   const password = str(fd.get("password"));
-  await run("/register", async () => {
-    const closed = await registerClosed();
+  const next = str(fd.get("next"));
+  await run(inside(next) ? `/register?next=${encodeURIComponent(next)}` : "/register", async () => {
+    // من عنده هدية مدفوعة يفتح حساباً حتى لو التسجيل العام مقفول
+    const gift = await pendingGift();
+    const closed = gift ? null : await registerClosed();
     if (closed) throw new RuleError(closed);
     if (!name || !email || !phone) throw new RuleError("الاسم والبريد ورقم الهاتف مطلوبة.");
     const ph = readPhone(phone, true);
@@ -53,7 +61,7 @@ export async function registerAction(fd: FormData) {
       include: { users: true },
     });
     await createSession(acc.users[0].id);
-    return { to: "/portal", ok: "أهلاً بك في زائرون." };
+    return { to: gift ?? (inside(next) ? next : "/portal"), ok: "أهلاً بك في زائرون." };
   });
 }
 
@@ -72,7 +80,23 @@ export async function savePhoneAction(fd: FormData) {
       const acc = await db.account.findUnique({ where: { id: u.accountId }, select: { phone: true } });
       if (!acc?.phone || intlPhone(acc.phone) === false) await db.account.update({ where: { id: u.accountId }, data: { phone: ph } });
     }
-    return { to: "/portal" };
+    return { to: (u.account?.kind === "PILGRIM" ? await pendingGift() : null) ?? "/portal" };
+  });
+}
+
+/** من صفحة الهدية: استلام مباشر لو داخل، وإلا نحفظ الرابط ونوجّهه للتسجيل أو الدخول */
+export async function giftStartAction(fd: FormData) {
+  const code = str(fd.get("code"));
+  const u = await currentUser();
+  if (!u) {
+    await rememberGift(code);
+    redirect(str(fd.get("go")) === "login" ? "/login" : "/register");
+  }
+  await run(`/gift/${encodeURIComponent(code)}`, async () => {
+    if (!u.account) throw new RuleError("الهدية تُستلم بحساب معتمر.");
+    const g = await claimGift(code, u.account);
+    await forgetGift();
+    return { to: `/portal/new?gift=${g.id}`, ok: "استلمت الهدية. كمّل بيانات المعتمر ومستنداته." };
   });
 }
 

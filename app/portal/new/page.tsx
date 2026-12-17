@@ -17,7 +17,9 @@ export default async function NewRequest({ searchParams }: { searchParams: Promi
   const closed = u.account.kind === "PILGRIM" ? await pilgrimsClosed() : null;
   if (closed) return (<><PageHead title="طلب تأشيرة جديد" /><Notice tone="warning" title="التقديم متوقف مؤقتاً">{closed}</Notice></>);
   const [nationalities, s] = await Promise.all([db.nationality.findMany({ orderBy: { nameAr: "asc" } }), getSettings()]);
-  const open = await openServices(u.account, s);
+  const gift = sp.gift ? await db.gift.findFirst({ where: { id: sp.gift, claimedById: u.account.id, status: "CLAIMED" } }) : null;
+  if (sp.gift && !gift) return (<><PageHead title="طلب تأشيرة جديد" /><Notice tone="warning" title="الإهداء غير متاح">الإهداء غير موجود في حسابك أو قُدِّم به طلب من قبل.</Notice></>);
+  const open = (await openServices(u.account, s)).filter((k) => !gift || k === "SD");
   if (!open.length) return (<><PageHead title="طلب تأشيرة جديد" /><Notice tone="warning" title="التقديم متوقف مؤقتاً">لا توجد خدمة مفتوحة لحسابك حالياً. تواصل مع زائرون.</Notice></>);
   const service = isService(sp.service) && open.includes(sp.service) ? sp.service : open.length === 1 ? open[0] : null;
   if (!service) {
@@ -29,7 +31,7 @@ export default async function NewRequest({ searchParams }: { searchParams: Promi
       </>
     );
   }
-  const first = nationalities.find((n) => (service === "AE" ? n.enabledAe : n.enabled));
+  const first = gift ? nationalities.find((n) => n.code === "SD" && n.enabled) : nationalities.find((n) => (service === "AE" ? n.enabledAe : n.enabled));
   const prices = first
     ? await Promise.all(["SAR", "AED"].map(async (c) => ({ currency: c, amount: (await resolveSalePrice(u.account, first.code, c, service))?.amount ?? null })))
     : null;
@@ -40,8 +42,8 @@ export default async function NewRequest({ searchParams }: { searchParams: Promi
       <Flash sp={sp} />
       {open.length > 1 ? <ServicePick services={open} current={service} href={(k) => `/portal/new?service=${k}`} /> : null}
       {!first ? <Notice tone="warning">لا توجد جنسيات مفعّلة حالياً في «{SERVICES[service].label}». تواصل مع زائرون.</Notice> : null}
-      {first && !priced.length ? <Notice tone="warning" title="لا يوجد سعر لحسابك بعد">تقدر تحفظ الطلب كمسودة، والإرسال يتفعّل بعد ما تحدد زائرون سعرك.</Notice> : null}
-      <RequestForm key={service} action={createRequestAction} mode="new" nationalities={nationalities} service={service}
+      {first && !gift && !priced.length ? <Notice tone="warning" title="لا يوجد سعر لحسابك بعد">تقدر تحفظ الطلب كمسودة، والإرسال يتفعّل بعد ما تحدد زائرون سعرك.</Notice> : null}
+      <RequestForm key={service} action={createRequestAction} mode="new" nationalities={gift ? nationalities.filter((n) => n.code === "SD") : nationalities} service={service} gift={gift} hidden={gift ? { giftId: gift.id } : undefined}
         prices={can(u, "wallet") ? (priced.length ? priced : prices) : (priced.length ? priced.map((p) => ({ currency: p.currency, amount: null })) : null)}
         agencyName={u.account.kind === "AGENCY" ? u.account.name : null}
         defaults={{ occupation: s.defaultOccupation, maritalStatus: s.defaultMaritalStatus }}

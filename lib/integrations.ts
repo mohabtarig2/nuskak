@@ -53,6 +53,7 @@ export const ADMIN_EVENTS = [
   { key: "agent_link", label: "وكيل فتح رابط التفعيل أو فعّل حسابه", hint: "أول ما يضغط الرابط في الإيميل، ولما يختار كلمة المرور", def: true },
   { key: "agent_login", label: "وكيل سجّل دخول", hint: "تنبيه واحد كل 30 دقيقة لكل مستخدم كحد أقصى", def: true },
   { key: "privacy", label: "تغيير إعداد الحذف التلقائي للمستندات", hint: "تفعيل أو إيقاف أو تعديل المدة", def: true },
+  { key: "gift_paid", label: "إهداء عمرة مدفوع", hint: "معتمر دفع إهداءً من محفظته", def: true },
   { key: "cancel_dropped", label: "طلب إلغاء سقط", hint: "الطلب دخل نظام العمرة قبل القرار", def: true },
 ] as const;
 export const ADMIN_CHANNELS: { key: AdminChannel; label: string }[] = [
@@ -85,6 +86,7 @@ export type EventKey = (typeof EVENTS)[number]["key"];
 export const PAY_EVENTS = [
   { key: "topup_approved", label: "اعتُمد الشحن (قبول الدفعية)", hint: "رصيد العميل زاد", final: true, def: true },
   { key: "topup_rejected", label: "رُفض إشعار الشحن", hint: "مع سبب الرفض", final: true, def: true },
+  { key: "gift_issued", label: "صدرت تأشيرة الإهداء", hint: "للمُهدي", final: true, def: true },
 ] as const;
 /** كل ما يصل للعميل: أحداث الطلب + أحداث الدفع */
 export const CUSTOMER_EVENTS = [...EVENTS, ...PAY_EVENTS];

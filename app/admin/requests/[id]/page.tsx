@@ -19,6 +19,7 @@ import { FileDrop, VisaDrop } from "@/components/upload";
 import { PriceHistory, PriceTag } from "@/components/price";
 import { PrintMenu } from "@/components/print";
 import { SendMenu } from "@/components/send-menu";
+import { giftNameOk, giftNo } from "@/lib/gifts";
 import { activeChannels, getIntegrations } from "@/lib/integrations";
 import { ImageViewer } from "@/components/viewer";
 import { ActionBar, ActionDialog } from "@/components/action-dialog";
@@ -30,7 +31,7 @@ const ACTIONS: Record<string, string> = {
   submitted: "أُرسل الطلب", charged: "خُصم المبلغ", forwarded: "حُوّل للمورّد", returned: "أُرجع للعميل", resubmitted: "أعاد العميل الإرسال",
   in_umrah: "أُدخل في نظام العمرة", issued: "صدرت التأشيرة", delivered: "سُلّمت للعميل", rejected: "رُفض", cancelled: "أُلغي",
   cancel_requested: "طلب العميل الإلغاء", cancel_declined: "رُفض طلب الإلغاء", reopened: "فُتح كمسودة جديدة", transferred: "نُقل لحساب آخر", file_requested: "طُلب ملف إضافي", file_added: "أُضيف ملف", file_removed: "حُذف ملف", reopened_from: "مسودة منسوخة من طلب سابق", supplier_returned: "أرجعه المورّد", edited: "عدّلت الإدارة البيانات", visa_edited: "عُدّلت بيانات التأشيرة",
-  admin_issued: "أصدرت الإدارة التأشيرة", supplier_assigned: "إسناد التأشيرة لشركة", sale_price: "عُدّل سعر البيع", purchase_price: "عُدّل سعر الشراء",
+  admin_issued: "أصدرت الإدارة التأشيرة", supplier_assigned: "إسناد التأشيرة لشركة", gift_name: "اعتُمد اسم مختلف عن الإهداء", sale_price: "عُدّل سعر البيع", purchase_price: "عُدّل سعر الشراء",
 };
 
 /** حقول الإرجاع مجمّعة كما في تصميم المعالجة */
@@ -46,6 +47,9 @@ const returnGroups = (service: "SD" | "AE") => RETURN_GROUPS
   .filter((g) => g.fields.length)
   .map((g) => (service === "AE" && g.title === "التواصل والضامن" ? { ...g, title: "التواصل" } : g));
 
+const GIFT_FREE = "ما في مبلغ بيرجع: الإهداء يبقى متاحاً لصاحبه ليقدّم من جديد.";
+const GIFT_REFUND = [{ value: "full", label: "الإهداء يرجع متاحاً لصاحبه" }, { value: "none", label: "الإهداء يُعتبر مستخدماً" }];
+
 function Hidden({ id, op }: { id: string; op: string }) {
   return <><input type="hidden" name="id" value={id} /><input type="hidden" name="op" value={op} /></>;
 }
@@ -54,7 +58,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const r = await db.visaRequest.findUnique({
     where: { id },
-    include: { events: { orderBy: { createdAt: "asc" } }, account: true, supplier: true },
+    include: { events: { orderBy: { createdAt: "asc" } }, account: true, supplier: true, gift: true },
   });
   if (!r) notFound();
   const [nat, files, suppliers, ledger, visaEdits, priceEdits, extraFiles, owners] = await Promise.all([
@@ -101,17 +105,23 @@ export default async function AdminRequest({ params, searchParams }: { params: P
       <div className="nk-proc-main">
       <section className="card stack">
         <div className="card-head">
-          <StatusBadge audience="admin" status={r.status} supplierName={r.supplier?.name} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded} />
+          <StatusBadge audience="admin" status={r.status} supplierName={r.supplier?.name} cancelRequested={r.cancelRequested} inUmrahSystem={r.inUmrahSystem} refunded={r.refunded && !r.giftId} />
           <span className="caption">العميل يرى: <strong>{statusLabel(r.status, "customer")}</strong></span>
         </div>
         <div className="kv-tiles">
           <div className="kv-tile"><span className="k">العميل</span><span className="v"><Link href={`/admin/accounts/${r.accountId}`}>{r.account.name}</Link></span><span className="s">{r.account.kind === "PILGRIM" ? "معتمر" : "وكيل"} · رفعه {r.createdByName}</span></div>
-          <div className="kv-tile"><span className="k">سعر البيع</span><span className="v"><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} /></span><span className="s">{r.salePriceSource ?? "—"}{r.charged ? " · مخصوم من المحفظة" : ""}{r.refunded ? " · مُسترجَع" : ""}</span></div>
+          <div className="kv-tile"><span className="k">سعر البيع</span><span className="v"><PriceTag price={r.salePrice} original={r.originalSalePrice} currency={r.currency} /></span><span className="s">{r.salePriceSource ?? "—"}{r.gift ? (r.refunded ? " · الإهداء متاح لصاحبه من جديد" : "") : <>{r.charged ? " · مخصوم من المحفظة" : ""}{r.refunded ? " · مُسترجَع" : ""}</>}</span></div>
           <div className="kv-tile"><span className="k">الشركة</span><span className="v">{r.supplier ? <Link href={`/admin/suppliers/${r.supplier.id}`}>{r.supplier.name}</Link> : r.supplierLater ? "تُحدَّد لاحقاً" : "—"}</span><span className="s">{r.purchasePrice ? <>شراء <PriceTag price={r.purchasePrice} original={r.originalPurchasePrice} currency={r.purchaseCurrency} />{r.purchaseSource ? <> · <span className={`nk-src nk-src-${r.purchaseSource === "supplier" ? "sup" : "adm"}`}>{priceSourceLabel(r.purchaseSource)}</span></> : null}</> : "بدون سعر شراء"}{r.issuedByAdmin ? " · أصدرتها الإدارة" : ""}</span></div>
           {profit !== null && r.currency === r.purchaseCurrency ? <div className="kv-tile is-accent"><span className="k">الربح</span><span className="v num">{money(profit, r.currency)}</span><span className="s">البيع − الشراء</span></div> : null}
           <div className="kv-tile"><span className="k">أُرسل</span><span className="v">{dateTime(r.submittedAt)}</span>{r.inUmrahSystem ? <span className="s">نظام العمرة: {dateTime(r.inUmrahAt)} · {r.inUmrahByName}</span> : null}</div>
           {r.visaNumber ? <div className="kv-tile"><span className="k">التأشيرة</span><span className="v num">{r.visaNumber}</span><span className="s">{r.visaApplicationNo ?? ""}{r.visaExpiresAt ? ` · حتى ${dateOnly(r.visaExpiresAt)}` : ""}</span></div> : null}
         </div>
+        {r.gift && !giftNameOk(r.gift, r.fullName) && !FINAL.includes(r.status) ? (
+          <Notice tone="warning" title="اسم الجواز يختلف عن اسم الإهداء">
+            الإهداء <span className="num">{giftNo(r.gift.number)}</span> باسم <strong className="ltr">{r.gift.recipientName}</strong>، والجواز باسم <strong className="ltr">{r.fullName}</strong>. لو نفس الشخص والفرق في الكتابة اعتمد الاسم، ولو شخص آخر ارفض الطلب.
+            {r.status !== "draft" ? <form action={requestAction} style={{ marginTop: 8 }}><Hidden id={r.id} op="gift_name" /><Submit size="sm" variant="secondary" confirm="تأكدت إنه نفس الشخص؟">نفس الشخص، اعتمد الاسم</Submit></form> : null}
+          </Notice>
+        ) : null}
         <ClientMark id={r.id} value={r.clientMark} action={clientMarkAdminAction} />
         <DocChecks r={r} compute={["draft", "under_review", "returned", "awaiting_balance"].includes(r.status)} />
         {r.reason ? <p className="caption">آخر سبب: <strong>{r.reason}</strong>{r.returnDeadline && r.status === "returned" ? <> · مهلة التعديل {dateTime(r.returnDeadline)}</> : null}</p> : null}
@@ -127,11 +137,11 @@ export default async function AdminRequest({ params, searchParams }: { params: P
         ) : null}
         {r.status === "draft" ? (
           <Notice tone="info" title="مسودة — ما أُرسلت بعد">
-            تقدر ترسلها بنفسك: يُثبَّت سعر {r.account.name} ويُخصم من رصيده (لو ما كفى، يبقى بانتظار الشحن).
+            {r.gift ? <>تقدر ترسلها بنفسك. مدفوعة بالإهداء {giftNo(r.gift.number)}، وما بيتخصم شي من رصيد {r.account.name}.</> : <>تقدر ترسلها بنفسك: يُثبَّت سعر {r.account.name} ويُخصم من رصيده (لو ما كفى، يبقى بانتظار الشحن).</>}
             <form action={adminSubmitDraftAction} className="row" style={{ marginTop: 8, gap: 8 }}>
               <input type="hidden" name="id" value={r.id} />
               <select className="nk-input" name="currency" defaultValue={r.currency ?? "SAR"} style={{ maxWidth: 120 }} aria-label="العملة"><option>SAR</option><option>AED</option></select>
-              <Submit size="sm" confirm={`ترسل الطلب ويُخصم من رصيد ${r.account.name}؟`}>أرسل الطلب</Submit>
+              <Submit size="sm" confirm={r.giftId ? "ترسل الطلب؟" : `ترسل الطلب ويُخصم من رصيد ${r.account.name}؟`}>أرسل الطلب</Submit>
             </form>
           </Notice>
         ) : null}
@@ -152,7 +162,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
                   <form action={requestAction} className="stack">
                     <Hidden id={r.id} op="cancel_approve" />
                     <Field label="الرد على العميل" name="response" textarea required />
-                    {r.supplierId ? <Field label="الاسترجاع" name="refund" options={[{ value: "full", label: "استرجاع كامل للعميل" }, { value: "none", label: "بدون استرجاع (حسب رد المورّد)" }]} defaultValue="full" /> : <p className="caption">قبل التحويل للمورّد: استرجاع كامل.</p>}
+                    {r.supplierId ? <Field label="الاسترجاع" name="refund" options={r.giftId ? GIFT_REFUND : [{ value: "full", label: "استرجاع كامل للعميل" }, { value: "none", label: "بدون استرجاع (حسب رد المورّد)" }]} defaultValue="full" /> : <p className="caption">{r.giftId ? GIFT_FREE : "قبل التحويل للمورّد: استرجاع كامل."}</p>}
                     <div><Submit variant="danger">اعتمد الإلغاء</Submit></div>
                   </form>
                 </ActionDialog>
@@ -229,17 +239,17 @@ export default async function AdminRequest({ params, searchParams }: { params: P
                     <form action={requestAction} className="stack">
                       <Hidden id={r.id} op="cancel" />
                       <Field label="سبب الإلغاء" name="reason" textarea required />
-                      {PRE_SUPPLIER.includes(r.status) ? <p className="caption">قبل التحويل للمورّد: استرجاع كامل.</p> : <Field label="الاسترجاع" name="refund" options={[{ value: "full", label: "استرجاع كامل" }, { value: "none", label: "بدون استرجاع" }]} defaultValue="full" />}
+                      {PRE_SUPPLIER.includes(r.status) ? <p className="caption">{r.giftId ? GIFT_FREE : "قبل التحويل للمورّد: استرجاع كامل."}</p> : <Field label="الاسترجاع" name="refund" options={r.giftId ? GIFT_REFUND : [{ value: "full", label: "استرجاع كامل" }, { value: "none", label: "بدون استرجاع" }]} defaultValue="full" />}
                       <div><Submit variant="danger" confirm="تلغي الطلب؟">ألغِ</Submit></div>
                     </form>
                   </ActionDialog>
                 ) : null}
                 {canReject ? (
-                  <ActionDialog label="ارفض الطلب" variant="danger" icon={<XCircle size={16} aria-hidden />} title="ارفض الطلب (استرجاع كامل)">
+                  <ActionDialog label="ارفض الطلب" variant="danger" icon={<XCircle size={16} aria-hidden />} title={r.giftId ? "ارفض الطلب" : "ارفض الطلب (استرجاع كامل)"}>
                     <form action={requestAction} className="stack">
                       <Hidden id={r.id} op="reject" />
-                      <Field label="سبب الرفض" name="reason" textarea required hint="يظهر للعميل، والمبلغ يرجع لمحفظته كاملاً." />
-                      <div><Submit variant="danger" confirm="ترفض الطلب ويرجع المبلغ كاملاً؟">ارفض</Submit></div>
+                      <Field label="سبب الرفض" name="reason" textarea required hint={r.giftId ? `يظهر للعميل. ${GIFT_FREE}` : "يظهر للعميل، والمبلغ يرجع لمحفظته كاملاً."} />
+                      <div><Submit variant="danger" confirm={r.giftId ? "ترفض الطلب؟" : "ترفض الطلب ويرجع المبلغ كاملاً؟"}>ارفض</Submit></div>
                     </form>
                   </ActionDialog>
                 ) : null}
@@ -349,7 +359,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
           {canPrice ? (
             <ActionDialog label="عدّل السعر" icon={<Pencil size={16} aria-hidden />} title="تعديل السعر يدوياً"
               desc="لو السعر الجديد أقل من الأصلي، يظهر للعميل «مخصوم … من السعر الأصلي». كل تعديل يُسجَّل بسببه.">
-              {r.salePrice ? (
+              {r.salePrice && !r.giftId ? (
                 <form action={requestAction} className="stack">
                   <Hidden id={r.id} op="sale_price" />
                   <Field label={`سعر البيع للعميل (${r.currency})`} name="amount" type="number" step="0.01" min="0" defaultValue={String(r.salePrice)} required
@@ -380,7 +390,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
               <div><Submit variant="secondary" confirm="تضيف التعويض لمحفظة العميل؟">أضف التعويض</Submit></div>
             </form>
           </ActionDialog>
-          {r.status !== "cancelled" && r.status !== "rejected" ? (
+          {r.status !== "cancelled" && r.status !== "rejected" && !r.giftId ? (
             <ActionDialog label="انقل لحساب آخر" icon={<ArrowLeftRight size={16} aria-hidden />} title="انقل الطلب لوكالة أخرى">
               <form action={transferRequestAction} className="stack">
                 <input type="hidden" name="id" value={r.id} />
