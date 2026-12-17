@@ -1,9 +1,10 @@
 import { Fragment, type ReactNode } from "react";
 import { cleanHref, WA } from "@/lib/landing";
+import { IMAGE_LINE, mediaSize } from "@/lib/articles";
 
 /**
  * نص المقال → عناصر React (لا HTML خام، فلا خطر من النص المكتوب).
- * ## عنوان · ### عنوان أصغر · - قائمة · 1. قائمة مرقمة · > تنبيه · **عريض** · [نص](رابط) · سطر فاضي = فقرة
+ * ## عنوان · ### عنوان أصغر · - قائمة · 1. قائمة مرقمة · > تنبيه · **عريض** · [نص](رابط) · ![وصف](صورة "تعليق") · سطر فاضي = فقرة
  */
 function inline(s: string): ReactNode[] {
   return s.split(/(\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\s]+\))/g).map((p, i) => {
@@ -24,6 +25,7 @@ export function ArticleBody({ text }: { text: string }) {
   for (const raw of text.split("\n")) {
     const l = raw.trim();
     if (!l) { out.push({ t: "gap", ls: [] }); continue; }
+    if (IMAGE_LINE.test(l)) { out.push({ t: "img", ls: [l] }); continue; }
     const r = RULES.find(([re]) => re.test(l));
     const t = r?.[1] ?? "p", v = r ? l.replace(r[0], "") : l;
     const last = out.at(-1);
@@ -35,6 +37,11 @@ export function ArticleBody({ text }: { text: string }) {
   return (
     <div className="zs-prose">
       {out.filter((b) => b.t !== "gap").map((b, i) => {
+        if (b.t === "img") {
+          const [, alt, src, cap] = IMAGE_LINE.exec(b.ls[0])!, size = mediaSize(src);
+          if (!size) return null;
+          return <figure key={i}><img src={src} srcSet={`${src}?w=800 800w, ${src} 1600w`} sizes="(max-width: 800px) 92vw, 730px" {...size} alt={alt} loading="lazy" decoding="async" />{cap ? <figcaption>{cap}</figcaption> : null}</figure>;
+        }
         if (b.t === "h2") return <h2 key={i}>{inline(b.ls[0])}</h2>;
         if (b.t === "h3") return <h3 key={i}>{inline(b.ls[0])}</h3>;
         if (b.t === "ul" || b.t === "ol") { const L = b.t; return <L key={i}>{b.ls.map((x, n) => <li key={n}>{inline(x)}</li>)}</L>; }

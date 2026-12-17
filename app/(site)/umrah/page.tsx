@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { siteBase } from "@/lib/articles-store";
 import { UmrahGuide } from "@/components/site/umrah-guide";
-import { RoundCounter } from "@/components/site/round-counter";
 import { ApplyBand } from "@/components/site/apply-band";
 
 export const dynamic = "force-dynamic";
@@ -14,12 +13,12 @@ export default function UmrahPage() {
       <header className="zs-hero"><div className="zs-wrap">
         <h1>عمرتك خطوة بخطوة</h1>
         <p>سبع خطوات من الإحرام إلى الحلق. انزل بالصفحة والرسم يمشي معاك.</p>
-        <div className="zs-row"><a className="zs-btn gold" href="#ihram">ابدأ من الإحرام</a><a className="zs-btn line" href="#counter">عدّاد الأشواط</a></div>
+        <div className="zs-row"><a className="zs-btn gold" href="#ihram">ابدأ من الإحرام</a><Link className="zs-btn line" href="/counter">عدّاد الأشواط</Link></div>
       </div></header>
       <UmrahGuide />
       <section id="counter" className="zs-count-sec"><div className="zs-wrap">
-        <div><h2>عدّاد الأشواط</h2><p>افتحه وأنت في الحرم. زر واحد كبير تضغطه مع كل شوط، والعدد يتحفظ في جهازك حتى لو الشاشة قفلت.</p><p>شكّيت في العدد؟ ابنِ على الأقل وكمّل.</p></div>
-        <RoundCounter />
+        <div><h2>عدّاد الأشواط</h2><p>افتحه وأنت في الحرم. زر واحد كبير تضغطه مع كل شوط، والعدد يتحفظ في جهازك حتى لو الشاشة قفلت.</p></div>
+        <Link className="zs-btn gold" href="/counter">افتح العدّاد</Link>
       </div></section>
       <section className="zs-sec"><div className="zs-wrap narrow">
         <h2>مصادر الدليل</h2>

@@ -11,7 +11,7 @@ export const metadata = { title, description, alternates: { canonical: `${siteBa
 
 export default async function BlogPage() {
   const [rows, u] = await Promise.all([publicArticles(), currentUser()]);
-  const items = rows.map(({ slug, title, excerpt, category, body }) => ({ slug, title, excerpt, category, mins: `${arDigits(minutes(body))} دقيقة قراءة` }));
+  const items = rows.map(({ slug, title, excerpt, category, cover, coverAlt, body }) => ({ slug, title, excerpt, category, cover, coverAlt, mins: `${arDigits(minutes(body))} دقيقة قراءة` }));
   return (
     <>
       <header className="zs-hero"><div className="zs-wrap">

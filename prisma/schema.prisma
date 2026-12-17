@@ -710,6 +710,8 @@ model Article {
   excerpt     String
   category    String
   body        String
+  cover       String    @default("") // رابط /media، فاضي = رسمة القسم
+  coverAlt    String    @default("")
   published   Boolean   @default(false)
   publishedAt DateTime?
   createdAt   DateTime  @default(now())
@@ -783,4 +785,16 @@ model TripBooking {
   updatedAt DateTime          @updatedAt
 
   @@index([tripId, status])
+}
+
+/** صورة عامة في الموقع (/media). منفصلة عن StoredFile لأن ملفات العملاء خاصة */
+model SiteImage {
+  id        String   @id @default(cuid())
+  name      String   // اسم الملف في الرابط، وينتهي بالمقاس: kaaba-1600x900.webp
+  width     Int
+  height    Int
+  data      Bytes    // WebP بعرض 1600 كحد أقصى
+  small     Bytes    // نفس الصورة بعرض 800 للجوال
+  createdBy String
+  createdAt DateTime @default(now())
 }

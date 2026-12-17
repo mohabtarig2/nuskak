@@ -39,7 +39,7 @@ export const nights = (t: { departAt: Date | null; returnAt: Date | null }) => (
 
 /** عدد عربي صحيح: مقعد، مقعدين، 3 مقاعد، 11 مقعد */
 export const count = (n: number, one: string, two: string, few: string) => (n === 1 ? one : n === 2 ? two : `${n} ${n >= 3 && n <= 10 ? few : one}`);
-export const seatsText = (n: number) => count(n, "مقعد", "مقعدين", "مقاعد");
+export const seatsText = (n: number) => (n === 1 ? "مقعد واحد" : count(n, "مقعد", "مقعدين", "مقاعد"));
 export const nightsText = (n: number) => count(n, "ليلة", "ليلتين", "ليالي");
 export const tripMoney = (n: unknown, cur: string) => `${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${cur === "AED" ? "درهم" : "ريال"}`;
 export const listLines = (s: string) => s.split("\n").map((l) => l.replace(/^[-•]\s*/, "").trim()).filter(Boolean);

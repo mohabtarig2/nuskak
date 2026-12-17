@@ -47,8 +47,10 @@ const PAGES = [
   { value: "/register", label: "حساب معتمر جديد" },
   { value: "/join", label: "طلب انضمام وكالة" },
   { value: "/umrah", label: "دليل العمرة المتحرك" },
+  { value: "/counter", label: "عدّاد الأشواط" },
   { value: "/duas", label: "الأدعية" },
   { value: "/blog", label: "المقالات" },
+  { value: "/offers", label: "العروض والأفواج" },
   { value: "/gift", label: "إهداء العمرة" },
   { value: WA, label: "محادثة واتساب" },
 ];
@@ -91,6 +93,18 @@ function Buttons({ list, onChange, ...rest }: { list: LandingButton[]; onChange:
   );
 }
 
+function Icons({ value, onChange }: { value: string; onChange: (k: string) => void }) {
+  return (
+    <div className="nk-le-icons" role="radiogroup" aria-label="الأيقونة">
+      {Object.entries(ICON_PATHS).map(([k, v]) => (
+        <button key={k} type="button" role="radio" aria-checked={value === k} title={v.label} aria-label={v.label} onClick={() => onChange(k)}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden dangerouslySetInnerHTML={{ __html: v.svg }} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Items({ type, list, onChange }: { type: SectionType; list: LandingItem[]; onChange: (l: LandingItem[]) => void }) {
   const name = typeOf(type).item!;
   return (
@@ -101,13 +115,7 @@ function Items({ type, list, onChange }: { type: SectionType; list: LandingItem[
           <Text label={type === "faq" ? "السؤال" : type === "strip" ? "الجملة" : "العنوان"} value={it.title} onChange={(title) => onChange(put(list, i, { ...it, title }))} />
           {type !== "strip" ? <Text area label={type === "faq" ? "الجواب" : "الشرح"} value={it.text} onChange={(text) => onChange(put(list, i, { ...it, text }))} /> : null}
           {type === "list" ? (
-            <div className="nk-le-icons" role="radiogroup" aria-label="الأيقونة">
-              {Object.entries(ICON_PATHS).map(([k, v]) => (
-                <button key={k} type="button" role="radio" aria-checked={(it.icon ?? "check") === k} title={v.label} aria-label={v.label} onClick={() => onChange(put(list, i, { ...it, icon: k }))}>
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden dangerouslySetInnerHTML={{ __html: v.svg }} />
-                </button>
-              ))}
-            </div>
+            <Icons value={it.icon ?? "check"} onChange={(icon) => onChange(put(list, i, { ...it, icon }))} />
           ) : null}
         </div>
       ))}
@@ -242,6 +250,16 @@ export function LandingEditor({ initial, hasPrev, live, price, articles, trips }
               <div className="nk-field"><span className="nk-label">سعر التأشيرة</span><div className="nk-hint">اكتب <b>{PRICE}</b> في أي نص ويظهر مكانها سعر المعتمر من صفحة <a href="/admin/pricing">الأسعار</a>. {price ? <>الحالي: <b>{price}</b></> : <b className="nk-err-text">ما في سعر للمعتمر حالياً، فحيظهر مكانها «{NO_PRICE}».</b>}</div></div>
               <b>الزر في أعلى الصفحة</b>
               <ButtonFields b={c.nav} onChange={(nav) => edit({ nav })} {...common} />
+              <b>الأزرار الثابتة في أسفل الشاشة</b>
+              <div className="nk-hint">بتفضل ظاهرة والزائر نازل في الصفحة.{c.whatsapp ? "" : " رقم الواتساب ما مكتوب، فزر الواتساب بيظهر مكانه زر أعلى الصفحة."}</div>
+              {c.float.map((b, i) => (
+                <div key={i} className="nk-le-item">
+                  <div className="row between"><b>زر ثابت {i + 1}</b><Tools i={i} n={c.float.length} name="الزر" onMove={(d) => edit({ float: move(c.float, i, d) })} onDrop={() => edit({ float: drop(c.float, i) })} /></div>
+                  <ButtonFields b={b} onChange={(v) => edit({ float: put(c.float, i, { ...b, ...v }) })} {...common} />
+                  <Icons value={b.icon} onChange={(icon) => edit({ float: put(c.float, i, { ...b, icon }) })} />
+                </div>
+              ))}
+              {c.float.length < LIMITS.float ? <div><button type="button" className="nk-btn nk-btn-ghost nk-btn-sm" onClick={() => edit({ float: [...c.float, { label: "", href: "", icon: "check" }] })}><Plus size={16} aria-hidden /> أضف زر ثابت</button></div> : null}
               <Text label="عنوان الصفحة في المتصفح وقوقل" value={c.seo.title} onChange={(title) => edit({ seo: { ...c.seo, title } })} />
               <Text area max={300} label="الوصف في قوقل وعند مشاركة الرابط" value={c.seo.description} onChange={(description) => edit({ seo: { ...c.seo, description } })} />
             </>

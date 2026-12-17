@@ -1155,6 +1155,11 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .nk-ae-tools { display: flex; flex-wrap: wrap; gap: 4px; }
 .nk-ae-tools button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-field); color: var(--ink); cursor: pointer; }
 .nk-ae-tools button:hover { border-color: var(--ink); }
+.nk-img-pick img { max-width: 100%; max-height: 220px; width: auto; height: auto; border-radius: var(--radius-sm); align-self: flex-start; }
+.nk-ae-view .zs-prose figure { margin-inline: 0; }
+.nk-ae-view .zs-prose figure img { display: block; width: 100%; height: auto; border-radius: 12px; }
+.nk-ae-view .zs-prose figcaption { font-size: 14px; text-align: center; color: var(--ink-muted); }
+.nk-ae-view > img { width: 100%; height: auto; border-radius: 12px; margin-bottom: 14px; }
 .nk-ae-body { line-height: 1.9; font-size: 16px; }
 .nk-ae-view { max-height: calc(100vh - 170px); overflow: auto; padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); overflow-wrap: anywhere; }
 .nk-ae-view .zs-prose { margin-top: 20px; font-size: 16px; line-height: 1.9; }

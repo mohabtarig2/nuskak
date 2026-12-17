@@ -11,6 +11,6 @@ export default async function EditArticle({ params }: { params: Promise<{ id: st
   await requireAdmin();
   const [a, price] = await Promise.all([db.article.findUnique({ where: { id: (await params).id } }), landingPrice()]);
   if (!a) notFound();
-  const { id, slug, title, excerpt, category, body, published } = a;
-  return <><PageHead title="تعديل مقال" /><ArticleEditor key={id} price={price} initial={{ id, slug, title, excerpt, category, body, published }} /></>;
+  const { id, slug, title, excerpt, category, body, cover, coverAlt, published } = a;
+  return <><PageHead title="تعديل مقال" /><ArticleEditor key={id} price={price} initial={{ id, slug, title, excerpt, category, body, cover, coverAlt, published }} /></>;
 }

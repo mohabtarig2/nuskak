@@ -8,6 +8,7 @@ import { SPLASH_BOOT, SPLASH_CSS, SPLASH_HTML } from "./splash";
  * هذا الملف بدون أسرار وبدون قاعدة بيانات: يعمل في الخادم (الصفحة) وفي المتصفح (المعاينة الحية) بنفس النتيجة.
  */
 export type LandingButton = { label: string; href: string };
+export type FloatButton = LandingButton & { icon: string };
 export type LandingItem = { title: string; text: string; icon?: string };
 export type SectionType = "strip" | "steps" | "cards" | "list" | "faq" | "text" | "cta" | "guide" | "articles" | "trips";
 export type LandingSection = {
@@ -26,6 +27,7 @@ export type Landing = {
   seo: { title: string; description: string };
   whatsapp: string; // أرقام فقط، للأزرار التي رابطها WA
   nav: LandingButton;
+  float: FloatButton[]; // أزرار ثابتة تبقى ظاهرة مع النزول
   hero: { kick: string; title: string; text: string; buttons: LandingButton[] };
   sections: LandingSection[];
   footer: { text: string; note: string };
@@ -61,6 +63,9 @@ export const ICON_PATHS: Record<string, { label: string; svg: string }> = {
   phone: { label: "هاتف", svg: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>' },
   clock: { label: "وقت", svg: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>' },
   money: { label: "دفع", svg: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 12h.01M18 12h.01"/>' },
+  whatsapp: { label: "واتساب", svg: '<path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.6-2-1-1 .8c-.8-.4-1.4-1-1.8-1.8l.8-1-1-2z"/>' },
+  tawaf: { label: "الطواف", svg: '<path d="M8.5 9.5 12 8l3.5 1.5v5L12 16l-3.5-1.5z"/><path d="M8.5 11.3 12 12.6l3.5-1.3"/><path class="orb" d="M20.5 9A9 9 0 1 0 21 12M21 5v4h-4"/>' },
+  plane: { label: "طيران", svg: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.500 1.500L13 8 4.800 6.200c-.5-.1-.9.1-1.100.5l-.3.5c-.2.5-.1 1 .3 1.300L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.500 5.300c.3.4.8.5 1.300.3l.5-.2c.4-.3.6-.7.5-1.200z"/>' },
   pin: { label: "موقع", svg: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>' },
   shield: { label: "أمان", svg: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>' },
 };
@@ -75,6 +80,7 @@ export function newSection(type: SectionType): LandingSection {
 
 const sec = (s: Partial<LandingSection> & Pick<LandingSection, "id" | "type">): LandingSection => ({ on: true, menu: "", kick: "", title: "", text: "", note: "", items: [], buttons: [], ...s });
 const LOGIN = { label: "تسجيل الدخول", href: "/login" };
+export const DEFAULT_FLOAT: FloatButton[] = [{ label: "واتساب", href: WA, icon: "whatsapp" }, { label: "عدّ الأشواط", href: "/counter", icon: "tawaf" }];
 
 /** قسما الدليل والمقالات. prisma/seed.ts يضيفهما مرة واحدة لصفحة محفوظة قبل وجودهما */
 export const GUIDE_SECTION = sec({
@@ -109,6 +115,7 @@ export const DEFAULT_LANDING: Landing = withTrips(withGuide({
   seo: { title: "زائرون | تأشيرات عمرة", description: "تأشيرة العمرة بخطوات سهلة ومتابعة من التقديم حتى موعد السفر." },
   whatsapp: "",
   nav: LOGIN,
+  float: DEFAULT_FLOAT,
   hero: {
     kick: "تأشيرات العمرة",
     title: "تأشيرة عمرتك تبدأ من هنا",
@@ -162,6 +169,7 @@ export const SUGGESTED_LANDING: Landing = withTrips({
   seo: { title: "زائرون | تأشيرة عمرة من السودان بسعر معلن", description: "تأشيرة عمرة بدون خدمات: السعر والمطلوبات قدامك من البداية، وتتابع طلبك أونلاين حتى صدور التأشيرة." },
   whatsapp: "",
   nav: LOGIN,
+  float: DEFAULT_FLOAT,
   hero: {
     kick: "تأشيرة عمرة من السودان",
     title: "تأشيرة عمرتك بسعر واضح",
@@ -244,7 +252,7 @@ export const SUGGESTED_LANDING: Landing = withTrips({
 });
 
 // ── التنظيف قبل الحفظ (والقراءة): حدود للطول والعدد، وروابط آمنة فقط ──
-export const LIMITS = { short: 160, text: 3000, sections: 30, items: 40, buttons: 4 };
+export const LIMITS = { short: 160, text: 3000, sections: 30, items: 40, buttons: 4, float: 2 };
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const arr = (v: unknown, max: number) => (Array.isArray(v) ? v.slice(0, max) : []);
 const one = (v: unknown, max = LIMITS.short) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -268,6 +276,8 @@ export function cleanLanding(input: unknown): Landing {
     seo: { title: one(seo.title), description: one(seo.description, 300) },
     whatsapp: one(r.whatsapp, 30).replace(/\D/g, "").replace(/^00/, ""),
     nav: button(r.nav),
+    // صفحة محفوظة قبل وجود الأزرار الثابتة تأخذ الافتراضي، والمحذوفة من المحرر تبقى محذوفة
+    float: Array.isArray(r.float) ? arr(r.float, LIMITS.float).map((b) => ({ ...button(b), icon: Object.hasOwn(ICON_PATHS, String(obj(b).icon)) ? String(obj(b).icon) : "check" })).filter((b) => b.label || b.href) : DEFAULT_FLOAT,
     hero: { kick: one(hero.kick), title: one(hero.title), text: many(hero.text), buttons: buttons(hero.buttons) },
     sections: arr(r.sections, LIMITS.sections).map(obj).filter((s) => SECTION_TYPES.some((t) => t.key === s.type)).map((s) => {
       const type = s.type as SectionType;
@@ -299,6 +309,8 @@ export function renderLandingBody(raw: Landing, price?: string | null, articles:
     const ext = /^https?:/i.test(href) ? ' target="_blank" rel="noopener"' : "";
     return `<a class="btn ${cls}"${style} href="${esc(href)}"${ext}>${esc(b.label)}</a>`;
   };
+  // زر واتساب بدون رقم مكتوب: يأخذ مكانه زر أعلى الصفحة، عشان المكان ما يفضى
+  const floats = c.float.map((b) => (b.href === WA && !c.whatsapp ? { ...c.nav, icon: "person" } : b)).map((b, i) => link(b, `fl ${i ? "fl-b" : "fl-a"}`).replace(/^(<a[^>]*>)/, `$1<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[b.icon]?.svg ?? ""}</svg>`)).join("");
   const row = (bs: LandingButton[], first: string, rest: string) => bs.map((b, i) => link(b, i ? rest : first)).join("");
   const head = (s: LandingSection) =>
     s.kick || s.title || s.text ? `<div class="head">${s.kick ? `<p class="kick">${esc(s.kick)}</p>` : ""}${s.title ? `<h2>${esc(s.title)}</h2>` : ""}${s.text ? `<p style="color:var(--mut);margin:8px 0 0">${rich(s.text)}</p>` : ""}</div>` : "";
@@ -320,7 +332,7 @@ export function renderLandingBody(raw: Landing, price?: string | null, articles:
     const alt = plain++ % 2 ? " alt" : "";
     if (s.type === "articles") {
       const fill = (t: string) => esc(t.split(PRICE).join(price || NO_PRICE));
-      return `<section class="band${alt}" ${at}><div class="wrap">${head(s)}<div class="posts">${articles.map((a) => `<a class="post" href="/blog/${encodeURIComponent(a.slug)}"><small>${esc(categoryLabel(a.category))}</small><h3>${fill(a.title)}</h3><p>${fill(a.excerpt)}</p><span>اقرا المقال</span></a>`).join("")}</div>${foot}</div></section>`;
+      return `<section class="band${alt}" ${at}><div class="wrap">${head(s)}<div class="posts">${articles.map((a) => `<a class="post" href="/blog/${encodeURIComponent(a.slug)}">${a.cover ? `<img src="${esc(a.cover)}?w=800" alt="${esc(a.coverAlt)}" loading="lazy" decoding="async">` : ""}<small>${esc(categoryLabel(a.category))}</small><h3>${fill(a.title)}</h3><p>${fill(a.excerpt)}</p><span>اقرا المقال</span></a>`).join("")}</div>${foot}</div></section>`;
     }
     if (s.type === "trips") {
       return `<section class="band${alt}" ${at}><div class="wrap">${head(s)}<div class="trips">${trips.map((t) => `<a class="trip" href="/offers/${encodeURIComponent(t.slug)}"><small>${esc(t.when)}</small><h3>${esc(t.title)}</h3>${t.excerpt ? `<p>${esc(t.excerpt)}</p>` : ""}<div><b>${esc(t.price)}</b>${t.oldPrice ? ` <s>${esc(t.oldPrice)}</s>` : ""}<span>${esc(t.seats)}</span></div></a>`).join("")}</div>${foot}</div></section>`;
@@ -355,6 +367,7 @@ ${c.hero.text ? `<p>${rich(c.hero.text)}</p>` : ""}
 ${heroActs ? `<div class="cta">${heroActs}</div>` : ""}
 </div>${LANDING_GATE}</div></header>
 ${shown.map(section).join("\n")}
+${floats ? `<div class="floats" role="group" aria-label="أزرار سريعة" data-s="general">${floats}</div>` : ""}
 <footer data-s="footer"><div class="wrap">
 <a class="brand" href="#top">${mark(22, 24)}زائرون</a>
 <span dir="ltr">zairoon.com</span>

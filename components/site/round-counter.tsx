@@ -17,7 +17,21 @@ export function RoundCounter() {
       const ok = (x: unknown) => (Number.isInteger(x) && (x as number) >= 0 && (x as number) <= 7 ? (x as number) : 0);
       if (v) { setN({ tawaf: ok(v.tawaf), sai: ok(v.sai) }); if (v.kind === "sai") setKind("sai"); }
     } catch {}
+    if (location.hash === "#tawaf" || location.hash === "#sai") setKind(location.hash.slice(1) as Kind);
   }, []);
+  // الشاشة تفضل مضاءة أثناء العد، وترجع لما يفتح الصفحة تاني
+  const going = n[kind] > 0 && n[kind] < 7;
+  useEffect(() => {
+    if (!going || !("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | null = null, off = false;
+    const on = async () => {
+      if (document.visibilityState !== "visible") return;
+      try { const l = await navigator.wakeLock.request("screen"); if (off) l.release(); else lock = l; } catch {}
+    };
+    on();
+    document.addEventListener("visibilitychange", on);
+    return () => { off = true; document.removeEventListener("visibilitychange", on); lock?.release(); };
+  }, [going]);
   const save = (k: Kind, next: Record<Kind, number>) => {
     setKind(k); setN(next);
     try { localStorage.setItem(KEY, JSON.stringify({ ...next, kind: k })); } catch {}

@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "./db";
 
-const card = { slug: true, title: true, excerpt: true, category: true } as const;
+const card = { slug: true, title: true, excerpt: true, category: true, cover: true, coverAlt: true } as const;
 
 export const latestArticles = (take = 3) => db.article.findMany({ where: { published: true }, orderBy: { publishedAt: "desc" }, take, select: card });
 export const publicArticles = () => db.article.findMany({ where: { published: true }, orderBy: { publishedAt: "desc" }, take: 500, select: { ...card, body: true, publishedAt: true, updatedAt: true } });

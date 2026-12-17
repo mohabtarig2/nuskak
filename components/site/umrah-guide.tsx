@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Pause, Play } from "lucide-react";
 import { UMRAH_STEPS } from "@/lib/umrah";
@@ -55,6 +56,7 @@ export function UmrahGuide() {
                 <div className="zs-say-foot"><cite>{x.source}</cite><CopyButton text={duaShare(x)} /></div>
               </figure>
             ))}
+            {s.id === "tawaf" || s.id === "sai" ? <p><Link className="zs-btn line sm" href={`/counter#${s.id}`}>عدّ الأشواط</Link></p> : null}
             {s.women ? <p className="zs-aside"><b>للمرأة:</b> {s.women}</p> : null}
             {s.note ? <p className="zs-aside gold"><b>انتبه:</b> {s.note}</p> : null}
           </section>

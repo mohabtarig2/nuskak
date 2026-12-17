@@ -9,7 +9,7 @@ export function ArticleCards({ items, big }: { items: (ArticleCard & { mins: str
     <div className={big ? "zs-cards has-lead" : "zs-cards"}>
       {items.map((a) => (
         <article key={a.slug} className="zs-card">
-          <Cover category={a.category} />
+          <Cover category={a.category} src={a.cover} alt={a.coverAlt} />
           <div><p className="zs-meta">{categoryLabel(a.category)} · {a.mins}</p><h3><Link href={`/blog/${encodeURIComponent(a.slug)}`}>{a.title}</Link></h3><p>{a.excerpt}</p></div>
         </article>
       ))}
