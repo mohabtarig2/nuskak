@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { RotateCcw, Undo2 } from "lucide-react";
 import { arDigits } from "@/lib/articles";
+import { hit } from "@/lib/hits";
 
 type Kind = "tawaf" | "sai";
 const KEY = "zr-rounds";
@@ -37,7 +38,7 @@ export function RoundCounter() {
     try { localStorage.setItem(KEY, JSON.stringify({ ...next, kind: k })); } catch {}
   };
   const c = n[kind];
-  const set = (v: number) => { save(kind, { ...n, [kind]: v }); try { navigator.vibrate?.(v === 7 ? [80, 60, 80] : 40); } catch {} };
+  const set = (v: number) => { if (v > c) hit(v === 7 ? `#${kind}` : "#tap"); save(kind, { ...n, [kind]: v }); try { navigator.vibrate?.(v === 7 ? [80, 60, 80] : 40); } catch {} };
   const hint = kind === "tawaf"
     ? c === 0 ? "اضغط لما ترجع للحجر الأسود وتكمل الشوط الأول" : c === 7 ? "كملت الطواف. صلّ ركعتين خلف المقام" : `باقي ${arDigits(7 - c)}. اضغط كل ما تصل الحجر الأسود`
     : c === 0 ? "ابدأ من الصفا، واضغط لما تصل المروة" : c === 7 ? "كملت السعي على المروة. باقي الحلق أو التقصير" : c % 2 ? "أنت على المروة. اضغط لما تصل الصفا" : "أنت على الصفا. اضغط لما تصل المروة";

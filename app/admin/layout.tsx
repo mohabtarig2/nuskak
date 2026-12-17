@@ -23,6 +23,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       { href: "/admin/users", label: "حالات المستخدمين", icon: "account" },
       { href: "/admin/activity", label: "نشاط الوكلاء", icon: "history" },
     ] },
+    { href: "/admin/visits", label: "الزيارات", icon: "visits" },
     { href: "/admin/trips", label: "العروض والأفواج", icon: "trips" },
     { href: "/admin/gifts", label: "إهداء العمرة", icon: "gift" },
     { href: "/admin/replies", label: "الردود الجاهزة", icon: "replies" },

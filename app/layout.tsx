@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Alexandria, IBM_Plex_Mono, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { Splash } from "@/components/splash";
+import { Hit } from "@/components/hit";
+import { HIT_JS } from "@/lib/hits";
 import "./globals.css";
 
 const alexandria = Alexandria({ subsets: ["arabic", "latin"], weight: ["500", "700", "800"], variable: "--f-alexandria", display: "swap" });
@@ -17,7 +19,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning className={`${alexandria.variable} ${plex.variable} ${mono.variable}`}>
-      <body><Splash />{children}</body>
+      <body><script dangerouslySetInnerHTML={{ __html: HIT_JS }} /><Splash />{children}<Hit /></body>
     </html>
   );
 }

@@ -798,3 +798,14 @@ model SiteImage {
   createdBy String
   createdAt DateTime @default(now())
 }
+
+/** زيارة جهاز لصفحة في يوم (بتوقيت الرياض). visitor رقم عشوائي من المتصفح، بدون IP. الصفحات التي تبدأ بـ # أفعال في العدّاد */
+model SiteHit {
+  day     DateTime @db.Date
+  visitor String
+  page    String
+  n       Int      @default(1)
+
+  @@id([day, visitor, page])
+  @@index([page, day])
+}

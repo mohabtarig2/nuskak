@@ -1,6 +1,7 @@
 import { LANDING_CSS, LANDING_GATE, LANDING_SYMBOL, LANDING_TAWAF } from "./landing-art";
 import { categoryLabel, type ArticleCard } from "./articles";
 import type { TripCard } from "./trips";
+import { HIT_JS } from "./hits";
 import { SPLASH_BOOT, SPLASH_CSS, SPLASH_HTML } from "./splash";
 
 /**
@@ -398,7 +399,7 @@ ${LANDING_CSS}${opts.preview ? "[data-s]{cursor:pointer}[data-s]:hover{outline:3
 </style>
 </head>
 <body>
-${opts.preview ? "" : `<script>${SPLASH_BOOT}</script><div class="zr-splash" aria-hidden="true">${SPLASH_HTML}</div>`}
+${opts.preview ? "" : `<script>${SPLASH_BOOT}${HIT_JS}zrHit("/")</script><div class="zr-splash" aria-hidden="true">${SPLASH_HTML}</div>`}
 ${renderLandingBody(c, opts.price, opts.articles, opts.trips)}
 </body>
 </html>`;
