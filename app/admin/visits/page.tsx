@@ -10,7 +10,7 @@ import { SourceIcon } from "@/components/source-icon";
 import { SourceLinks } from "@/components/source-links";
 import { siteBase } from "@/lib/articles-store";
 import { sourceName } from "@/lib/sources";
-import { CircleCheck, Eye, FileText, Gift, MousePointerClick, Smartphone, UserPlus, Users } from "lucide-react";
+import { CircleCheck, Eye, HandHeart, MapPin, ShieldCheck, Wrench, FileText, Gift, MousePointerClick, Smartphone, UserPlus, Users } from "lucide-react";
 
 export const metadata = { title: "الزيارات" };
 const RANGES = [["1", "اليوم"], ["7", "آخر 7 أيام"], ["30", "آخر 30 يوم"], ["all", "من البداية"]] as const;
@@ -20,10 +20,13 @@ export default async function Visits({ searchParams }: { searchParams: Promise<R
   const q = (await searchParams).r, r = RANGES.find(([k]) => k === q)?.[0] ?? "7";
   const from = r === "all" ? new Date(0) : new Date(+today() - (Number(r) - 1) * 864e5);
   const [[sum], pages, days, first, trips, posts, srcs, lands, accs, gifts, reqs, srcFirst] = await Promise.all([
-    db.$queryRaw<{ people: number; views: number; opened: number; used: number; tawaf: number; sai: number }[]>`
+    db.$queryRaw<{ people: number; views: number; opened: number; used: number; tawaf: number; sai: number; card: number; cardIn: number; pass: number; miqat: number; tools: number }[]>`
       SELECT count(DISTINCT "visitor")::int AS people, coalesce(sum("n") FILTER (WHERE "page" NOT LIKE '#%'), 0)::int AS views,
         count(DISTINCT "visitor") FILTER (WHERE "page" = '/counter')::int AS opened, count(DISTINCT "visitor") FILTER (WHERE "page" = '#tap')::int AS used,
-        count(DISTINCT "visitor") FILTER (WHERE "page" = '#tawaf')::int AS tawaf, count(DISTINCT "visitor") FILTER (WHERE "page" = '#sai')::int AS sai
+        count(DISTINCT "visitor") FILTER (WHERE "page" = '#tawaf')::int AS tawaf, count(DISTINCT "visitor") FILTER (WHERE "page" = '#sai')::int AS sai,
+        count(DISTINCT "visitor") FILTER (WHERE "page" = '#card')::int AS card, count(DISTINCT "visitor") FILTER (WHERE "page" = '#card-in')::int AS "cardIn",
+        count(DISTINCT "visitor") FILTER (WHERE "page" = '#pass')::int AS pass, count(DISTINCT "visitor") FILTER (WHERE "page" = '#miqat')::int AS miqat,
+        count(DISTINCT "visitor") FILTER (WHERE "page" IN ('/tools', '/dua-card', '/passport-check', '/miqat'))::int AS tools
       FROM "SiteHit" WHERE "day" >= ${from}::date`,
     db.$queryRaw<{ page: string; people: number; views: number }[]>`
       SELECT "page", count(DISTINCT "visitor")::int AS people, sum("n")::int AS views FROM "SiteHit" WHERE "day" >= ${from}::date AND "page" NOT LIKE '#%' GROUP BY "page" ORDER BY people DESC, views DESC LIMIT 50`,
@@ -62,6 +65,12 @@ export default async function Visits({ searchParams }: { searchParams: Promise<R
     { k: "استعملوا العدّاد", I: MousePointerClick, v: sum.used, s: "ضغطوا شوط واحد على الأقل", dark: true },
     { k: "كمّلوا سبعة أشواط", I: CircleCheck, v: sum.tawaf, s: `في الطواف، و${sum.sai} في السعي` },
   ];
+  const tools = [
+    { k: "فتحوا الأدوات الجديدة", I: Wrench, v: sum.tools, s: "الكرت والجواز والميقات", dark: true },
+    { k: "عملوا كرت «أدعو لي»", I: HandHeart, v: sum.card, s: `و${sum.cardIn} فتحوا كرت وصلهم` },
+    { k: "فحصوا جوازهم", I: ShieldCheck, v: sum.pass, s: "عرفوا إذا صالح للعمرة", dark: true },
+    { k: "عرفوا ميقاتهم", I: MapPin, v: sum.miqat, s: "من «ميقاتك وين؟»" },
+  ];
   const results = [
     { k: "حسابات جديدة", I: UserPlus, v: tot.acc, s: "معتمرين عرفنا جوا من وين" },
     { k: "إهداءات مدفوعة", I: Gift, v: tot.gift, s: "دفعوا في المدة دي", dark: true },
@@ -72,6 +81,10 @@ export default async function Visits({ searchParams }: { searchParams: Promise<R
       <PageHead title="الزيارات" sub={first ? `العد بدأ ${dateOnly(first.day)}.` : "العد بيبدأ مع أول زائر."} />
       <nav className="row" aria-label="المدة" style={{ gap: 8 }}>{RANGES.map(([k, l]) => <Link key={k} href={`?r=${k}`} aria-current={k === r ? "page" : undefined} className={`nk-btn nk-btn-sm nk-btn-${k === r ? "primary" : "secondary"}`}>{l}</Link>)}</nav>
       <div className="grid g4">{stats.map((s) => <div key={s.k} className={`stat${s.dark ? " dark" : ""}`}><span className="k stat-ico"><s.I size={17} aria-hidden />{s.k}</span><span className="v">{s.v.toLocaleString("en-US")}</span><span className="s">{s.s}</span></div>)}</div>
+      <section className="card">
+        <h2>أدوات المعتمر</h2>
+        <div className="grid g4">{tools.map((s) => <div key={s.k} className={`stat${s.dark ? " dark" : ""}`}><span className="k stat-ico"><s.I size={17} aria-hidden />{s.k}</span><span className="v">{s.v.toLocaleString("en-US")}</span><span className="s">{s.s}</span></div>)}</div>
+      </section>
       <section className="card">
         <h2>جوا من وين؟</h2>
         {rows.length ? <>

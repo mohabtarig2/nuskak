@@ -14,6 +14,7 @@ export const SOURCES = {
   yt: { name: "يوتيوب", color: "#FF0000" },
   google: { name: "قوقل", color: "#4285F4" },
   bing: { name: "بينق", color: "#008373" },
+  card: { name: "كروت «أدعو لي»", color: "#B8893A" },
   direct: { name: "دخول مباشر", color: "#6B7280" },
 } as const;
 export type KnownSource = keyof typeof SOURCES;
@@ -32,6 +33,7 @@ const ALIAS: Record<string, KnownSource> = {
   yt: "yt", youtube: "yt",
   google: "google", gclid: "google",
   bing: "bing",
+  card: "card",
 };
 
 const HOSTS: [RegExp, KnownSource][] = [
