@@ -6,7 +6,7 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { cleanLanding, withGift, withGuide, withTrips } from "../lib/landing";
-import { STARTER_ARTICLES } from "../lib/starter-articles";
+import { STARTER_ARTICLES, STARTER_ARTICLES_2 } from "../lib/starter-articles";
 
 const db = new PrismaClient();
 
@@ -116,6 +116,16 @@ async function main() {
       db.setting.create({ data: { key: "oneoff.articles", value: true } }),
     ]);
     console.log(`✓ ${STARTER_ARTICLES.length} مقالات بداية${saved ? " وقسمان في الصفحة التعريفية" : ""}`);
+  }
+
+  // الدفعة التانية من المقالات: مرة واحدة، وما يتكرر لو اتحذف من الإدارة
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.articles2" } }))) {
+    const now = Date.now();
+    await db.$transaction([
+      db.article.createMany({ skipDuplicates: true, data: STARTER_ARTICLES_2.map((a, i) => ({ ...a, published: true, publishedAt: new Date(now - i * 60_000) })) }),
+      db.setting.create({ data: { key: "oneoff.articles2", value: true } }),
+    ]);
+    console.log(`✓ ${STARTER_ARTICLES_2.length} مقالات جديدة`);
   }
 
   // قسم العروض في الصفحة التعريفية المحفوظة: مرة واحدة، ولا يظهر للناس حتى يُنشر عرض
