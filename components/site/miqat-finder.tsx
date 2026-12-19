@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, MapPin, RotateCcw, Search } from "lucide-react";
+import { Check, Copy, MapPin, Pencil, RotateCcw, Search } from "lucide-react";
 import { hit } from "@/lib/hits";
 import { COUNTRIES, MIQATS, REDSEA_NOTE, SA_CITIES, countryBy, mapUrl, type Country, type MiqatKey } from "@/lib/miqat";
 import { waShare } from "./copy";
@@ -40,14 +40,14 @@ const MODE_LABEL: Record<Mode, [string, string]> = { air: ["بالطيارة", "
 
 /** ميقاتك وين؟ البلد وطريقة السفر، وتعرف تحرم متين ومن وين. الاختيارات في الرابط عشان يتشارك */
 export function MiqatFinder({ base }: { base: string }) {
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState("SD"); // السودان افتراضياً
   const [q, setQ] = useState("");
   const [city, setCity] = useState("");
   const [mode, setMode] = useState<Mode | null>(null);
   const [first, setFirst] = useState<First | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // من الرابط أو من لغة الجهاز
+  // من الرابط، وإلا يفضل السودان
   useEffect(() => {
     const sp = new URLSearchParams(location.search);
     const c = sp.get("c")?.toUpperCase() ?? "";
@@ -55,9 +55,6 @@ export function MiqatFinder({ base }: { base: string }) {
       setCode(c); setCity(sp.get("city") ?? "");
       const m = sp.get("m"); if (m === "air" || m === "land" || m === "sea") setMode(m);
       const f = sp.get("f"); if (f === "makkah" || f === "madinah") setFirst(f);
-    } else {
-      const reg = (navigator.language.split("-")[1] ?? "").toUpperCase();
-      if (countryBy(reg)) setCode(reg);
     }
   }, []);
   const c = countryBy(code);
@@ -74,7 +71,7 @@ export function MiqatFinder({ base }: { base: string }) {
   useEffect(() => { if (res) { history.replaceState(null, "", link.replace(base, "")); hit("#miqat"); } }, [res?.title, link]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (k: string) => { setCode(k); setQ(""); setCity(""); setMode(null); setFirst(null); };
-  const reset = () => { pick(""); history.replaceState(null, "", "/miqat"); };
+  const reset = () => { pick("SD"); history.replaceState(null, "", "/miqat"); };
   const copy = async () => { setCopied(await navigator.clipboard.writeText(link).then(() => true, () => false)); setTimeout(() => setCopied(false), 2000); };
   const found = q.trim() ? COUNTRIES.filter((x) => x.name.includes(q.trim()) || x.code === q.trim().toUpperCase()).slice(0, 8) : [];
   const modes = c && c.code !== "SA" ? availableModes(c) : [];
@@ -84,7 +81,7 @@ export function MiqatFinder({ base }: { base: string }) {
       <fieldset className="zs-miqat-q">
         <legend>جاي من وين؟</legend>
         {c ? (
-          <div className="zs-miqat-chosen"><span className="zs-flag" aria-hidden>{c.flag}</span><b>{c.name}</b><button type="button" className="zs-mini" onClick={() => pick("")}>غيّر البلد</button></div>
+          <div className="zs-miqat-chosen"><span className="zs-flag" aria-hidden>{c.flag}</span><b>{c.name}</b><button type="button" className="zs-miqat-change" onClick={() => pick("")}><Pencil size={16} aria-hidden /> غيّر البلد</button></div>
         ) : (
           <div className="zs-miqat-search">
             <Search size={18} aria-hidden />
