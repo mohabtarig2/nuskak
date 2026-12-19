@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteBase(), gifts = (await getSettings()).giftsOn;
   return [
-    ...["/", "/umrah", "/duas", "/counter", "/tools", "/dua-card", "/passport-check", "/miqat", "/blog", "/offers", ...(gifts ? ["/gift"] : [])].map((p) => ({ url: base + p })),
+    ...["/", "/umrah", "/duas", "/counter", "/tools", "/dua-card", "/passport-check", "/miqat", "/miqat/dhul-hulaifa", "/miqat/juhfa", "/miqat/qarn", "/miqat/yalamlam", "/miqat/dhat-irq", "/blog", "/offers", ...(gifts ? ["/gift"] : [])].map((p) => ({ url: base + p })),
     ...(await publicArticles()).map((a) => {
       const images = [...new Set([a.cover, ...imagesIn(a.body).map((i) => i.url)].filter(Boolean))].map((x) => base + x);
       return { url: `${base}/blog/${encodeURIComponent(a.slug)}`, lastModified: a.updatedAt, ...(images.length ? { images } : {}) };

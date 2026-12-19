@@ -67,7 +67,7 @@ export function DuaCard({ base, received }: { base: string; received?: { name: s
   const [name, setName] = useState("");
   const [m, setM] = useState(0);
   const [msgState, setMsgState] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"" | "msg" | "link">("");
   const msgRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (received) hit("#card-in"); }, [received]);
   const n = cleanName(name), url = base + cardPath(n || "اسمك", m);
@@ -87,10 +87,10 @@ export function DuaCard({ base, received }: { base: string; received?: { name: s
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     setMsgState("الكرت اتنزّل في جهازك. أرسله في واتساب أو حطه في الحالة.");
   };
-  const copy = async () => {
+  const copy = async (what: "msg" | "link") => {
     if (!ready()) return;
-    setCopied(await navigator.clipboard.writeText(text).then(() => true, () => false));
-    setTimeout(() => setCopied(false), 2000);
+    if (await navigator.clipboard.writeText(what === "msg" ? text : url).then(() => true, () => false)) setCopied(what);
+    setTimeout(() => setCopied(""), 2000);
   };
 
   return (
@@ -116,7 +116,8 @@ export function DuaCard({ base, received }: { base: string; received?: { name: s
             <div className="zs-dua-acts">
               <button type="button" className="zs-btn gold" onClick={share}><Share2 size={19} aria-hidden /> شارك الكرت</button>
               <a className="zs-btn line dark" href={n ? waShare(text) : undefined} target="_blank" rel="noopener" onClick={(e) => { if (!ready()) e.preventDefault(); }}>أرسل الرابط في واتساب</a>
-              <button type="button" className="zs-mini" onClick={copy}>{copied ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />} {copied ? "اتنسخ" : "انسخ الرسالة"}</button>
+              <button type="button" className="zs-mini" onClick={() => copy("link")}>{copied === "link" ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />} {copied === "link" ? "اتنسخ الرابط" : "انسخ الرابط"}</button>
+              <button type="button" className="zs-mini" onClick={() => copy("msg")}>{copied === "msg" ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />} {copied === "msg" ? "اتنسخت" : "انسخ الرسالة"}</button>
             </div>
             <p className="zs-dua-note" role="status">{msgState ?? <><Download size={15} aria-hidden /> «شارك الكرت» بيرسل صورة الكرت. ولو جهازك ما بيدعم المشاركة، بتتنزل الصورة عندك.</>}</p>
           </div>
