@@ -1184,3 +1184,14 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .nk-gift-path .done span { background: var(--gold-soft); color: var(--ink); }
 .nk-gift-path [aria-current] { color: var(--ink); font-weight: 700; }
 .nk-gift-path [aria-current] span { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+
+/* الزيارات: مصادر الزوار */
+.src-ico { flex: none; display: block; }
+.src-cell { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; white-space: nowrap; }
+.stat-ico { display: inline-flex; align-items: center; gap: 6px; }
+.src-bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 6px; min-width: 80px; }
+.src-bar span { display: block; height: 100%; border-radius: 3px; background: #D9A852; }
+.src-links { display: grid; gap: 10px; }
+.src-link { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.src-link .src-cell { min-width: 130px; }
+.src-link code { direction: ltr; text-align: left; font-size: 13px; color: var(--ink-muted); flex: 1; min-width: 160px; overflow-wrap: anywhere; }

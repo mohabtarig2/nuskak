@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { signupSource } from "@/lib/sources-server";
 import { db } from "@/lib/db";
 import { checkPassword, createSession, currentUser, destroySession, hashPassword, homeFor } from "@/lib/auth";
 import { RuleError } from "@/lib/requests";
@@ -58,7 +59,7 @@ export async function registerAction(fd: FormData) {
     if (password.length < 8) throw new RuleError("كلمة المرور 8 أحرف على الأقل.");
     if (await db.user.findUnique({ where: { email } })) throw new RuleError("هذا البريد مسجّل. سجّل الدخول.");
     const acc = await db.account.create({
-      data: { kind: "PILGRIM", name, email, phone: ph, users: { create: { email, name, phone: ph, passwordHash: await hashPassword(password), isOwner: true } } },
+      data: { kind: "PILGRIM", name, email, phone: ph, source: await signupSource(), users: { create: { email, name, phone: ph, passwordHash: await hashPassword(password), isOwner: true } } },
       include: { users: true },
     });
     await createSession(acc.users[0].id);

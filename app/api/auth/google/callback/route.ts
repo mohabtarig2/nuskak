@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { signupSource } from "@/lib/sources-server";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { createSession, homeFor } from "@/lib/auth";
@@ -44,7 +45,7 @@ export async function GET(req: Request) {
     if (closed) return deny(closed);
     const name = info.name?.trim() || info.email;
     const acc = await db.account.create({
-      data: { kind: "PILGRIM", name, email: info.email, users: { create: { email: info.email, name, googleId: info.sub, isOwner: true } } },
+      data: { kind: "PILGRIM", name, email: info.email, source: await signupSource(), users: { create: { email: info.email, name, googleId: info.sub, isOwner: true } } },
       include: { users: { include } },
     });
     user = acc.users[0];

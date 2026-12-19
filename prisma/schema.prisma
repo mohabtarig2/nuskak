@@ -60,6 +60,7 @@ model Account {
   notifyMuted    String[]     @default([]) // أحداث أوقفها العميل بنفسه
   notifyWhatsapp String?
   notifyEmail    String?
+  source         String?      // المعتمر: المصدر الجابه للموقع أول مرة (lib/sources.ts)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -827,4 +828,17 @@ model SiteHit {
 
   @@id([day, visitor, page])
   @@index([page, day])
+}
+
+/** وصول زائر للموقع (أول صفحة في الجلسة) ومصدره: fb · ig · wa · web:موقع · tag:رابط · direct */
+model SiteVisit {
+  day     DateTime @db.Date
+  visitor String
+  source  String
+  landing String
+  n       Int      @default(1)
+
+  @@id([day, visitor, source, landing])
+  @@index([source, day])
+  @@index([day])
 }
