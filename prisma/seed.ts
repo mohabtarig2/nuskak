@@ -63,6 +63,18 @@ async function main() {
     console.log(`✓ اتمسحت ${ids.length} طلب و${fileIds.length} ملف`);
   }
 
+  // طلب الإدارة (20 ديسمبر 2026): تصفير أرصدة المحافظ. الرصيد = مجموع القيود، فنمسح القيود القبل نفس الموعد مرة واحدة
+  // (سجل طلبات الشحن يفضل زي ما هو، وأي شحن يتعمد بعد الموعد بيضيف رصيد عادي)
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.purgeBalances" } }))) {
+    const before = new Date("2026-12-20T20:45:00+03:00");
+    const n = await db.ledgerEntry.count({ where: { createdAt: { lt: before } } });
+    await db.$transaction([
+      db.ledgerEntry.deleteMany({ where: { createdAt: { lt: before } } }),
+      db.setting.create({ data: { key: "oneoff.purgeBalances", value: { entries: n, at: new Date().toISOString() } } }),
+    ]);
+    console.log(`✓ اتصفّرت الأرصدة (${n} قيد)`);
+  }
+
   // توحيد سعر البيع للوكلاء (مرة لكل قيمة): سعر افتراضي واحد لكل الجنسيات المفعّلة، وتعطيل أسعار القروبات والأسعار الخاصة بالريال
   const unify = Number(process.env.UNIFY_AGENCY_PRICE || 0);
   if (unify > 0) {
