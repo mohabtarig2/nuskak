@@ -96,7 +96,7 @@ footer a:not(.brand){color:var(--c);text-decoration:none;border-bottom:1px solid
 .alt{background:var(--p)}.alt .step:not(.last){background:var(--c)}
 .prose{max-width:70ch}.prose p{margin:0 0 14px;color:var(--mut)}.prose .cta{margin-top:24px}
 .acts{margin-top:32px}
-.contact .col{display:flex;flex-direction:column;gap:12px;align-self:center}
+.contact .col{display:flex;flex-direction:column;align-items:flex-start;gap:12px;align-self:center}
 p b,p strong{color:inherit}
 /* دليل العمرة */
 .guide{background:var(--g);color:var(--c);overflow:hidden}
@@ -131,6 +131,8 @@ p b,p strong{color:inherit}
 .post img{transition:transform .4s}.post:hover img{transform:scale(1.02)}
 /* أزرار ثابتة */
 .floats{position:fixed;z-index:9;inset-inline:max(3vw,14px);bottom:calc(16px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:10px;pointer-events:none}
+.floats{transition:opacity .3s,transform .3s}
+.fl-js .floats:not(.on){opacity:0;transform:translateY(24px)}.fl-js .floats:not(.on) .fl{pointer-events:none}
 .fl{pointer-events:auto;min-height:54px;padding:0 20px 0 22px;border-radius:99px;box-shadow:0 8px 24px -8px rgba(20,35,28,.55);animation:fl 3.2s ease-in-out infinite}
 .fl svg{flex:none}
 .fl-a{background:var(--gold2);color:var(--g)}
@@ -154,12 +156,11 @@ p b,p strong{color:inherit}
 .trip s{color:var(--mut)}
 .trip div span{margin-inline-start:auto;color:#7A5A1E;font-weight:600}
 /* أدوات المعتمر */
-.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
-.tool{display:flex;flex-direction:column;gap:6px;padding:22px;border-radius:20px;background:var(--p);border:1.5px solid var(--line);text-decoration:none;transition:border-color .15s,transform .15s}
-.alt .tool{background:var(--c)}
-.tool:hover{border-color:var(--gold);transform:translateY(-2px)}
-.tool svg{margin-bottom:6px;padding:8px;width:56px;height:56px;border-radius:16px;background:#F1E3C4}
-.tool h3{font-size:20px;font-weight:800}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 40px}
+.tool{display:flex;align-items:flex-start;gap:16px;padding:22px 0;border-top:1.5px solid var(--line);text-decoration:none}
+.tool svg{flex:none;padding:8px;width:52px;height:52px;border-radius:50%;background:#F1E3C4;transition:background .2s}
+.tool:hover svg{background:var(--gold2)}.tool:hover h3{color:#7A5A1E}
+.tool h3{font-size:20px;font-weight:800;transition:color .2s}
 .tool p{margin:0;color:var(--mut);font-size:16px}
 /* المسابقة المفتوحة */
 .contest{background:var(--g);color:var(--c)}

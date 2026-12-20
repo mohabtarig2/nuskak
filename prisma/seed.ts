@@ -150,6 +150,18 @@ async function main() {
     console.log("✓ الأدوات والمسابقة في الصفحة التعريفية");
   }
 
+  // السطور الذهبية الصغيرة فوق العناوين: تُشال فقط لو لسه بنصها الأصلي (التعديل اليدوي ما بنلمسه)
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.landing-nokicks" } }))) {
+    const saved = await db.setting.findUnique({ where: { key: "landing" } });
+    if (saved) {
+      const old = new Set(["قبل ما تسافر", "سافر مع جماعة", "مجاناً في جوالك", "كيف تحصل على تأشيرتك؟", "جهّزها قبل التقديم", "قبل أن تسأل", "كيف تقدّم؟"]);
+      const c = cleanLanding(saved.value);
+      await db.setting.update({ where: { key: "landing" }, data: { value: { ...c, sections: c.sections.map((s) => (old.has(s.kick) ? { ...s, kick: "" } : s)) } as never } });
+    }
+    await db.setting.create({ data: { key: "oneoff.landing-nokicks", value: true } });
+    console.log("✓ السطور الذهبية فوق العناوين اتشالت");
+  }
+
   // إخفاء الشريط الذهبي من الصفحة المحفوظة: مرة واحدة، ويرجع من المحرر متى شاء الأدمن
   if (!(await db.setting.findUnique({ where: { key: "oneoff.landing-nostrip" } }))) {
     const saved = await db.setting.findUnique({ where: { key: "landing" } });

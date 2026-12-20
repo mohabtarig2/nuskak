@@ -96,15 +96,15 @@ export const GUIDE_SECTION = sec({
   buttons: [{ label: "افتح الدليل", href: "/umrah" }, { label: "الأدعية", href: "/duas" }],
 });
 export const ARTICLES_SECTION = sec({
-  id: "articles", type: "articles", menu: "المقالات", kick: "قبل ما تسافر", title: "اقرا واستعد",
+  id: "articles", type: "articles", menu: "المقالات", title: "اقرا واستعد",
   buttons: [{ label: "كل المقالات", href: "/blog" }],
 });
 export const TRIPS_SECTION = sec({
-  id: "trips", type: "trips", menu: "العروض", kick: "سافر مع جماعة", title: "أفواج وعروض العمرة",
+  id: "trips", type: "trips", menu: "العروض", title: "أفواج وعروض العمرة",
   buttons: [{ label: "كل العروض", href: "/offers" }],
 });
 export const TOOLS_SECTION = sec({
-  id: "tools", type: "tools", menu: "الأدوات", kick: "مجاناً في جوالك", title: "أدوات المعتمر",
+  id: "tools", type: "tools", menu: "الأدوات", title: "أدوات المعتمر",
   text: "من التجهيز لحدي ما تكمّل عمرتك: تعرف ميقاتك، وتفحص جوازك، وتعدّ أشواطك، وتشيل وصايا أهلك بالدعاء.",
   buttons: [{ label: "كل الأدوات", href: "/tools" }],
 });
@@ -152,7 +152,7 @@ export const DEFAULT_LANDING: Landing = withTools(withTrips(withGuide({
   sections: [
     sec({ id: "strip", type: "strip", on: false, items: ["تقديم إلكتروني بالكامل", "متابعة حتى موعد السفر", "رد سريع على واتساب"].map((title) => ({ title, text: "" })) }),
     sec({
-      id: "steps", type: "steps", menu: "الخطوات", kick: "كيف تحصل على تأشيرتك؟", title: "تأشيرة العمرة في ٣ خطوات",
+      id: "steps", type: "steps", menu: "الخطوات", title: "تأشيرة العمرة في ٣ خطوات",
       items: [
         { title: "اختر باقتك", text: "حدّد موعد السفر وعدد المعتمرين، ونقترح عليك الباقة المناسبة." },
         { title: "أرسل مستنداتك", text: "صورة الجواز والصورة الشخصية فقط، ونراجعها قبل التقديم." },
@@ -160,7 +160,7 @@ export const DEFAULT_LANDING: Landing = withTools(withTrips(withGuide({
       ],
     }),
     sec({
-      id: "docs", type: "list", menu: "المستندات", kick: "جهّزها قبل التقديم", title: "المستندات المطلوبة",
+      id: "docs", type: "list", menu: "المستندات", title: "المستندات المطلوبة",
       text: "قائمة قصيرة، ونخبرك فوراً إن احتجنا شيئاً إضافياً حسب جنسيتك.", note: "أرسل مستنداتك ونتولّى الباقي",
       items: [
         { icon: "passport", title: "جواز سفر ساري المفعول", text: "صالح لمدة ٦ أشهر على الأقل" },
@@ -169,7 +169,7 @@ export const DEFAULT_LANDING: Landing = withTools(withTrips(withGuide({
       ],
     }),
     sec({
-      id: "faq", type: "faq", menu: "أسئلة شائعة", kick: "قبل أن تسأل", title: "أسئلة شائعة",
+      id: "faq", type: "faq", menu: "أسئلة شائعة", title: "أسئلة شائعة",
       items: [
         { title: "كم تستغرق التأشيرة؟", text: "تختلف المدة حسب الموسم والجنسية. نخبرك بالمدة المتوقعة عند استلام مستنداتك، ونبقيك على اطلاع حتى صدورها." },
         { title: "هل أحتاج لزيارة مكتب؟", text: "لا، كل الخطوات تتم عن بُعد: ترسل المستندات وتستلم التأشيرة إلكترونياً." },
@@ -217,7 +217,7 @@ export const SUGGESTED_LANDING: Landing = withTools(withTrips({
       buttons: [APPLY, ASK],
     }),
     sec({
-      id: "docs", type: "list", menu: "المطلوبات", kick: "جهّزها قبل التقديم", title: "المطلوبات كاملة",
+      id: "docs", type: "list", menu: "المطلوبات", title: "المطلوبات كاملة",
       text: "لو جاهزة عندك، تقديمك ما بياخد وقت.",
       items: [
         { icon: "passport", title: "صورة صفحة بيانات الجواز", text: "ساري ٦ أشهر على الأقل. صوّر الصفحة كاملة، بإضاءة واضحة وبدون لمعة" },
@@ -227,7 +227,7 @@ export const SUGGESTED_LANDING: Landing = withTools(withTrips({
       ],
     }),
     sec({
-      id: "steps", type: "steps", menu: "الخطوات", kick: "كيف تقدّم؟", title: "من جوازك حتى التأشيرة",
+      id: "steps", type: "steps", menu: "الخطوات", title: "من جوازك حتى التأشيرة",
       items: [
         { title: "افتح حسابك", text: "وقدّم لنفسك أو لأي شخص من أسرتك." },
         { title: "ارفع المطلوبات", text: "نراجعها، ولو في حاجة ناقصة نوضّح ليك شنو بالضبط." },
@@ -256,7 +256,7 @@ export const SUGGESTED_LANDING: Landing = withTools(withTrips({
     GUIDE_SECTION,
     ARTICLES_SECTION,
     sec({
-      id: "faq", type: "faq", menu: "أسئلة شائعة", kick: "قبل أن تسأل", title: "أسئلة شائعة",
+      id: "faq", type: "faq", menu: "أسئلة شائعة", title: "أسئلة شائعة",
       items: [
         { title: "«بدون خدمات» يعني شنو؟", text: "يعني السعر للتأشيرة ومتابعتها فقط. تذاكر السفر والسكن والمواصلات والوجبات عليك، وترتّبها بالطريقة التناسبك." },
         { title: "مين هو الضامن؟", text: "شخص في السعودية، مواطن أو مقيم، يستضيفك. محتاجين صورة هويته ورقم جواله المسجّل في أبشر. **كلّمه من البداية**: بيصله طلب موافقة، وبدون موافقته عمرتك ممكن تتعطل، فما تحجز تذكرتك قبلها." },
@@ -380,7 +380,7 @@ export function renderLandingBody(raw: Landing, price?: string | null, articles:
       return `<section class="band${alt}" ${at}><div class="wrap">${head(s)}<div class="trips">${trips.map((t) => `<a class="trip" href="/offers/${encodeURIComponent(t.slug)}"><small>${esc(t.when)}</small><h3>${esc(t.title)}</h3>${t.excerpt ? `<p>${esc(t.excerpt)}</p>` : ""}<div><b>${esc(t.price)}</b>${t.oldPrice ? ` <s>${esc(t.oldPrice)}</s>` : ""}<span>${esc(t.seats)}</span></div></a>`).join("")}</div>${foot}</div></section>`;
     }
     if (s.type === "tools") {
-      return `<section class="band${alt}" ${at}><div class="wrap">${head(s)}<div class="tools">${TOOL_CARDS.map(([href, t, d, svg]) => `<a class="tool" href="${href}"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#14231C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svg}</svg><h3>${t}</h3><p>${d}</p></a>`).join("")}</div>${foot}</div></section>`;
+      return `<section class="band${alt}" ${at}><div class="wrap">${head(s)}<div class="tools">${TOOL_CARDS.map(([href, t, d, svg]) => `<a class="tool" href="${href}"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#14231C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svg}</svg><span><h3>${t}</h3><p>${d}</p></span></a>`).join("")}</div>${foot}</div></section>`;
     }
     if (s.type === "steps" || s.type === "cards") {
       const last = s.items.length - 1;
@@ -424,6 +424,8 @@ ${c.footer.note ? `<span>${esc(c.footer.note)}</span>` : ""}
 }
 
 /** الصفحة كاملة. preview: داخل محرر الإدارة (بدون شاشة البداية وبدون سكربت) */
+/** الأزرار الثابتة تظهر بعد ما الزائر ينزل من الواجهة، عشان ما تغطي أزرار أول شاشة */
+const FLOATS_JS = `document.documentElement.classList.add("fl-js");(function(){var f=function(){var e=document.querySelector(".floats");if(e)e.classList.toggle("on",scrollY>innerHeight*.55)};addEventListener("scroll",f,{passive:true});addEventListener("DOMContentLoaded",f)})();`;
 export function renderLanding(raw: Landing, opts: { base: string; price?: string | null; articles?: ArticleCard[]; trips?: TripCard[]; preview?: boolean; me?: string; contest?: ContestCard | null }): string {
   const c = withPrice(raw, opts.price);
   const title = esc(c.seo.title || "زائرون"), desc = esc(c.seo.description);
@@ -445,7 +447,7 @@ ${LANDING_CSS}${opts.preview ? "[data-s]{cursor:pointer}[data-s]:hover{outline:3
 </style>
 </head>
 <body>
-${opts.preview ? "" : `<script>${SPLASH_BOOT}${HIT_JS}zrHit("/")</script><div class="zr-splash" aria-hidden="true">${SPLASH_HTML}</div>`}
+${opts.preview ? "" : `<script>${SPLASH_BOOT}${HIT_JS}zrHit("/");${FLOATS_JS}</script><div class="zr-splash" aria-hidden="true">${SPLASH_HTML}</div>`}
 ${renderLandingBody(c, opts.price, opts.articles, opts.trips, opts.me, opts.contest)}
 </body>
 </html>`;
