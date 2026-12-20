@@ -7,6 +7,10 @@ import { activeChannels, getIntegrations } from "./integrations";
 import { kickOutbox } from "./notify";
 import { RuleError } from "./requests";
 import { cleanBlocks, fillName, renderCampaignHtml, renderCampaignText } from "./campaign-email";
+import { landingPrice } from "./landing-store";
+
+/** سعر المعتمر الساري (من صفحة الأسعار) لـ {السعر} في الحملات */
+export const campaignPrice = () => landingPrice().catch(() => null);
 
 export const BASE = () => (process.env.APP_PUBLIC_URL || "https://zairoon.com").replace(/\/+$/, "");
 
@@ -90,21 +94,21 @@ export async function audienceCounts(audience: string) {
 // ─── المحتوى ───
 const absLink = (l: string) => (!l ? BASE() : l.startsWith("/") ? BASE() + l : l);
 
-export function waMessage(c: Pick<Campaign, "waText" | "link">, name: string, phone: string) {
-  return `${fillName(c.waText.trim(), name)}${c.link ? `\n${absLink(c.link)}` : ""}\n\n_ما عايز رسائل تانية؟ ${unsubscribeUrl(phone)}_`;
+export function waMessage(c: Pick<Campaign, "waText" | "link">, name: string, phone: string, price: string | null) {
+  return `${fillName(c.waText.trim(), name, price)}${c.link ? `\n${absLink(c.link)}` : ""}\n\n_ما عايز رسائل تانية؟ ${unsubscribeUrl(phone)}_`;
 }
 
 /** الإيميل جاهز لمستلم واحد (التتبع شغال لو في رقم رسالة) */
-export function campaignEmail(c: Pick<Campaign, "subject" | "preheader" | "blocks">, to: string, name: string, outboxId?: string) {
+export function campaignEmail(c: Pick<Campaign, "subject" | "preheader" | "blocks">, to: string, name: string, price: string | null, outboxId?: string) {
   const base = BASE();
   const unsubscribe = unsubscribeUrl(to);
   const blocks = cleanBlocks(c.blocks);
   const html = renderCampaignHtml({ subject: c.subject, preheader: c.preheader, blocks }, {
-    base, name, unsubscribe,
+    base, name, unsubscribe, price,
     pixel: outboxId ? `${base}/api/m/o/${outboxId}` : undefined,
     wrap: outboxId ? (u) => clickUrl(outboxId, u) : undefined,
   });
-  return { subject: fillName(c.subject, name), html, text: renderCampaignText({ blocks }, { base, name, unsubscribe }), unsubscribe };
+  return { subject: fillName(c.subject, name, price), html, text: renderCampaignText({ blocks }, { base, name, unsubscribe, price }), unsubscribe };
 }
 
 export function checkReady(c: Campaign, channels: string[]) {
@@ -130,6 +134,7 @@ export async function sendCampaign(id: string, actorName: string) {
   if (!lock.count) throw new RuleError("الحملة بتترسل هسي.");
   try {
     const people = await audiencePeople(c.audience);
+    const price = await campaignPrice();
     const now = Date.now();
     const notes: Prisma.NotificationCreateManyInput[] = [];
     const out: Prisma.OutboxMessageCreateManyInput[] = [];
@@ -137,9 +142,9 @@ export async function sendCampaign(id: string, actorName: string) {
     const at = (i: number, gap: number, perDay: number) => new Date(now + i * gap * 1000 + Math.floor(i / perDay) * 86_400_000);
     const link = c.link.startsWith("/") ? c.link : null;
     for (const p of people) {
-      if (channels.includes("inapp") && p.accountId) notes.push({ accountId: p.accountId, kind: "announcement", title: fillName(c.appTitle, p.name).slice(0, 120), body: fillName(c.appBody, p.name).slice(0, 2000) || null, link });
-      if (channels.includes("email") && p.email) out.push({ channel: "email", recipient: p.email, subject: fillName(c.subject, p.name).slice(0, 200), body: p.name, event: "campaign", campaignId: id, actorName, nextAt: at(ei++, PACE.emailGapSec, PACE.emailPerDay) });
-      if (channels.includes("whatsapp") && p.phone) out.push({ channel: "whatsapp", recipient: p.phone, body: waMessage(c, p.name, p.phone), event: "campaign", campaignId: id, actorName, nextAt: at(wi++, PACE.waGapSec, PACE.waPerDay) });
+      if (channels.includes("inapp") && p.accountId) notes.push({ accountId: p.accountId, kind: "announcement", title: fillName(c.appTitle, p.name, price).slice(0, 120), body: fillName(c.appBody, p.name, price).slice(0, 2000) || null, link });
+      if (channels.includes("email") && p.email) out.push({ channel: "email", recipient: p.email, subject: fillName(c.subject, p.name, price).slice(0, 200), body: p.name, event: "campaign", campaignId: id, actorName, nextAt: at(ei++, PACE.emailGapSec, PACE.emailPerDay) });
+      if (channels.includes("whatsapp") && p.phone) out.push({ channel: "whatsapp", recipient: p.phone, body: waMessage(c, p.name, p.phone, price), event: "campaign", campaignId: id, actorName, nextAt: at(wi++, PACE.waGapSec, PACE.waPerDay) });
     }
     for (let i = 0; i < notes.length; i += 1000) await db.notification.createMany({ data: notes.slice(i, i + 1000) });
     for (let i = 0; i < out.length; i += 1000) await db.outboxMessage.createMany({ data: out.slice(i, i + 1000) });

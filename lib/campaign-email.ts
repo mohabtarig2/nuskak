@@ -39,11 +39,11 @@ export const TEMPLATES: { key: string; name: string; subject: string; preheader:
     key: "offer", name: "عرض عمرة", subject: "{name}، عرض عمرة جديد من زائرون", preheader: "تأشيرة ومتابعة لحدي موعد سفرك، بسعر واضح.", link: "/offers",
     blocks: [
       { type: "hero", image: "/img/email-kaaba.jpg", title: "لبّيك اللهمّ عمرة", text: "السلام عليكم يا {name}، جهّزنا ليك عرض عمرة جديد." },
-      { type: "offer", title: "عمرة شهر رجب", price: "٧٠٠ ريال", note: "تأشيرة العمرة ومتابعة لحدي موعد سفرك.", label: "احجز مقعدك", href: "/offers" },
+      { type: "offer", title: "عمرة شهر رجب", price: "{السعر}", note: "تأشيرة العمرة ومتابعة لحدي موعد سفرك.", label: "احجز مقعدك", href: "/offers" },
       { type: "list", items: "تقديم إلكتروني بالكامل\nمتابعة شخصية في الواتساب\nسعر معلن بدون رسوم مخفية" },
       { type: "text", text: "المقاعد محدودة، وأول ما تكتمل بنقفل الحجز." },
     ],
-    waText: "السلام عليكم يا {name} 🤍\nعرض عمرة جديد من زائرون: تأشيرة ومتابعة لحدي موعد سفرك.\nالتفاصيل والحجز:", appTitle: "عرض عمرة جديد", appBody: "تأشيرة ومتابعة لحدي موعد سفرك. شوف التفاصيل واحجز.",
+    waText: "السلام عليكم يا {name} 🤍\nعرض عمرة جديد من زائرون: تأشيرة العمرة بـ {السعر} ومتابعة لحدي موعد سفرك.\nالتفاصيل والحجز:", appTitle: "عرض عمرة جديد", appBody: "تأشيرة العمرة بـ {السعر} ومتابعة لحدي موعد سفرك. شوف التفاصيل واحجز.",
   },
   {
     key: "contest", name: "مسابقة جديدة", subject: "{name}، مسابقة جديدة والجائزة عمرة", preheader: "المشاركة مجانية، جاوب وادخل القرعة.", link: "/contests",
@@ -67,14 +67,15 @@ export const TEMPLATES: { key: string; name: string; subject: string; preheader:
 ];
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-/** {name} = الاسم الأول للمستلم */
-export const fillName = (s: string, name: string) => s.replace(/\{name\}/g, name || "حبيبنا");
+/** {name} = الاسم الأول للمستلم · {السعر} = سعر تأشيرة المعتمر من صفحة الأسعار */
+export const PRICE_TOKEN = "{السعر}";
+export const fillName = (s: string, name: string, price?: string | null) => s.replace(/\{name\}/g, name || "حبيبنا").replace(/\{السعر\}/g, price || "");
 const abs = (u: string, base: string) => (!u ? "" : /^https?:\/\//i.test(u) ? u : u.startsWith("/") ? base + u : "");
 /** صور الموقع المرفوعة (WebP) نرسلها JPG عشان Outlook */
 const imgUrl = (u: string, base: string) => abs(u.replace(/^\/media\/([^/]+)\/[^/?]+$/, "/media/$1/email.jpg"), base);
 
 export type RenderOpts = {
-  base: string; name: string;
+  base: string; name: string; price?: string | null;
   unsubscribe: string; // رابط إلغاء الاشتراك (أو # في المعاينة)
   pixel?: string; // صورة تتبع الفتح
   wrap?: (url: string) => string; // تتبع الضغط
@@ -87,7 +88,7 @@ function btn(label: string, href: string) {
 }
 
 function blockHtml(b: Block, o: RenderOpts) {
-  const t = (s: string) => esc(fillName(s, o.name));
+  const t = (s: string) => esc(fillName(s, o.name, o.price));
   const link = (h: string) => { const a = abs(h, o.base); return a ? (o.wrap ? o.wrap(a) : a) : ""; };
   const pad = (inner: string) => `<tr><td style="padding:12px 32px">${inner}</td></tr>`;
   switch (b.type) {
@@ -104,30 +105,30 @@ function blockHtml(b: Block, o: RenderOpts) {
       const h = link(b.href);
       return pad(h ? `<a href="${esc(h)}">${img}</a>` : img);
     }
-    case "button": { const h = link(b.href); return b.label && h ? pad(btn(fillName(b.label, o.name), h)) : ""; }
+    case "button": { const h = link(b.href); return b.label && h ? pad(btn(fillName(b.label, o.name, o.price), h)) : ""; }
     case "offer": {
       const h = link(b.href);
       return pad(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:${PAPER};border:2px solid ${GOLD};border-radius:16px"><tr><td style="padding:22px 24px">`
         + `${b.title ? `<p style="margin:0;font:bold 20px/1.5 ${FONT};color:${G}">${t(b.title)}</p>` : ""}`
         + `${b.price ? `<p style="margin:6px 0 0;font:bold 30px/1.3 ${FONT};color:#7A5A1E">${t(b.price)}</p>` : ""}`
         + `${b.note ? `<p style="margin:8px 0 0;font:15px/1.8 ${FONT};color:${MUT}">${t(b.note)}</p>` : ""}`
-        + `${b.label && h ? btn(fillName(b.label, o.name), h) : ""}</td></tr></table>`);
+        + `${b.label && h ? btn(fillName(b.label, o.name, o.price), h) : ""}</td></tr></table>`);
     }
     case "list": {
       const items = b.items.split("\n").map((x) => x.trim()).filter(Boolean);
       return items.length ? pad(items.map((x) => `<p style="margin:0 0 8px;font:16px/1.8 ${FONT};color:${MUT}"><span style="color:${GOLD};font-weight:bold">✓</span>&nbsp; ${t(x)}</p>`).join("")) : "";
     }
     case "divider": return pad(`<div style="border-top:1px solid #E2D7C3;margin:6px 0"></div>`);
-    case "html": return b.html ? pad(fillName(b.html, esc(o.name))) : "";
+    case "html": return b.html ? pad(fillName(b.html, esc(o.name), o.price)) : "";
   }
 }
 
 /** الإيميل كامل: الشعار فوق، المكعّبات، وتحت سطر لماذا وصلتك ورابط إلغاء الاشتراك */
 export function renderCampaignHtml(c: { subject: string; preheader: string; blocks: Block[] }, o: RenderOpts) {
   const logo = `${o.base}/logo.png`;
-  const pre = esc(fillName(c.preheader || c.subject, o.name)).slice(0, 140);
+  const pre = esc(fillName(c.preheader || c.subject, o.name, o.price)).slice(0, 140);
   const body = c.blocks.map((b) => blockHtml(b, o)).join("");
-  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(fillName(c.subject, o.name))}</title></head>
+  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(fillName(c.subject, o.name, o.price))}</title></head>
 <body style="margin:0;padding:0;background:${CREAM}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${pre}&#8204;&nbsp;&#8204;&nbsp;&#8204;&nbsp;</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:${CREAM}"><tr><td align="center" style="padding:24px 12px">
@@ -142,7 +143,7 @@ ${body}
 }
 
 /** نسخة نص للإيميل (للبرامج القديمة وفلاتر السبام) */
-export function renderCampaignText(c: { blocks: Block[] }, o: { base: string; name: string; unsubscribe: string }) {
+export function renderCampaignText(c: { blocks: Block[] }, o: { base: string; name: string; unsubscribe: string; price?: string | null }) {
   const lines: string[] = [];
   for (const b of c.blocks) {
     if (b.type === "hero") lines.push(b.title, b.text);
@@ -151,7 +152,7 @@ export function renderCampaignText(c: { blocks: Block[] }, o: { base: string; na
     else if (b.type === "offer") lines.push(b.title, b.price, b.note, b.href ? `${b.label}: ${abs(b.href, o.base)}` : "");
     else if (b.type === "button" && b.href) lines.push(`${b.label}: ${abs(b.href, o.base)}`);
   }
-  return [...lines.filter(Boolean).map((l) => fillName(l, o.name)), "", `إلغاء الاشتراك: ${o.unsubscribe}`].join("\n");
+  return [...lines.filter(Boolean).map((l) => fillName(l, o.name, o.price)), "", `إلغاء الاشتراك: ${o.unsubscribe}`].join("\n");
 }
 
 /** تنظيف المكعّبات الجاية من المتصفح */

@@ -258,11 +258,11 @@ async function deliver(m: OutboxMessage, cfg: Integrations) {
     await waSend(cfg.whatsapp, m.recipient, m.body, file);
   } else if (m.channel === "email" && m.campaignId) {
     if (!cfg.email.enabled) throw new ChannelError("البريد موقوف من الإعدادات.");
-    const { campaignEmail } = await import("./marketing");
+    const { campaignEmail, campaignPrice } = await import("./marketing");
     const c = await db.campaign.findUnique({ where: { id: m.campaignId }, select: { subject: true, preheader: true, blocks: true } });
     if (!c) throw new ChannelError("الحملة اتمسحت.");
     if (await db.marketingOptOut.findUnique({ where: { contact: m.recipient.toLowerCase() } })) throw new ChannelError("ألغى الاشتراك.");
-    await mailRaw(cfg.email, m.recipient, campaignEmail(c, m.recipient, m.body, m.id));
+    await mailRaw(cfg.email, m.recipient, campaignEmail(c, m.recipient, m.body, await campaignPrice(), m.id));
   } else if (m.channel === "email") {
     if (!cfg.email.enabled) throw new ChannelError("البريد موقوف من الإعدادات.");
     await mailSend(cfg.email, m.recipient, m.subject ?? "زائرون", m.body, { ...mailLook(m, link), file, from: m.fromEmail });

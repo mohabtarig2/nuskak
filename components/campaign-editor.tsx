@@ -17,7 +17,7 @@ const TABS = [
 ] as const;
 
 export function CampaignEditor(p: {
-  id: string; locked: boolean; base: string; on: string[]; me: { email: string; phone: string };
+  id: string; locked: boolean; base: string; price: string | null; on: string[]; me: { email: string; phone: string };
   contests: { id: string; title: string }[]; pace: { emailGapSec: number; emailPerDay: number; waGapSec: number; waPerDay: number }; initial: Draft;
 }) {
   const [d, setD] = useState<Draft>(p.initial);
@@ -46,7 +46,7 @@ export function CampaignEditor(p: {
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [d, dirty, ro, p.id]);
 
-  const html = useMemo(() => renderCampaignHtml({ subject: d.subject, preheader: d.preheader, blocks: d.blocks }, { base: p.base, name: "أحمد", unsubscribe: "#" }), [d.subject, d.preheader, d.blocks, p.base]);
+  const html = useMemo(() => renderCampaignHtml({ subject: d.subject, preheader: d.preheader, blocks: d.blocks }, { base: p.base, name: "أحمد", unsubscribe: "#", price: p.price }), [d.subject, d.preheader, d.blocks, p.base, p.price]);
   const toggleCh = (c: string) => set("channels", d.channels.includes(c) ? d.channels.filter((x) => x !== c) : [...d.channels, c]);
   const pilgrims = d.audience === "pilgrims";
   const chOff = (c: string) => c !== "inapp" && (!p.on.includes(c) || pilgrims);
@@ -95,7 +95,7 @@ export function CampaignEditor(p: {
       case "text": return field("النص", b.text, (v) => setBlock(i, { text: v }), { area: true, rows: 5 });
       case "image": return <>{field("رابط الصورة", b.src, (v) => setBlock(i, { src: v }), { ltr: true })}{up("src")}{field("وصف الصورة", b.alt, (v) => setBlock(i, { alt: v }), { hint: "بيظهر لو الصورة ما فتحت." })}{field("لما يضغط عليها تفتح (اختياري)", b.href, (v) => setBlock(i, { href: v }), { ltr: true, ph: "/offers" })}</>;
       case "button": return <>{field("كلام الزر", b.label, (v) => setBlock(i, { label: v }))}{field("الرابط", b.href, (v) => setBlock(i, { href: v }), { ltr: true, ph: "/offers أو https://…" })}</>;
-      case "offer": return <>{field("اسم العرض", b.title, (v) => setBlock(i, { title: v }))}{field("السعر", b.price, (v) => setBlock(i, { price: v }), { ph: "٧٠٠ ريال" })}{field("التفاصيل", b.note, (v) => setBlock(i, { note: v }), { area: true, rows: 2 })}{field("كلام الزر", b.label, (v) => setBlock(i, { label: v }))}{field("رابط الزر", b.href, (v) => setBlock(i, { href: v }), { ltr: true })}</>;
+      case "offer": return <>{field("اسم العرض", b.title, (v) => setBlock(i, { title: v }))}{field("السعر", b.price, (v) => setBlock(i, { price: v }), { ph: "{السعر}", hint: "اكتب {السعر} عشان يتغير براه لما تغيّر السعر من صفحة الأسعار." })}{field("التفاصيل", b.note, (v) => setBlock(i, { note: v }), { area: true, rows: 2 })}{field("كلام الزر", b.label, (v) => setBlock(i, { label: v }))}{field("رابط الزر", b.href, (v) => setBlock(i, { href: v }), { ltr: true })}</>;
       case "list": return field("النقاط: كل نقطة في سطر", b.items, (v) => setBlock(i, { items: v }), { area: true, rows: 4 });
       case "divider": return <p className="nk-hint">خط رفيع يفصل بين الأجزاء.</p>;
       case "html": return field("كود HTML", b.html, (v) => setBlock(i, { html: v }), { area: true, rows: 8, ltr: true, hint: "لو عندك تصميم جاهز. استعمل جداول و style داخل العناصر عشان يشتغل في Gmail." });
@@ -149,7 +149,7 @@ export function CampaignEditor(p: {
       {tab === "email" ? (
         <div className="mk-mail">
           <section className="card mk-build">
-            {field("عنوان الإيميل", d.subject, (v) => set("subject", v), { hint: "اكتب {name} عشان يطلع اسمه الأول. مثلاً: {name}، عرض عمرة رجب" })}
+            {field("عنوان الإيميل", d.subject, (v) => set("subject", v), { hint: `اكتب {name} عشان يطلع اسمه الأول، و{السعر} عشان يطلع سعر التأشيرة من صفحة الأسعار${p.price ? ` (هسي ${p.price})` : ""}.` })}
             {field("السطر الرمادي جنب العنوان في Gmail", d.preheader, (v) => set("preheader", v))}
             <div className="mk-blocks">
               {d.blocks.map((b, i) => (
@@ -177,7 +177,7 @@ export function CampaignEditor(p: {
           </section>
           <section className="mk-prev">
             <div className="mk-pbar">
-              <span><b>{fillName(d.subject, "أحمد") || "بدون عنوان"}</b><small>{d.preheader}</small></span>
+              <span><b>{fillName(d.subject, "أحمد", p.price) || "بدون عنوان"}</b><small>{d.preheader}</small></span>
               <span className="mk-views">
                 <button type="button" className={view === "desk" ? "on" : ""} aria-label="كمبيوتر" onClick={() => setView("desk")}><Monitor size={16} /></button>
                 <button type="button" className={view === "mob" ? "on" : ""} aria-label="جوال" onClick={() => setView("mob")}><Smartphone size={16} /></button>
@@ -197,7 +197,7 @@ export function CampaignEditor(p: {
           </section>
           <section className="mk-prev">
             <div className="mk-wa">
-              <div className="mk-wa-b">{fillName(d.waText, "أحمد") || "اكتب الرسالة…"}{d.link ? `\n${d.link.startsWith("/") ? p.base + d.link : d.link}` : ""}{"\n\n"}<i>ما عايز رسائل تانية؟ {p.base}/unsubscribe…</i></div>
+              <div className="mk-wa-b">{fillName(d.waText, "أحمد", p.price) || "اكتب الرسالة…"}{d.link ? `\n${d.link.startsWith("/") ? p.base + d.link : d.link}` : ""}{"\n\n"}<i>ما عايز رسائل تانية؟ {p.base}/unsubscribe…</i></div>
             </div>
           </section>
         </div>
@@ -210,7 +210,7 @@ export function CampaignEditor(p: {
             {field("التفاصيل", d.appBody, (v) => set("appBody", v), { area: true, rows: 3 })}
           </section>
           <section className="mk-prev">
-            <div className="mk-note"><Bell size={18} /><div><b>{fillName(d.appTitle, "أحمد") || "عنوان الإشعار"}</b><p>{fillName(d.appBody, "أحمد")}</p></div></div>
+            <div className="mk-note"><Bell size={18} /><div><b>{fillName(d.appTitle, "أحمد", p.price) || "عنوان الإشعار"}</b><p>{fillName(d.appBody, "أحمد", p.price)}</p></div></div>
           </section>
         </div>
       ) : null}

@@ -5,7 +5,7 @@ import { PageHead } from "@/components/shell";
 import { Button, Flash } from "@/components/ui";
 import { cleanBlocks } from "@/lib/campaign-email";
 import { activeChannels, getIntegrations } from "@/lib/integrations";
-import { BASE, campaignStats, PACE } from "@/lib/marketing";
+import { BASE, campaignPrice, campaignStats, PACE } from "@/lib/marketing";
 import { CampaignEditor } from "@/components/campaign-editor";
 import { copyCampaignAction, deleteCampaignAction } from "@/app/actions/marketing";
 
@@ -16,9 +16,11 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const u = await requireAdmin();
   const c = await db.campaign.findUnique({ where: { id } });
   if (!c) notFound();
-  const [contests, cfg] = await Promise.all([
+  const [contests, cfg, price] = await Promise.all([
+
     db.contest.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, title: true }, take: 50 }),
     getIntegrations(),
+    campaignPrice(),
   ]);
   const on = activeChannels(cfg);
   const stats = c.status === "draft" ? null : await campaignStats(id);
@@ -43,6 +45,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
         id={c.id}
         locked={c.status !== "draft"}
         base={BASE()}
+        price={price}
         on={on.filter((x) => x === "email" || x === "whatsapp") as string[]}
         me={{ email: u.email, phone: u.phone ?? "" }}
         contests={contests}

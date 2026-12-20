@@ -107,6 +107,16 @@ async function main() {
     console.log("✓ سعر المعتمر: 700 ريال");
   }
 
+  // طلب الإدارة (20 ديسمبر 2026): سعر المعتمر 650 ريال. مرة واحدة، وأي تعديل بعده من صفحة الأسعار
+  const price650 = "oneoff.pilgrimPrice650";
+  if (!(await db.setting.findUnique({ where: { key: price650 } }))) {
+    await db.$transaction([
+      db.salePrice.create({ data: { scope: "PILGRIM", service: "SD", nationality: "SD", currency: "SAR", amount: 650, effectiveFrom: new Date(), createdBy: "تعديل سعر المعتمر (650)" } }),
+      db.setting.create({ data: { key: price650, value: true } }),
+    ]);
+    console.log("✓ سعر المعتمر: 650 ريال");
+  }
+
   // مقالات البداية وقسماها في الصفحة التعريفية: مرة واحدة، وما يُحذف أو يُخفى من الإدارة لا يرجع
   if (!(await db.setting.findUnique({ where: { key: "oneoff.articles" } }))) {
     const now = Date.now();

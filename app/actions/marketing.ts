@@ -6,7 +6,7 @@ import { actorName, requireAdmin } from "@/lib/auth";
 import { mailRaw, waNumber, waSend } from "@/lib/channels";
 import { getIntegrations } from "@/lib/integrations";
 import { cleanBlocks, TEMPLATES } from "@/lib/campaign-email";
-import { audienceCounts, campaignEmail, sendCampaign, waMessage } from "@/lib/marketing";
+import { audienceCounts, campaignEmail, campaignPrice, sendCampaign, waMessage } from "@/lib/marketing";
 import { RuleError } from "@/lib/requests";
 
 export type MkResult = { ok: boolean; message: string };
@@ -74,11 +74,12 @@ export async function testCampaignAction(input: unknown, to: { email?: string; p
   const cfg = await getIntegrations();
   const name = (u.name || "").split(/\s+/)[0] || "حبيبنا";
   const done: string[] = [];
+  const price = await campaignPrice();
   try {
     if (to.email) {
       if (!cfg.email.enabled) throw new RuleError("البريد موقوف من الإعدادات المتقدمة.");
       if (!d.subject.trim() || !d.blocks.length) throw new RuleError("الإيميل محتاج عنوان ومحتوى.");
-      const m = campaignEmail(d, to.email.trim(), name);
+      const m = campaignEmail(d, to.email.trim(), name, price);
       await mailRaw(cfg.email, to.email.trim(), { ...m, subject: `[تجربة] ${m.subject}` });
       done.push("الإيميل");
     }
@@ -87,7 +88,7 @@ export async function testCampaignAction(input: unknown, to: { email?: string; p
       const n = waNumber(to.phone);
       if (!n) throw new RuleError("اكتب الرقم بمفتاح الدولة، مثلاً +249…");
       if (!d.waText.trim()) throw new RuleError("اكتب نص رسالة الواتساب.");
-      await waSend(cfg.whatsapp, n, waMessage(d, name, n));
+      await waSend(cfg.whatsapp, n, waMessage(d, name, n, price));
       done.push("الواتساب");
     }
   } catch (e) {
