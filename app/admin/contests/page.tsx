@@ -16,7 +16,7 @@ export default async function AdminContests({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHead title="المسابقات" sub={`الناس بيسجّلوا بياناتهم خطوة بخطوة ويجاوبوا. عندك ${people} زول مختلف من كل المسابقات.`}>
-        {people ? <Button href="/admin/contests/csv">نزّل كل المشاركين (Excel)</Button> : null}
+        {people ? <><Button href="/admin/contests/csv">نزّل كل المشاركين (Excel)</Button><Button href="/admin/contests/leads">قائمة التسويق بدون تكرار (Excel)</Button></> : null}
         <Button variant="primary" href="/admin/contests/new">مسابقة جديدة</Button>
       </PageHead>
       <Flash sp={sp} />

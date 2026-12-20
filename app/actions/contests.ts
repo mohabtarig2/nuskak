@@ -79,7 +79,9 @@ export async function enterContestAction(input: {
 }): Promise<EntryResult> {
   if (input.hp) return { ok: false, message: "جرّب تاني." }; // روبوت
   const u = await currentUser();
-  if (!u) return { ok: false, message: "سجّل دخولك بحساب Google أول، عشان مشاركتك تتحفظ." };
+  if (!u) return { ok: false, message: "ادخل بحساب Gmail أول، عشان مشاركتك تتحفظ." };
+  // Gmail بس: Google بتأكد إن الإيميل حقيقي، فما في زول يشارك بإيميلات وهمية كتيرة
+  if (!u.googleId) return { ok: false, message: "المسابقة بالدخول بحساب Gmail بس، عشان كل زول يشارك مرة واحدة." };
   const c = await db.contest.findUnique({ where: { slug: String(input.slug ?? "") } });
   if (!c) return { ok: false, message: "المسابقة دي ما موجودة." };
   const st = contestState(c, await db.contestEntry.count({ where: { contestId: c.id } }));
@@ -91,6 +93,8 @@ export async function enterContestAction(input: {
   if (!phone) return { ok: false, message: "اكتب رقم واتساب صحيح مع رمز الدولة.", step: "phone" };
   const email = u.email.toLowerCase();
   if (!EMAIL_RE.test(email)) return { ok: false, message: "بريد حسابك ما صحيح. عدّله من صفحة حسابي." };
+  if (await db.contestEntry.findFirst({ where: { contestId: c.id, email: { equals: email, mode: "insensitive" } }, select: { id: true } })) return { ok: false, message: "الإيميل ده مشارك في المسابقة دي قبل كدا. كل زول بيشارك مرة واحدة." };
+  if (await db.contestEntry.findFirst({ where: { contestId: c.id, phone }, select: { id: true } })) return { ok: false, message: "الرقم ده مسجّل في المسابقة دي قبل كدا. كل زول بيشارك مرة واحدة.", step: "phone" };
   const bank = bankOf(c);
   const answers = Array.isArray(input.answers) ? input.answers.slice(0, 20) : [];
   const ids = new Set<string>();
