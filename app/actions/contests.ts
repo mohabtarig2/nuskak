@@ -6,6 +6,7 @@ import { currentUser, requireAdmin } from "@/lib/auth";
 import { slugify } from "@/lib/articles";
 import { bankOf, cleanQuestions, cleanText, CLOSED_MSG, contestState, EMAIL_RE } from "@/lib/contests";
 import { db } from "@/lib/db";
+import { notifyAdmin } from "@/lib/notify";
 import { parseDate, str } from "@/lib/format";
 import { intlPhone } from "@/lib/phone";
 import { RuleError } from "@/lib/requests";
@@ -125,5 +126,19 @@ export async function enterContestAction(input: {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { ok: false, message: "الرقم ده مسجّل في المسابقة دي قبل كدا. كل زول بيشارك مرة واحدة.", step: "phone" };
     throw e;
   }
+  // تنبيه الإدارة بالمشارك الجديد (فشل التنبيه ما بيأثر على المشاركة)
+  try {
+    const [n, inviter] = await Promise.all([
+      db.contestEntry.count({ where: { contestId: c.id } }),
+      ref ? db.contestEntry.findUnique({ where: { id: ref.id }, select: { first: true, father: true } }) : null,
+    ]);
+    await notifyAdmin("contest_entry", `مشارك جديد في ${c.title}: ${first} ${father}`, [
+      `الاسم: ${first} ${father} ${grand}`, `الجوال: ${phone}`, `الإيميل: ${email}`,
+      ...(input.city ? [`المدينة: ${cleanText(input.city, 60)}`] : []),
+      `الإجابات الصحيحة: ${score} من ${total}${score === total ? " (دخل القرعة)" : ""}`,
+      ...(inviter ? [`جا برابط: ${inviter.first} ${inviter.father}`] : []),
+      `المصدر: ${source || "مباشر"}`, `عدد المشاركين هسي: ${n}`,
+    ], `/admin/contests/${c.id}`);
+  } catch (e) { console.error("[contest-notify]", e); }
   return { ok: true, score, total, code };
 }

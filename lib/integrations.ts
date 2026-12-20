@@ -55,6 +55,7 @@ export const ADMIN_EVENTS = [
   { key: "privacy", label: "تغيير إعداد الحذف التلقائي للمستندات", hint: "تفعيل أو إيقاف أو تعديل المدة", def: true },
   { key: "gift_paid", label: "إهداء عمرة مدفوع", hint: "معتمر دفع إهداءً من محفظته", def: true },
   { key: "cancel_dropped", label: "طلب إلغاء سقط", hint: "الطلب دخل نظام العمرة قبل القرار", def: true },
+  { key: "contest_entry", label: "مشارك جديد في مسابقة", hint: "بالبريد بس افتراضياً، عشان الواتساب ما يتملا لو المشاركين كتار", def: true, ch: ["inapp", "email"] },
 ] as const;
 export const ADMIN_CHANNELS: { key: AdminChannel; label: string }[] = [
   { key: "inapp", label: "داخل المنصة" },
@@ -107,8 +108,11 @@ export function adminChannels(a: AdminAlertCfg, key: string): AdminChannel[] {
   if (a.mode === "all") return ALL_ADMIN_CH;
   const m = a.matrix?.[key];
   if (m) return m;
-  const on = a.events[key] ?? ADMIN_EVENTS.find((e) => e.key === key)?.def ?? true;
-  return on ? ["inapp", ...(a.channels as Channel[])] : ["inapp"];
+  const ev = ADMIN_EVENTS.find((e) => e.key === key);
+  const on = a.events[key] ?? ev?.def ?? true;
+  // حدث ليه قنوات افتراضية (زي مشاركي المسابقات: بريد بس) ما لم تحدد الإدارة غيرها من الجدول
+  const own = ev && "ch" in ev ? (ev.ch as readonly AdminChannel[]).filter((c) => c === "inapp" || (a.channels as string[]).includes(c)) : null;
+  return on ? (own ?? ["inapp", ...(a.channels as Channel[])]) : ["inapp"];
 }
 export const EVENT_LABEL = Object.fromEntries(EVENTS.map((e) => [e.key, e.label])) as Record<string, string>;
 export const FINAL_EVENTS = new Set<string>(EVENTS.filter((e) => e.final).map((e) => e.key));
