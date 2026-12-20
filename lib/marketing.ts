@@ -13,7 +13,7 @@ export const BASE = () => (process.env.APP_PUBLIC_URL || "https://zairoon.com").
 /** حدود الإرسال: البريد والواتساب ما يتحملوا آلاف الرسائل مرة واحدة (السبام والحظر) */
 export const PACE = {
   emailGapSec: 4, // رسالة كل 4 ثواني ≈ 900 في الساعة
-  emailPerDay: 1500,
+  emailPerDay: 900, // خطة Hostinger Business Starter حدها 1000 في اليوم: نخلي مكان لإيميلات الطلبات
   waGapSec: 12, // واتساب أبطأ عشان الرقم ما يتحظر
   waPerDay: 400,
 };
