@@ -3,6 +3,7 @@ import { Trophy } from "lucide-react";
 import { siteBase } from "@/lib/articles-store";
 import { contestState, shortName } from "@/lib/contests";
 import { db } from "@/lib/db";
+import { memo, PUBLIC_TTL } from "@/lib/memo";
 import { dateOnly } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -16,8 +17,11 @@ const HOW = [
 ];
 
 export default async function Contests() {
-  const rows = await db.contest.findMany({ where: { published: true }, orderBy: { createdAt: "desc" }, take: 30, include: { _count: { select: { entries: true } } } });
-  const winners = await db.contestEntry.findMany({ where: { id: { in: rows.map((c) => c.winnerId).filter((x): x is string => !!x) } } });
+  const { rows, winners } = await memo("contests:list", PUBLIC_TTL, async () => {
+    const rows = await db.contest.findMany({ where: { published: true }, orderBy: { createdAt: "desc" }, take: 30, include: { _count: { select: { entries: true } } } });
+    const winners = await db.contestEntry.findMany({ where: { id: { in: rows.map((c) => c.winnerId).filter((x): x is string => !!x) } } });
+    return { rows, winners };
+  });
   const list = rows.map((c) => ({ c, st: contestState(c, c._count.entries), w: winners.find((x) => x.id === c.winnerId) }));
   const open = list.filter((x) => x.st === "open"), past = list.filter((x) => x.st !== "open");
   return (

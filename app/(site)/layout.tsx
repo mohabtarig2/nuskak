@@ -4,6 +4,7 @@ import { currentUser, homeFor } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { hasTrips } from "@/lib/trips-store";
 import { db } from "@/lib/db";
+import { memo, PUBLIC_TTL } from "@/lib/memo";
 import { Mark } from "@/components/ui";
 import { SiteNav } from "@/components/site/site-nav";
 import "./site.css";
@@ -13,7 +14,7 @@ const naskh = Amiri({ subsets: ["arabic"], weight: ["400", "700"], variable: "--
 /** صفحات الموقع العامة: المقالات ودليل العمرة والأدعية */
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const u = await currentUser();
-  const [offers, s, contests] = await Promise.all([hasTrips(u), getSettings(), db.contest.count({ where: { published: true, paused: false, winnerId: null, OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] } })]);
+  const [offers, s, contests] = await Promise.all([u ? hasTrips(u) : memo("site:trips", PUBLIC_TTL, () => hasTrips(null)), memo("site:settings", 5_000, getSettings), memo("site:contests", PUBLIC_TTL, () => db.contest.count({ where: { published: true, paused: false, winnerId: null, OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] } }))]);
   return (
     <div className={`zs ${naskh.variable}`}>
       <a className="zs-skip" href="#main">تخطَّ إلى المحتوى</a>

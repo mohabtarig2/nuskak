@@ -6,6 +6,7 @@ import { siteBase } from "@/lib/articles-store";
 import { currentUser } from "@/lib/auth";
 import { bankOf, CLOSED_MSG, contestState, pickQuestions, shortName } from "@/lib/contests";
 import { db } from "@/lib/db";
+import { memo, PUBLIC_TTL } from "@/lib/memo";
 import { dateOnly, dateTime } from "@/lib/format";
 import { ContestSteps } from "@/components/site/contest-steps";
 import { ContestMine } from "@/components/site/contest-mine";
@@ -13,7 +14,8 @@ import { logoutAction } from "@/app/actions/auth";
 
 export const dynamic = "force-dynamic";
 type P = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string>> };
-const find = async (slug: string) => db.contest.findFirst({ where: { slug: decodeURIComponent(slug), published: true } });
+// المسابقة نفسها تتحفظ نص دقيقة (الصفحة الأكتر زيارة وقت الإعلان)، وبيانات المشارك دايماً جديدة
+const find = async (slug: string) => { const s = decodeURIComponent(slug); return memo(`contest:${s}`, PUBLIC_TTL, () => db.contest.findFirst({ where: { slug: s, published: true } })); };
 
 export async function generateMetadata({ params, searchParams }: P): Promise<Metadata> {
   const c = await find((await params).slug);
@@ -29,7 +31,7 @@ export async function generateMetadata({ params, searchParams }: P): Promise<Met
 export default async function ContestPage({ params, searchParams }: P) {
   const [c, sp, u] = await Promise.all([params.then((p) => find(p.slug)), searchParams, currentUser()]);
   if (!c) notFound();
-  const st = contestState(c, await db.contestEntry.count({ where: { contestId: c.id } })), open = st === "open", over = st === "won" || st === "ended";
+  const st = contestState(c, await memo(`contest-n:${c.id}`, 10_000, () => db.contestEntry.count({ where: { contestId: c.id } }))), open = st === "open", over = st === "won" || st === "ended";
   const pilgrim = u && u.role !== "ADMIN" && u.account?.kind === "PILGRIM" ? u : null;
   const mine = pilgrim ? await db.contestEntry.findUnique({ where: { contestId_userId: { contestId: c.id, userId: pilgrim.id } } }) : null;
   const invited = mine ? await db.contestEntry.findMany({ where: { refId: mine.id }, orderBy: { createdAt: "desc" }, select: { first: true, father: true, createdAt: true } }) : [];
