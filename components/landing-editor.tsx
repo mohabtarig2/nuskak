@@ -48,7 +48,14 @@ const PAGES = [
   { value: "/register", label: "حساب معتمر جديد" },
   { value: "/join", label: "طلب انضمام وكالة" },
   { value: "/umrah", label: "دليل العمرة المتحرك" },
+  { value: "/tools", label: "أدوات المعتمر (كلها)" },
+  { value: "/contests", label: "المسابقات" },
+  { value: "/my-umrah", label: "رحلتي في العمرة" },
+  { value: "/wasaya", label: "دفتر الوصايا" },
   { value: "/counter", label: "عدّاد الأشواط" },
+  { value: "/dua-card", label: "كرت «أدعو لي»" },
+  { value: "/passport-check", label: "جوازك صالح؟" },
+  { value: "/miqat", label: "ميقاتك وين؟" },
   { value: "/duas", label: "الأدعية" },
   { value: "/blog", label: "المقالات" },
   { value: "/offers", label: "العروض والأفواج" },
@@ -286,10 +293,12 @@ export function LandingEditor({ initial, hasPrev, live, price, articles, trips, 
                   </>
                 ) : null}
                 {s.type === "articles" ? <Notice tone="info">آخر 3 مقالات منشورة بتظهر هنا براها. أضف وعدّل من <a href="/admin/articles">صفحة المقالات</a>.{articles.length ? "" : " ما عندك مقال منشور حالياً، فالقسم ما ظاهر."}</Notice> : null}
+                {s.type === "tools" ? <Notice tone="info">بطاقات الأدوات الست بتظهر براها: رحلتي في العمرة، دفتر الوصايا، العدّاد، كرت «أدعو لي»، الجواز، الميقات. اكتب هنا العنوان والكلام والأزرار بس.</Notice> : null}
+                {s.type === "contest" ? <Notice tone="info">بيظهر براه لما تكون في مسابقة مفتوحة، فيه اسمها وجائزتها وزر «شارك مجاناً». العنوان الفاضي = اسم المسابقة. {contest ? <>المفتوحة الآن: <b>{contest.title}</b>.</> : "ما في مسابقة مفتوحة حالياً، فالقسم ما ظاهر."} عدّل المسابقات من <a href="/admin/contests">صفحة المسابقات</a>.</Notice> : null}
                 {s.type === "trips" ? <Notice tone="info">أول 3 عروض حجزها مفتوح بتظهر هنا براها، والمميز قبل. أضف وعدّل من <a href="/admin/trips">العروض والأفواج</a>.{trips.length ? "" : " ما عندك عرض منشور حالياً، فالقسم ما ظاهر."}</Notice> : null}
                 {t.item ? <Items type={s.type} list={s.items} onChange={(items) => editSec(i, { items })} /> : null}
-                {!["strip", "cta", "guide", "articles", "trips"].includes(s.type) ? <Text label="ملاحظة في صندوق أخضر (اختياري)" value={s.note} onChange={(note) => editSec(i, { note })} /> : null}
-                {s.type !== "strip" ? <Buttons list={s.buttons} onChange={(buttons) => editSec(i, { buttons })} {...common} /> : null}
+                {!["strip", "cta", "guide", "articles", "trips", "tools", "contest"].includes(s.type) ? <Text label="ملاحظة في صندوق أخضر (اختياري)" value={s.note} onChange={(note) => editSec(i, { note })} /> : null}
+                {s.type !== "strip" && s.type !== "contest" ? <Buttons list={s.buttons} onChange={(buttons) => editSec(i, { buttons })} {...common} /> : null}
                 <Text label="اسمه في القائمة العلوية (اختياري)" max={40} value={s.menu} onChange={(menu) => editSec(i, { menu })} hint="فاضي = ما يظهر في القائمة." />
               </>
             ), {

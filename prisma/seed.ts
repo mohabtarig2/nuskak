@@ -150,6 +150,17 @@ async function main() {
     console.log("✓ الأدوات والمسابقة في الصفحة التعريفية");
   }
 
+  // إخفاء الشريط الذهبي من الصفحة المحفوظة: مرة واحدة، ويرجع من المحرر متى شاء الأدمن
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.landing-nostrip" } }))) {
+    const saved = await db.setting.findUnique({ where: { key: "landing" } });
+    if (saved) {
+      const c = cleanLanding(saved.value);
+      await db.setting.update({ where: { key: "landing" }, data: { value: { ...c, sections: c.sections.map((s) => (s.type === "strip" ? { ...s, on: false } : s)) } as never } });
+    }
+    await db.setting.create({ data: { key: "oneoff.landing-nostrip", value: true } });
+    console.log("✓ الشريط الذهبي مخفي");
+  }
+
   // قسم العروض في الصفحة التعريفية المحفوظة: مرة واحدة، ولا يظهر للناس حتى يُنشر عرض
   if (!(await db.setting.findUnique({ where: { key: "oneoff.trips" } }))) {
     const saved = await db.setting.findUnique({ where: { key: "landing" } });

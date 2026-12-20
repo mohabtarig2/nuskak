@@ -8,10 +8,14 @@ h2{font-size:clamp(28px,4vw,42px);line-height:1.2;font-weight:800;text-wrap:bala
 a{color:inherit}
 .wrap{max-width:1200px;margin:0 auto}
 .band{padding:clamp(48px,7vw,104px) max(5vw,16px)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border-radius:12px;font-weight:600;text-decoration:none;font-size:16px;border:0;cursor:pointer;font-family:inherit;transition:transform .15s}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:0 26px;border-radius:14px;font-weight:700;text-decoration:none;font-size:16px;border:0;cursor:pointer;font-family:inherit;transition:transform .2s,box-shadow .2s,background-color .2s,color .2s}
 .btn:hover{transform:translateY(-2px)}
+.b-gold{box-shadow:0 10px 24px -12px rgba(217,168,82,.9),inset 0 1px 0 rgba(255,255,255,.35)}
+.b-gold:hover{box-shadow:0 16px 30px -12px rgba(217,168,82,1),inset 0 1px 0 rgba(255,255,255,.35)}
+.b-line:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+.b-dark:hover{box-shadow:0 14px 28px -14px rgba(20,35,28,.8)}
 .btn:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold2);outline-offset:3px}
-.b-gold{background:var(--gold2);color:var(--g)}
+.b-gold{background:linear-gradient(180deg,#E3B865,var(--gold2));color:var(--g)}
 .b-line{border:1.5px solid currentColor;color:inherit;background:transparent}
 .b-dark{background:var(--g);color:var(--c)}
 
@@ -19,10 +23,12 @@ a{color:inherit}
 nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--g) 94%,transparent);backdrop-filter:blur(8px);color:var(--c)}
 nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px max(5vw,16px);flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:24px;text-decoration:none}
-.enter{color:inherit;text-decoration:none;font-size:15px;padding:8px}.enter:hover{color:var(--gold2)}
-.links{display:flex;gap:24px;font-size:15px}
-.links a{text-decoration:none;opacity:.85}.links a:hover{opacity:1;color:var(--gold2)}
-@media(max-width:760px){.links{display:none}}
+.enter{color:inherit;text-decoration:none;font-size:15px;font-weight:600;padding:8px 14px;border-radius:99px;transition:background .2s,color .2s}.enter:hover{color:var(--gold2);background:rgba(243,235,221,.08)}
+.links{display:flex;gap:4px;font-size:15px;background:rgba(243,235,221,.06);border:1px solid rgba(243,235,221,.1);border-radius:99px;padding:4px}
+.links a{text-decoration:none;opacity:.88;padding:7px 16px;border-radius:99px;font-weight:600;position:relative;transition:background .2s,color .2s,opacity .2s}
+.links a::after{content:"";position:absolute;inset-inline:16px;bottom:3px;height:2px;border-radius:2px;background:var(--gold2);transform:scaleX(0);transition:transform .25s}
+.links a:hover{opacity:1;color:var(--gold2);background:rgba(243,235,221,.07)}.links a:hover::after{transform:scaleX(1)}
+@media(max-width:900px){.links{display:none}}
 
 /* hero */
 .hero{background:var(--g);color:var(--c);padding-top:clamp(32px,5vw,72px);padding-bottom:0;overflow:hidden}
@@ -84,6 +90,8 @@ details p{margin:0 0 22px;color:var(--mut);max-width:62ch}
 footer{background:#0E1813;color:var(--mut2);font-size:14px}
 footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:28px max(5vw,16px)}
 footer .brand{color:var(--c);font-size:20px}
+footer{border-top:3px solid var(--gold)}
+footer a:not(.brand){color:var(--c);text-decoration:none;border-bottom:1px solid rgba(217,168,82,.5)}footer a:not(.brand):hover{color:var(--gold2)}
 /* أقسام المحرر */
 .alt{background:var(--p)}.alt .step:not(.last){background:var(--c)}
 .prose{max-width:70ch}.prose p{margin:0 0 14px;color:var(--mut)}.prose .cta{margin-top:24px}
@@ -95,13 +103,22 @@ p b,p strong{color:inherit}
 .guide .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center}
 .guide p:not(.kick){color:var(--mut2);font-size:18px;margin:16px 0 0;max-width:34em}
 .guide .cta{margin-top:28px}
-.guide svg{width:100%;max-height:440px}
-.tw{animation:tw 9s linear infinite;transform-origin:0 0}
+.guide svg.tawaf{width:100%;max-height:480px}
+/* الطواف: الشوط ٨ ثواني، الدورة كاملة ٧ أشواط = ٥٦ ثانية */
+.tw-lead{animation:tw 8s linear infinite;transform-origin:0 0}
+.tw-trail{animation:trail 8s linear infinite}
+.tw-c{transform-origin:0 0;animation:tw linear infinite}
+.tw-c1{animation-duration:46s}.tw-c2{animation-duration:34s}.tw-c3{animation-duration:26s}
+.tw-start{animation:dg 3s ease-in-out infinite}
+.tw-stone{animation:stone 8s ease-out infinite;transform-origin:42.4px 0;transform-box:view-box}
+.tw-n{opacity:0;animation:twn 56s linear infinite}
 @keyframes tw{to{transform:rotate(-360deg)}}
-.dg{animation:dg 3s ease-in-out infinite}
-@keyframes dg{50%{opacity:.45}}
-@media(max-width:820px){.guide .wrap{grid-template-columns:1fr}.guide svg{max-height:320px}}
-@media(prefers-reduced-motion:reduce){.tw,.dg{animation:none}}
+@keyframes trail{to{stroke-dashoffset:0}}
+@keyframes dg{50%{opacity:.4}}
+@keyframes stone{0%{stroke:#D9A852;stroke-width:4}12%,100%{stroke:#E8E2D4;stroke-width:2.5}}
+@keyframes twn{0%,14.2%{opacity:1}14.29%,100%{opacity:0}}
+@media(max-width:820px){.guide .wrap{grid-template-columns:1fr}.guide svg.tawaf{max-height:380px}}
+@media(prefers-reduced-motion:reduce){.tw-lead,.tw-trail,.tw-c,.tw-start,.tw-stone{animation:none}.tw-trail{stroke-dashoffset:0}.tw-n{animation:none}.tw-n:first-of-type{opacity:1}}
 /* المقالات */
 .posts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0 40px}
 .post{display:flex;flex-direction:column;gap:8px;padding:24px 0;border-top:3px solid var(--g);text-decoration:none}
@@ -111,6 +128,7 @@ p b,p strong{color:inherit}
 .post p{margin:0;color:var(--mut)}
 .post span{margin-top:auto;padding-top:8px;font-weight:600;text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:2px;text-underline-offset:6px}
 .post:hover h3{color:#7A5A1E}
+.post img{transition:transform .4s}.post:hover img{transform:scale(1.02)}
 /* أزرار ثابتة */
 .floats{position:fixed;z-index:9;inset-inline:max(3vw,14px);bottom:calc(16px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:10px;pointer-events:none}
 .fl{pointer-events:auto;min-height:54px;padding:0 20px 0 22px;border-radius:99px;box-shadow:0 8px 24px -8px rgba(20,35,28,.55);animation:fl 3.2s ease-in-out infinite}
@@ -160,11 +178,39 @@ export const LANDING_SYMBOL = `<svg width="0" height="0" style="position:absolut
 </svg>`;
 
 /** الطواف من فوق، والشمال لأعلى: الدوران عكس عقارب الساعة ابتداءً من الحجر الأسود */
-export const LANDING_TAWAF = `<svg viewBox="-170 -170 340 340" role="img" aria-label="رسم متحرك للطواف حول الكعبة"><defs><radialGradient id="tw-h"><stop offset="0" stop-color="#D9A852" stop-opacity=".6"/><stop offset="1" stop-color="#D9A852" stop-opacity="0"/></radialGradient></defs>
-<g fill="none" stroke="#F3EBDD"><circle r="150" stroke-opacity=".1" stroke-width="10"/><circle r="122" stroke-opacity=".18" stroke-width="18"/></g>
-<path class="dg" d="M50 0H140" stroke="#D9A852" stroke-width="3"/>
-<g transform="rotate(45)"><path d="M-42 -29A31 31 0 0 0 -42 29" fill="none" stroke="#F3EBDD" stroke-opacity=".75" stroke-width="5" stroke-linecap="round"/><rect x="-34" y="-34" width="68" height="68" rx="3" fill="#070C09" stroke="#F3EBDD" stroke-opacity=".35"/><rect x="-26" y="-26" width="52" height="52" fill="none" stroke="#D9A852" stroke-width="3"/><circle cx="34" cy="-34" r="6" fill="#F3EBDD"/></g>
-<g class="tw"><path d="M122 0A122 122 0 0 1 61 105.7" fill="none" stroke="#D9A852" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/><circle cx="122" r="24" fill="url(#tw-h)"/><circle cx="122" r="11" fill="#D9A852"/></g></svg>`;
+/** حشود الطائفين: نقاط ثابتة المكان (بدون عشوائية) في ثلاث حلقات بسرعات مختلفة */
+const crowd = (n: number, r0: number, r1: number, seed: number) => Array.from({ length: n }, (_, i) => {
+  const a = ((i * 137.5 + seed * 53) % 360) * Math.PI / 180, r = r0 + ((i * 29 + seed * 7) % (r1 - r0));
+  return `<circle cx="${(r * Math.cos(a)).toFixed(1)}" cy="${(r * Math.sin(a)).toFixed(1)}" r="${i % 3 ? 2.6 : 3.4}"/>`;
+}).join("");
+const C = 2 * Math.PI * 118; // محيط مسار الطائف الذهبي
+
+/** رسم الطواف من فوق: الكعبة والحجر الأسود وحِجر إسماعيل، والناس يطوفوا عكس عقارب الساعة، وعدّاد الأشواط من ١ لـ ٧ */
+export const LANDING_TAWAF = `<svg class="tawaf" viewBox="-175 -175 350 400" role="img" aria-label="رسم متحرك للطواف حول الكعبة سبعة أشواط عكس عقارب الساعة">
+<defs>
+<radialGradient id="tw-floor"><stop offset=".25" stop-color="#F3EBDD" stop-opacity=".10"/><stop offset="1" stop-color="#F3EBDD" stop-opacity=".02"/></radialGradient>
+<radialGradient id="tw-h"><stop offset="0" stop-color="#D9A852" stop-opacity=".7"/><stop offset="1" stop-color="#D9A852" stop-opacity="0"/></radialGradient>
+<linearGradient id="tw-k" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1B1F1C"/><stop offset="1" stop-color="#050806"/></linearGradient>
+</defs>
+<circle r="168" fill="url(#tw-floor)"/>
+<g fill="none" stroke="#F3EBDD"><circle r="160" stroke-opacity=".07"/><circle r="135" stroke-opacity=".08" stroke-dasharray="2 6"/><circle r="100" stroke-opacity=".08" stroke-dasharray="2 6"/><circle r="72" stroke-opacity=".1"/></g>
+<g fill="#F3EBDD" fill-opacity=".38"><g class="tw-c tw-c1">${crowd(26, 128, 158, 1)}</g><g class="tw-c tw-c2">${crowd(20, 96, 126, 2)}</g><g class="tw-c tw-c3">${crowd(12, 76, 94, 3)}</g></g>
+<path class="tw-start" d="M40 0H166" stroke="#D9A852" stroke-width="2.5" stroke-dasharray="6 5"/>
+<g transform="rotate(-45)">
+<path d="M-38 -24A34 34 0 0 0 -38 24" fill="none" stroke="#F3EBDD" stroke-opacity=".7" stroke-width="4" stroke-linecap="round"/>
+<rect x="-30" y="-30" width="60" height="60" rx="2.5" fill="url(#tw-k)" stroke="#F3EBDD" stroke-opacity=".25"/>
+<rect x="-30" y="-12" width="60" height="7" fill="#D9A852" opacity=".9"/>
+<rect x="-30" y="-12" width="60" height="7" fill="none" stroke="#7A5A1E" stroke-width=".6"/>
+<rect x="18" y="-4" width="8" height="16" rx="1" fill="#D9A852" opacity=".85"/>
+</g>
+<circle class="tw-stone" cx="42.4" cy="0" r="5.5" fill="#0B0F0D" stroke="#E8E2D4" stroke-width="2.5"/>
+<g transform="scale(1 -1)"><circle class="tw-trail" r="118" fill="none" stroke="#D9A852" stroke-width="4" stroke-linecap="round" stroke-opacity=".75" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}"/></g>
+<g class="tw-lead"><circle cx="118" r="22" fill="url(#tw-h)"/><circle cx="118" r="8.5" fill="#D9A852" stroke="#F3EBDD" stroke-width="2"/></g>
+<g class="tw-count" font-family="Alexandria,sans-serif" text-anchor="middle">
+<rect x="-78" y="186" width="156" height="34" rx="17" fill="#F3EBDD" fill-opacity=".08" stroke="#D9A852" stroke-opacity=".5"/>
+${["١", "٢", "٣", "٤", "٥", "٦", "٧"].map((d, i) => `<text class="tw-n" style="animation-delay:${i * 8}s" x="0" y="209" fill="#F3EBDD" font-size="16" font-weight="700">الشوط <tspan fill="#D9A852" font-size="19">${d}</tspan> من ٧</text>`).join("")}
+</g>
+</svg>`;
 
 /** رسمة الواجهة: خطوات الشعار تصعد حتى الوجهة */
 export const LANDING_GATE = `<svg class="gate" viewBox="0 0 560 520" role="img" aria-label="خطوات صاعدة تنتهي عند دائرة ذهبية ترمز للوجهة">

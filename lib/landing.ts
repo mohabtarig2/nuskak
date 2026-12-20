@@ -150,7 +150,7 @@ export const DEFAULT_LANDING: Landing = withTools(withTrips(withGuide({
     buttons: [GIFT, { label: "كيف نعمل؟", href: "#steps" }],
   },
   sections: [
-    sec({ id: "strip", type: "strip", items: ["تقديم إلكتروني بالكامل", "متابعة حتى موعد السفر", "رد سريع على واتساب"].map((title) => ({ title, text: "" })) }),
+    sec({ id: "strip", type: "strip", on: false, items: ["تقديم إلكتروني بالكامل", "متابعة حتى موعد السفر", "رد سريع على واتساب"].map((title) => ({ title, text: "" })) }),
     sec({
       id: "steps", type: "steps", menu: "الخطوات", kick: "كيف تحصل على تأشيرتك؟", title: "تأشيرة العمرة في ٣ خطوات",
       items: [
@@ -204,7 +204,7 @@ export const SUGGESTED_LANDING: Landing = withTools(withTrips({
     buttons: [APPLY, { label: "شوف السعر", href: "#price" }],
   },
   sections: [
-    sec({ id: "strip", type: "strip", items: ["سعر معلن", "تقديم أونلاين", "متابعة حتى صدور التأشيرة"].map((title) => ({ title, text: "" })) }),
+    sec({ id: "strip", type: "strip", on: false, items: ["سعر معلن", "تقديم أونلاين", "متابعة حتى صدور التأشيرة"].map((title) => ({ title, text: "" })) }),
     sec({
       id: "price", type: "list", menu: "السعر", kick: "تأشيرة عمرة بدون خدمات", title: `السعر: ${PRICE}`,
       text: "للشخص الواحد بالجواز السوداني. السعر للتأشيرة والمتابعة فقط، والباقي ترتّبه بنفسك.",
@@ -404,7 +404,7 @@ export function renderLandingBody(raw: Landing, price?: string | null, articles:
 <a class="brand" href="#top" aria-label="زائرون — الرئيسية">${mark(26, 28)}زائرون</a>
 ${menu ? `<div class="links">${menu}</div>` : ""}
 <div style="display:flex;gap:8px;align-items:center">${me
-  ? `${c.nav.href === "/login" ? "" : `<a class="enter" href="${esc(c.nav.href)}">${esc(c.nav.label)}</a>`}<a class="b-gold" href="${esc(me)}" style="min-height:40px;padding:0 16px">حسابي</a>`
+  ? `${c.nav.href === "/login" ? "" : `<a class="enter" href="${esc(c.nav.href)}">${esc(c.nav.label)}</a>`}<a class="btn b-gold" href="${esc(me)}" style="min-height:40px;padding:0 16px">حسابي</a>`
   : `${c.nav.href === "/login" ? "" : '<a class="enter" href="/login">دخول</a>'}${link(c.nav, "b-gold", ' style="min-height:40px;padding:0 16px"')}`}</div>
 </div></nav>
 <header class="hero band" id="top" data-s="hero"><div class="wrap"><div class="hero-txt">
