@@ -19,9 +19,10 @@ import { claimGift, draftPath, forgetGift, pendingGift, rememberGift, saveGiftDr
 /** مسار داخل الموقع فقط */
 const inside = (p: string) => /^\/(?![/\\])/.test(p);
 
-export async function logoutAction() {
+/** next: صفحة مسابقة يرجع ليها بعد الخروج (عشان يجرّب التسجيل بـ Gmail) */
+export async function logoutAction(fd?: FormData) {
   await destroySession();
-  redirect("/login");
+  redirect(contestNext(fd instanceof FormData ? fd.get("next") : null) ?? "/login");
 }
 
 export async function loginAction(fd: FormData) {

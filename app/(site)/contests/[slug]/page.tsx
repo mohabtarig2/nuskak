@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { dateOnly, dateTime } from "@/lib/format";
 import { ContestSteps } from "@/components/site/contest-steps";
 import { ContestMine } from "@/components/site/contest-mine";
+import { logoutAction } from "@/app/actions/auth";
 
 export const dynamic = "force-dynamic";
 type P = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string>> };
@@ -39,7 +40,13 @@ export default async function ContestPage({ params, searchParams }: P) {
     <section className="zs-sec"><div className="zs-wrap narrow">
       <h1 className="zs-gift-h">{c.title}</h1>
       {c.endsAt && open ? <p className="zs-gift-lead">آخر يوم للمشاركة: {dateOnly(c.endsAt)}</p> : null}
-      {u && !pilgrim ? <p className="zs-tool-box">المسابقة للمعتمرين. حسابك ده حساب وكالة أو إدارة.</p> : null}
+      {u && !pilgrim ? (
+        <form action={logoutAction} className="zs-ct-box zs-ct-done">
+          <input type="hidden" name="next" value={`/contests/${encodeURIComponent(c.slug)}`} />
+          <p>انت داخل بحساب {u.role === "ADMIN" ? "الإدارة" : "وكالة"}، والمسابقة للمعتمرين. عشان تشارك أو تجرّب زر Gmail، اطلع من الحساب ده.</p>
+          <button className="zs-btn gold">اطلع وجرّب بـ Gmail</button>
+        </form>
+      ) : null}
       {mine ? <ContestMine name={mine.first} title={c.title} prize={c.prize} link={`${siteBase()}/c/${mine.code}`} score={mine.score} total={mine.total}
         invited={invited.map((x) => ({ name: `${x.first} ${x.father}`, at: dateTime(x.createdAt) }))} /> : null}
       {!mine && open && (!u || pilgrim) ? <ContestSteps slug={c.slug} title={c.title} prize={c.prize} questions={pickQuestions(bankOf(c), c.ask)} refCode={refCode}
