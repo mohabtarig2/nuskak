@@ -5,7 +5,7 @@
  */
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { cleanLanding, withGift, withGuide, withTrips } from "../lib/landing";
+import { cleanLanding, withGift, withGuide, withTools, withTrips } from "../lib/landing";
 import { STARTER_ARTICLES, STARTER_ARTICLES_2 } from "../lib/starter-articles";
 import { DEFAULT_QUESTIONS } from "../lib/contests";
 
@@ -140,6 +140,14 @@ async function main() {
       db.setting.create({ data: { key: "oneoff.contest1", value: true } }),
     ]);
     console.log("✓ مسابقة عمرة رجب");
+  }
+
+  // أدوات المعتمر والمسابقة المفتوحة في الصفحة التعريفية المحفوظة: مرة واحدة
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.landing-tools" } }))) {
+    const saved = await db.setting.findUnique({ where: { key: "landing" } });
+    if (saved) await db.setting.update({ where: { key: "landing" }, data: { value: withTools(cleanLanding(saved.value)) as never } });
+    await db.setting.create({ data: { key: "oneoff.landing-tools", value: true } });
+    console.log("✓ الأدوات والمسابقة في الصفحة التعريفية");
   }
 
   // قسم العروض في الصفحة التعريفية المحفوظة: مرة واحدة، ولا يظهر للناس حتى يُنشر عرض

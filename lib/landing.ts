@@ -11,7 +11,9 @@ import { SPLASH_BOOT, SPLASH_CSS, SPLASH_HTML } from "./splash";
 export type LandingButton = { label: string; href: string };
 export type FloatButton = LandingButton & { icon: string };
 export type LandingItem = { title: string; text: string; icon?: string };
-export type SectionType = "strip" | "steps" | "cards" | "list" | "faq" | "text" | "cta" | "guide" | "articles" | "trips";
+export type SectionType = "strip" | "steps" | "cards" | "list" | "faq" | "text" | "cta" | "guide" | "articles" | "trips" | "tools" | "contest";
+/** بطاقة المسابقة المفتوحة في الصفحة التعريفية */
+export type ContestCard = { title: string; prize: string; href: string; when: string };
 export type LandingSection = {
   id: string;
   type: SectionType;
@@ -53,6 +55,8 @@ export const SECTION_TYPES: { key: SectionType; label: string; hint: string; ite
   { key: "guide", label: "دليل العمرة المتحرك", hint: "رسم الطواف المتحرك ونص وأزرار" },
   { key: "articles", label: "آخر المقالات", hint: "آخر 3 مقالات منشورة، تتحدث براها" },
   { key: "trips", label: "العروض والأفواج", hint: "أول 3 عروض حجزها مفتوح، والمميز قبل" },
+  { key: "tools", label: "أدوات المعتمر", hint: "رحلتي في العمرة، دفتر الوصايا، العدّاد، كرت أدعو لي، الجواز، الميقات" },
+  { key: "contest", label: "المسابقة المفتوحة", hint: "بتظهر براها لما تكون في مسابقة مفتوحة، وتختفي لما تتقفل" },
 ];
 
 export const ICON_PATHS: Record<string, { label: string; svg: string }> = {
@@ -99,6 +103,19 @@ export const TRIPS_SECTION = sec({
   id: "trips", type: "trips", menu: "العروض", kick: "سافر مع جماعة", title: "أفواج وعروض العمرة",
   buttons: [{ label: "كل العروض", href: "/offers" }],
 });
+export const TOOLS_SECTION = sec({
+  id: "tools", type: "tools", menu: "الأدوات", kick: "مجاناً في جوالك", title: "أدوات المعتمر",
+  text: "من التجهيز لحدي ما تكمّل عمرتك: تعرف ميقاتك، وتفحص جوازك، وتعدّ أشواطك، وتشيل وصايا أهلك بالدعاء.",
+  buttons: [{ label: "كل الأدوات", href: "/tools" }],
+});
+export const CONTEST_SECTION = sec({ id: "contest", type: "contest", menu: "المسابقة", kick: "مسابقة مفتوحة الآن", title: "", text: "المشاركة مجانية. جاوب على أسئلة بسيطة عن العمرة وادخل القرعة، وادعُ أهلك برابطك الخاص." });
+/** يضيف المسابقة بعد الشريط، والأدوات قبل الدليل (أو قبل الأسئلة)، ولا يكرر الموجود */
+export function withTools(c: Landing): Landing {
+  let s = c.sections;
+  if (!s.some((x) => x.type === "contest")) { const at = s.findIndex((x) => x.type === "strip") + 1; s = [...s.slice(0, at), CONTEST_SECTION, ...s.slice(at)]; }
+  if (!s.some((x) => x.type === "tools")) { let at = s.findIndex((x) => x.type === "guide"); if (at < 0) at = s.findIndex((x) => x.type === "faq" || x.type === "cta"); if (at < 0) at = s.length; s = [...s.slice(0, at), TOOLS_SECTION, ...s.slice(at)]; }
+  return s === c.sections ? c : { ...c, sections: s };
+}
 /** يضيف قسم العروض بعد السعر (أو بعد الشريط)، ولا يكرره. القسم لا يظهر لو ما في عرض منشور */
 export function withTrips(c: Landing): Landing {
   if (c.sections.some((s) => s.type === "trips")) return c;
@@ -121,7 +138,7 @@ export function withGuide(c: Landing): Landing {
   return { ...c, sections: [...c.sections.slice(0, i), ...add, ...c.sections.slice(i)] };
 }
 
-export const DEFAULT_LANDING: Landing = withTrips(withGuide({
+export const DEFAULT_LANDING: Landing = withTools(withTrips(withGuide({
   seo: { title: "زائرون | تأشيرات عمرة", description: "تأشيرة العمرة بخطوات سهلة ومتابعة من التقديم حتى موعد السفر." },
   whatsapp: "",
   nav: GIFT,
@@ -167,7 +184,7 @@ export const DEFAULT_LANDING: Landing = withTrips(withGuide({
     }),
   ],
   footer: { text: "زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.", note: "© زائرون" },
-}));
+})));
 
 /**
  * نص مقترح: تأشيرة بدون خدمات بسعر معلن. الأقسام المخفية جاهزة لوقتها:
@@ -175,7 +192,7 @@ export const DEFAULT_LANDING: Landing = withTrips(withGuide({
  */
 const APPLY = { label: "قدّم الآن", href: "/register" };
 const ASK = { label: "اسألنا على واتساب", href: WA };
-export const SUGGESTED_LANDING: Landing = withTrips({
+export const SUGGESTED_LANDING: Landing = withTools(withTrips({
   seo: { title: "زائرون | تأشيرة عمرة من السودان بسعر معلن", description: "تأشيرة عمرة بدون خدمات: السعر والمطلوبات قدامك من البداية، وتتابع طلبك أونلاين حتى صدور التأشيرة." },
   whatsapp: "",
   nav: GIFT,
@@ -259,7 +276,7 @@ export const SUGGESTED_LANDING: Landing = withTrips({
     }),
   ],
   footer: { text: "زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.", note: "© زائرون" },
-});
+}));
 
 // ── التنظيف قبل الحفظ (والقراءة): حدود للطول والعدد، وروابط آمنة فقط ──
 export const LIMITS = { short: 160, text: 3000, sections: 30, items: 40, buttons: 4, float: 2 };
@@ -312,7 +329,17 @@ const paras = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).filter(Bool
 const arDigits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
 
 /** me: رابط حساب الزول المسجّل دخول، يظهر «حسابي» بدل «دخول» */
-export function renderLandingBody(raw: Landing, price?: string | null, articles: ArticleCard[] = [], trips: TripCard[] = [], me?: string): string {
+/** أدوات المعتمر في الصفحة التعريفية: الرابط، الاسم، الوصف، أيقونة */
+const TOOL_CARDS: [string, string, string, string][] = [
+  ["/my-umrah", "رحلتي في العمرة", "خطوات العمرة بالترتيب، وفي الآخر كرت «تقبّل الله» لأهلك.", '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>'],
+  ["/wasaya", "دفتر الوصايا", "الناس الوصّوك بالدعاء في قائمة، تدعي ليهم قدام الكعبة.", '<path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z"/><path d="M6 3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2M10 8h5M10 12h5"/>'],
+  ["/counter", "عدّاد الأشواط", "زر واحد كبير مع كل شوط في الطواف والسعي.", ICON_PATHS.tawaf.svg],
+  ["/dua-card", "كرت «أدعو لي»", "أرسل كرت لزول ماشي عمرة، عشان ما ينساك من دعواته.", '<path d="M12 20s-7-4.4-7-9.3A4 4 0 0 1 12 8a4 4 0 0 1 7 2.7C19 15.6 12 20 12 20z"/>'],
+  ["/passport-check", "جوازك صالح؟", "تعرف إذا جوازك ساري المدة المطلوبة للعمرة.", ICON_PATHS.passport.svg],
+  ["/miqat", "ميقاتك وين؟", "من أي بلد في العالم، بالطيارة أو البر أو البحر.", ICON_PATHS.pin.svg],
+];
+
+export function renderLandingBody(raw: Landing, price?: string | null, articles: ArticleCard[] = [], trips: TripCard[] = [], me?: string, contest?: ContestCard | null): string {
   const c = withPrice(raw, price);
   const link = (b: LandingButton, cls: string, style = "") => {
     const href = b.href === WA ? (c.whatsapp ? `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`السلام عليكم، من موقع زائرون: ${b.label}`)}` : "") : cleanHref(b.href);
@@ -333,6 +360,10 @@ export function renderLandingBody(raw: Landing, price?: string | null, articles:
     const at = `id="${esc(s.id)}" data-s="${esc(s.id)}"`;
     const acts = row(s.buttons, "b-dark", "b-line");
     const foot = note(s) + (acts ? `<div class="cta acts">${acts}</div>` : "");
+    if (s.type === "contest") {
+      if (!contest) return "";
+      return `<section class="band contest" ${at}><div class="wrap"><div class="ct-in"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#D9A852" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6"/></svg><div>${s.kick ? `<p class="kick">${esc(s.kick)}</p>` : ""}<h2>${esc(s.title || contest.title)}</h2>${contest.prize ? `<p class="ct-prize">الجائزة: <b>${esc(contest.prize)}</b></p>` : ""}${s.text ? `<p>${rich(s.text)}</p>` : ""}${contest.when ? `<p class="ct-when">${esc(contest.when)}</p>` : ""}</div><a class="btn b-gold" href="${esc(contest.href)}">شارك مجاناً</a></div></div></section>`;
+    }
     if (s.type === "strip") return `<div class="strip" role="note" ${at}><div class="wrap">${s.items.map((i) => `<span>${esc(i.title)}</span>`).join("")}</div></div>`;
     if (s.type === "cta") {
       return `<section class="band contact" ${at}><div class="wrap"><div>${s.kick ? `<div class="ruqaa">${esc(s.kick)}</div>` : ""}${s.title ? `<h2 style="margin-top:12px">${esc(s.title)}</h2>` : ""}${paras(s.text)}</div><div class="col">${row(s.buttons, "b-gold", "b-line")}</div></div></section>`;
@@ -348,6 +379,9 @@ export function renderLandingBody(raw: Landing, price?: string | null, articles:
     if (s.type === "trips") {
       return `<section class="band${alt}" ${at}><div class="wrap">${head(s)}<div class="trips">${trips.map((t) => `<a class="trip" href="/offers/${encodeURIComponent(t.slug)}"><small>${esc(t.when)}</small><h3>${esc(t.title)}</h3>${t.excerpt ? `<p>${esc(t.excerpt)}</p>` : ""}<div><b>${esc(t.price)}</b>${t.oldPrice ? ` <s>${esc(t.oldPrice)}</s>` : ""}<span>${esc(t.seats)}</span></div></a>`).join("")}</div>${foot}</div></section>`;
     }
+    if (s.type === "tools") {
+      return `<section class="band${alt}" ${at}><div class="wrap">${head(s)}<div class="tools">${TOOL_CARDS.map(([href, t, d, svg]) => `<a class="tool" href="${href}"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#14231C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svg}</svg><h3>${t}</h3><p>${d}</p></a>`).join("")}</div>${foot}</div></section>`;
+    }
     if (s.type === "steps" || s.type === "cards") {
       const last = s.items.length - 1;
       return `<section class="band${alt}" ${at}><div class="wrap">${head(s)}<div class="steps">${s.items.map((i, n) => `<article class="step${s.type === "steps" && n === last && n ? " last" : ""}">${s.type === "steps" ? `<div class="num">${arDigits(n + 1)}</div>` : ""}${i.title ? `<h3>${esc(i.title)}</h3>` : ""}${i.text ? `<p>${rich(i.text)}</p>` : ""}</article>`).join("")}</div>${foot}</div></section>`;
@@ -362,7 +396,7 @@ export function renderLandingBody(raw: Landing, price?: string | null, articles:
     return `<section class="band${alt}" ${at}><div class="wrap">${head({ ...s, text: "" })}<div class="prose">${paras(s.text)}${foot}</div></div></section>`;
   };
 
-  const shown = c.sections.filter((s) => s.on && (s.type !== "articles" || articles.length) && (s.type !== "trips" || trips.length));
+  const shown = c.sections.filter((s) => s.on && (s.type !== "articles" || articles.length) && (s.type !== "trips" || trips.length) && (s.type !== "contest" || !!contest));
   const menu = shown.filter((s) => s.menu).map((s) => `<a href="#${esc(s.id)}">${esc(s.menu)}</a>`).join("");
   const heroActs = row(c.hero.buttons, "b-gold", "b-line");
   return `${LANDING_SYMBOL}
@@ -390,7 +424,7 @@ ${c.footer.note ? `<span>${esc(c.footer.note)}</span>` : ""}
 }
 
 /** الصفحة كاملة. preview: داخل محرر الإدارة (بدون شاشة البداية وبدون سكربت) */
-export function renderLanding(raw: Landing, opts: { base: string; price?: string | null; articles?: ArticleCard[]; trips?: TripCard[]; preview?: boolean; me?: string }): string {
+export function renderLanding(raw: Landing, opts: { base: string; price?: string | null; articles?: ArticleCard[]; trips?: TripCard[]; preview?: boolean; me?: string; contest?: ContestCard | null }): string {
   const c = withPrice(raw, opts.price);
   const title = esc(c.seo.title || "زائرون"), desc = esc(c.seo.description);
   return `<!DOCTYPE html>
@@ -412,7 +446,7 @@ ${LANDING_CSS}${opts.preview ? "[data-s]{cursor:pointer}[data-s]:hover{outline:3
 </head>
 <body>
 ${opts.preview ? "" : `<script>${SPLASH_BOOT}${HIT_JS}zrHit("/")</script><div class="zr-splash" aria-hidden="true">${SPLASH_HTML}</div>`}
-${renderLandingBody(c, opts.price, opts.articles, opts.trips, opts.me)}
+${renderLandingBody(c, opts.price, opts.articles, opts.trips, opts.me, opts.contest)}
 </body>
 </html>`;
 }

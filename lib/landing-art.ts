@@ -135,6 +135,24 @@ p b,p strong{color:inherit}
 .trip b{font:800 24px Alexandria,sans-serif}
 .trip s{color:var(--mut)}
 .trip div span{margin-inline-start:auto;color:#7A5A1E;font-weight:600}
+/* أدوات المعتمر */
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.tool{display:flex;flex-direction:column;gap:6px;padding:22px;border-radius:20px;background:var(--p);border:1.5px solid var(--line);text-decoration:none;transition:border-color .15s,transform .15s}
+.alt .tool{background:var(--c)}
+.tool:hover{border-color:var(--gold);transform:translateY(-2px)}
+.tool svg{margin-bottom:6px;padding:8px;width:56px;height:56px;border-radius:16px;background:#F1E3C4}
+.tool h3{font-size:20px;font-weight:800}
+.tool p{margin:0;color:var(--mut);font-size:16px}
+/* المسابقة المفتوحة */
+.contest{background:var(--g);color:var(--c)}
+.ct-in{display:flex;align-items:center;gap:20px 28px;flex-wrap:wrap;padding:28px;border:1.5px solid rgba(217,168,82,.5);border-radius:24px;background:linear-gradient(135deg,rgba(217,168,82,.14),transparent 60%)}
+.ct-in>div{flex:1 1 300px}
+.ct-in .kick{color:var(--gold2)}
+.ct-in h2{color:var(--c)}
+.ct-in p{margin:8px 0 0;color:var(--mut2)}
+.ct-prize{font-size:19px}.ct-prize b{color:var(--gold2)}
+.ct-when{font-size:15px}
+.ct-in .btn{flex:none}
 `;
 
 export const LANDING_SYMBOL = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">

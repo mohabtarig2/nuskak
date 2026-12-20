@@ -7,6 +7,7 @@ import { saveLandingAction, showLandingAction, undoLandingAction, type LandingRe
 import {
   cleanHref, DEFAULT_LANDING, ICON_PATHS, LIMITS, newSection, renderLanding, renderLandingBody, SECTION_TYPES, SUGGESTED_LANDING, PRICE, NO_PRICE, WA,
   type Landing, type LandingButton, type LandingItem, type LandingSection, type SectionType,
+  type ContestCard,
 } from "@/lib/landing";
 import type { ArticleCard } from "@/lib/articles";
 import type { TripCard } from "@/lib/trips";
@@ -126,7 +127,7 @@ function Items({ type, list, onChange }: { type: SectionType; list: LandingItem[
 
 const DESK = 1200;
 
-function Preview({ c, price, articles, trips, onPick }: { c: Landing; price: string | null; articles: ArticleCard[]; trips: TripCard[]; onPick: (id: string) => void }) {
+function Preview({ c, price, articles, trips, contest, onPick }: { c: Landing; price: string | null; articles: ArticleCard[]; trips: TripCard[]; contest: ContestCard | null; onPick: (id: string) => void }) {
   const [desk, setDesk] = useState(false);
   const [w, setW] = useState(0);
   const box = useRef<HTMLDivElement>(null);
@@ -134,8 +135,8 @@ function Preview({ c, price, articles, trips, onPick }: { c: Landing; price: str
   const pick = useRef(onPick);
   pick.current = onPick;
   // المستند يُكتب مرة واحدة، وبعدها نبدّل المحتوى فقط: مكان التمرير يبقى كما هو
-  const [first] = useState(() => renderLanding(c, { base: "", price, articles, trips, preview: true }));
-  const body = useMemo(() => renderLandingBody(c, price, articles, trips), [c, price, articles, trips]);
+  const [first] = useState(() => renderLanding(c, { base: "", price, articles, trips, contest, preview: true }));
+  const body = useMemo(() => renderLandingBody(c, price, articles, trips, undefined, contest), [c, price, articles, trips, contest]);
   const latest = useRef(body);
   latest.current = body;
   const paint = () => {
@@ -180,7 +181,7 @@ function Preview({ c, price, articles, trips, onPick }: { c: Landing; price: str
   );
 }
 
-export function LandingEditor({ initial, hasPrev, live, price, articles, trips }: { initial: Landing; hasPrev: boolean; live: boolean; price: string | null; articles: ArticleCard[]; trips: TripCard[] }) {
+export function LandingEditor({ initial, hasPrev, live, price, articles, trips, contest }: { initial: Landing; hasPrev: boolean; live: boolean; price: string | null; articles: ArticleCard[]; trips: TripCard[]; contest: ContestCard | null }) {
   const [c, setC] = useState(initial);
   const [saved, setSaved] = useState(() => JSON.stringify(initial));
   const [prev, setPrev] = useState(hasPrev);
@@ -318,7 +319,7 @@ export function LandingEditor({ initial, hasPrev, live, price, articles, trips }
             </>
           ))}
         </div>
-        <Preview c={{ ...c, sections: c.sections.map((s) => (s.id === open && !s.on ? { ...s, on: true } : s)) }} price={price} articles={articles} trips={trips} onPick={goTo} />
+        <Preview c={{ ...c, sections: c.sections.map((s) => (s.id === open && !s.on ? { ...s, on: true } : s)) }} price={price} articles={articles} trips={trips} contest={contest} onPick={goTo} />
       </div>
     </>
   );
