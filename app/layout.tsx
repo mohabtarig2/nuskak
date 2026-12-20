@@ -12,6 +12,9 @@ const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["500"], variable: "--f
 export const metadata: Metadata = {
   title: { default: "زائرون", template: "%s — زائرون" },
   description: "تأشيرات العمرة الإلكترونية للوكالات والمعتمرين",
+  metadataBase: new URL(process.env.APP_PUBLIC_URL ?? "https://zairoon.com"),
+  openGraph: { siteName: "زائرون", locale: "ar", images: [{ url: "/img/og.jpg", width: 1200, height: 630, alt: "زائرون: تأشيرة عمرتك تبدأ من هنا" }] },
+  twitter: { card: "summary_large_image" },
   icons: { icon: "/favicon.svg" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#14231C" };

@@ -5,7 +5,7 @@ import { PassportCheck } from "@/components/site/passport-check";
 
 export const dynamic = "force-dynamic";
 const title = "جوازك صالح للعمرة؟ افحصه في ثواني", description = "اكتب تاريخ انتهاء جوازك ومتين ناوي تسافر، وتعرف طوالي إذا كان ساري المدة المطلوبة لتأشيرة العمرة.";
-export const metadata = { title, description, alternates: { canonical: `${siteBase()}/passport-check` }, openGraph: { title, description, url: `${siteBase()}/passport-check`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+export const metadata = { title, description, alternates: { canonical: `${siteBase()}/passport-check` }, openGraph: { title, description, url: `${siteBase()}/passport-check`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 
 export default async function PassportCheckPage() {
   const s = await getSettings();

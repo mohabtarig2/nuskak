@@ -7,7 +7,7 @@ import { ApplyBand } from "@/components/site/apply-band";
 
 export const dynamic = "force-dynamic";
 const title = "أدعية العمرة بمصادرها", description = "أدعية السفر والإحرام والطواف والسعي، وأدعية جامعة من القرآن والسنة. كل دعاء بمصدره، وتنسخه بضغطة.";
-export const metadata = { title, description, alternates: { canonical: `${siteBase()}/duas` }, openGraph: { title, description, url: `${siteBase()}/duas`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+export const metadata = { title, description, alternates: { canonical: `${siteBase()}/duas` }, openGraph: { title, description, url: `${siteBase()}/duas`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 
 export default function DuasPage() {
   return (

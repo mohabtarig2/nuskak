@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const t = await load((await params).slug);
   if (!t) return { title: "الفوج غير موجود" };
   const description = t.excerpt || t.when;
-  return { title: t.title, description, alternates: { canonical: t.url }, robots: t.published && t.audience !== "AGENCIES" ? undefined : { index: false }, openGraph: { title: t.title, description, url: t.url, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+  return { title: t.title, description, alternates: { canonical: t.url }, robots: t.published && t.audience !== "AGENCIES" ? undefined : { index: false }, openGraph: { title: t.title, description, url: t.url, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 }
 
 const Text = ({ s }: { s: string }) => <p style={{ whiteSpace: "pre-line" }}>{s}</p>;

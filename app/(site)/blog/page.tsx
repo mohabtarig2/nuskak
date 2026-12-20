@@ -7,7 +7,7 @@ import { ApplyBand } from "@/components/site/apply-band";
 
 export const dynamic = "force-dynamic";
 const title = "مقالات العمرة", description = "إجابات واضحة قبل ما تسافر: التأشيرة والمستندات والضامن والتطعيمات والإحرام والمناسك.";
-export const metadata = { title, description, alternates: { canonical: `${siteBase()}/blog` }, openGraph: { title, description, url: `${siteBase()}/blog`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+export const metadata = { title, description, alternates: { canonical: `${siteBase()}/blog` }, openGraph: { title, description, url: `${siteBase()}/blog`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 
 export default async function BlogPage() {
   const [rows, u] = await Promise.all([publicArticles(), currentUser()]);

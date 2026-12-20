@@ -139,7 +139,7 @@ export function withGuide(c: Landing): Landing {
 }
 
 export const DEFAULT_LANDING: Landing = withTools(withTrips(withGuide({
-  seo: { title: "زائرون | تأشيرات عمرة", description: "تأشيرة العمرة بخطوات سهلة ومتابعة من التقديم حتى موعد السفر." },
+  seo: { title: "تأشيرة عمرة من السودان أونلاين | زائرون", description: "قدّم على تأشيرة العمرة من جوّالك: السعر معلن والمطلوبات واضحة، وتتابع طلبك حتى صدور التأشيرة. ومعاها دليل العمرة والأدعية وأدوات المعتمر مجاناً." },
   whatsapp: "",
   nav: GIFT,
   float: DEFAULT_FLOAT,
@@ -430,6 +430,16 @@ ${floats ? `<div class="floats" role="group" aria-label="أزرار سريعة" 
 /** الأزرار الثابتة تظهر بعد ما الزائر ينزل من الواجهة، عشان ما تغطي أزرار أول شاشة */
 const FLOATS_JS = `document.documentElement.classList.add("fl-js");(function(){var f=function(){var e=document.querySelector(".floats");if(e)e.classList.toggle("on",scrollY>innerHeight*.55)};addEventListener("scroll",f,{passive:true});addEventListener("DOMContentLoaded",f)})();`;
 /** الصفحة كاملة. preview: داخل محرر الإدارة (بدون شاشة البداية وبدون سكربت) */
+/** بيانات منظّمة لجوجل: منو زائرون، والموقع، وخدمة التأشيرة وسعرها */
+function siteLd(base: string, desc: string, price?: string | null): string {
+  const amount = price ? Number((price.replace(/,/g, "").match(/[\d.]+/) || [""])[0]) : NaN;
+  const org = { "@type": "Organization", "@id": `${base}/#org`, name: "زائرون", alternateName: "Zairoon", url: `${base}/`, logo: `${base}/logo.png` };
+  const site = { "@type": "WebSite", "@id": `${base}/#site`, name: "زائرون", url: `${base}/`, inLanguage: "ar", publisher: { "@id": `${base}/#org` } };
+  const service = { "@type": "Service", name: "تأشيرة عمرة إلكترونية", serviceType: "تأشيرة عمرة", description: desc, provider: { "@id": `${base}/#org` }, areaServed: { "@type": "Country", name: "السودان" }, url: `${base}/`,
+    ...(amount > 0 ? { offers: { "@type": "Offer", price: amount, priceCurrency: "SAR", url: `${base}/`, availability: "https://schema.org/InStock" } } : {}) };
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": [org, site, service] }).replace(/</g, "\\u003c");
+}
+
 export function renderLanding(raw: Landing, opts: { base: string; price?: string | null; articles?: ArticleCard[]; trips?: TripCard[]; preview?: boolean; me?: string; contest?: ContestCard | null }): string {
   const c = withPrice(raw, opts.price);
   const title = esc(c.seo.title || "زائرون"), desc = esc(c.seo.description);
@@ -441,7 +451,10 @@ export function renderLanding(raw: Landing, opts: { base: string; price?: string
 <title>${title}</title>
 ${desc ? `<meta name="description" content="${desc}">` : ""}
 <meta property="og:type" content="website"><meta property="og:locale" content="ar"><meta property="og:title" content="${title}">${desc ? `<meta property="og:description" content="${desc}">` : ""}
-<meta property="og:url" content="${esc(opts.base)}"><meta property="og:image" content="${esc(opts.base)}/logo.png">
+<meta property="og:url" content="${esc(opts.base)}/"><meta property="og:site_name" content="زائرون"><meta property="og:image" content="${esc(opts.base)}/img/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+${opts.preview ? "" : `<link rel="canonical" href="${esc(opts.base)}/">
+<script type="application/ld+json">${siteLd(opts.base, c.seo.description, opts.price)}</script>`}
 <meta name="theme-color" content="#14231C">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

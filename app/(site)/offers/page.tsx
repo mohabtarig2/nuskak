@@ -7,7 +7,7 @@ import { ApplyBand } from "@/components/site/apply-band";
 
 export const dynamic = "force-dynamic";
 const title = "عروض وأفواج العمرة", description = "أفواج عمرة بمواعيد وأسعار معلنة، وعدد المقاعد الباقية في كل فوج.";
-export const metadata = { title, description, alternates: { canonical: `${siteBase()}/offers` }, openGraph: { title, description, url: `${siteBase()}/offers`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+export const metadata = { title, description, alternates: { canonical: `${siteBase()}/offers` }, openGraph: { title, description, url: `${siteBase()}/offers`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 
 export default async function OffersPage() {
   const u = await currentUser();

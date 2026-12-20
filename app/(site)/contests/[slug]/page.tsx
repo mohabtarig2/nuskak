@@ -25,7 +25,7 @@ export async function generateMetadata({ params, searchParams }: P): Promise<Met
   const url = `${siteBase()}/contests/${encodeURIComponent(c.slug)}`;
   const title = inv ? `${inv.first} دعاك لـ${c.title}` : c.title;
   const description = c.prize ? `شارك مجاناً، والجائزة ${c.prize}.` : "شارك مجاناً في مسابقة زائرون.";
-  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 }
 
 export default async function ContestPage({ params, searchParams }: P) {

@@ -12,7 +12,7 @@ export async function generateMetadata({ searchParams }: SP): Promise<Metadata> 
   const name = cleanName((await searchParams).n);
   const title = name ? `${name} كمّل عمرته، تقبّل الله` : "تقبّل الله عمرتك";
   const description = "افتح الكرت وبارك ليه، واعرف كيف تجهّز لعمرتك انت كمان.";
-  return { title, description, robots: { index: false }, openGraph: { title, description, url: `${siteBase()}/mabrook`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+  return { title, description, robots: { index: false }, openGraph: { title, description, url: `${siteBase()}/mabrook`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 }
 
 /** كرت التهنئة: المعتمر يرسله لأهله بعد ما يكمّل */

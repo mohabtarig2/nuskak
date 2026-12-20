@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const title = `${firstName(b.user.name)} ماشي عمرة: اكتب وصيتك`;
   const description = "اكتب اسمك ووصيتك، وبتوصل لدفتره عشان يدعو ليك قدام الكعبة.";
   // الرابط شخصي: ما بنخلي محركات البحث تفهرسه
-  return { title, description, robots: { index: false, follow: false }, openGraph: { title, description, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+  return { title, description, robots: { index: false, follow: false }, openGraph: { title, description, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 }
 
 /** صفحة الرابط الخاص: أهل المعتمر يكتبوا أساميهم ووصاياهم، بدون حساب */

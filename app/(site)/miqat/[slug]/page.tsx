@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   if (!k) return {};
   const m = MIQATS[k], url = `${siteBase()}/miqat/${k}`;
   const title = `ميقات ${m.name} (${m.now}): مكانه ومنو بيحرم منه`, description = `${m.name} ميقات ${m.who}. حوالي ${m.km} كيلو من مكة. مكانه في الخريطة، والدول البتحرم منه، وتحرم كيف.`;
-  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 }
 
 export default async function MiqatInfo({ params }: P) {

@@ -7,8 +7,8 @@ import { memo, PUBLIC_TTL } from "@/lib/memo";
 import { dateOnly } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-const title = "مسابقات زائرون", description = "شارك مجاناً في مسابقات زائرون، وجاوب على أسئلة عن العمرة، وممكن تكسب عمرة.";
-export const metadata = { title, description, alternates: { canonical: `${siteBase()}/contests` }, openGraph: { title, description, url: `${siteBase()}/contests`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+const title = "مسابقات العمرة المجانية", description = "شارك مجاناً في مسابقات زائرون: جاوب على أسئلة سهلة عن العمرة، وادخل القرعة على تأشيرة عمرة هدية.";
+export const metadata = { title, description, alternates: { canonical: `${siteBase()}/contests` }, openGraph: { title, description, url: `${siteBase()}/contests`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 
 const HOW = [
   { t: "ادخل بحسابك", d: "بحساب Gmail أو بإيميلك، في أقل من دقيقة." },

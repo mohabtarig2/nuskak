@@ -5,7 +5,7 @@ import { ApplyBand } from "@/components/site/apply-band";
 
 export const dynamic = "force-dynamic";
 const title = "دليل العمرة المصوّر خطوة بخطوة", description = "مناسك العمرة بالرسم المتحرك من الإحرام إلى الحلق، مع الأدعية الثابتة وعدّاد لأشواط الطواف والسعي.";
-export const metadata = { title, description, alternates: { canonical: `${siteBase()}/umrah` }, openGraph: { title, description, url: `${siteBase()}/umrah`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+export const metadata = { title, description, alternates: { canonical: `${siteBase()}/umrah` }, openGraph: { title, description, url: `${siteBase()}/umrah`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 
 export default function UmrahPage() {
   return (

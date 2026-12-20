@@ -173,6 +173,17 @@ async function main() {
     console.log("✓ مسابقة تأشيرة العمرة");
   }
 
+  // عنوان ووصف الصفحة الرئيسية لمحركات البحث: مرة واحدة، وبس لو لسه العنوان القديم (لو الإدارة غيّرته ما نلمسه)
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.seoTitle" } }))) {
+    const saved = await db.setting.findUnique({ where: { key: "landing" } });
+    const v = saved?.value as { seo?: { title?: string } } | null;
+    if (saved && v?.seo?.title === "زائرون | تأشيرات عمرة") {
+      await db.setting.update({ where: { key: "landing" }, data: { value: { ...(saved.value as object), seo: { title: "تأشيرة عمرة من السودان أونلاين | زائرون", description: "قدّم على تأشيرة العمرة من جوّالك: السعر معلن والمطلوبات واضحة، وتتابع طلبك حتى صدور التأشيرة. ومعاها دليل العمرة والأدعية وأدوات المعتمر مجاناً." } } as never } });
+      console.log("✓ عنوان الصفحة الرئيسية لمحركات البحث");
+    }
+    await db.setting.create({ data: { key: "oneoff.seoTitle", value: true } });
+  }
+
   // أدوات المعتمر والمسابقة المفتوحة في الصفحة التعريفية المحفوظة: مرة واحدة
   if (!(await db.setting.findUnique({ where: { key: "oneoff.landing-tools" } }))) {
     const saved = await db.setting.findUnique({ where: { key: "landing" } });

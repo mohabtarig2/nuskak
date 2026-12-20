@@ -7,7 +7,7 @@ import { WasayaBook } from "@/components/site/wasaya-book";
 
 export const dynamic = "force-dynamic";
 const title = "دفتر الوصايا: الناس الوصّوك بالدعاء", description = "كل زول وصّاك بالدعاء في عمرتك في قائمة واحدة. أرسل رابط دفترك لأهلك يكتبوا وصاياهم، وادعُ ليهم قدام الكعبة.";
-export const metadata = { title, description, alternates: { canonical: `${siteBase()}/wasaya` }, openGraph: { title, description, url: `${siteBase()}/wasaya`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+export const metadata = { title, description, alternates: { canonical: `${siteBase()}/wasaya` }, openGraph: { title, description, url: `${siteBase()}/wasaya`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 
 export default async function WasayaPage() {
   const u = await currentUser();

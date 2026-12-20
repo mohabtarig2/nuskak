@@ -4,7 +4,7 @@ import { siteBase } from "@/lib/articles-store";
 
 export const dynamic = "force-dynamic";
 const title = "أدوات المعتمر", description = "رحلتي في العمرة، ودفتر الوصايا، وعدّاد الأشواط، وكرت أدعو لي، وفحص صلاحية الجواز، وميقاتك وين، والأدعية. أدوات مجانية بتساعدك من التجهيز لحدي الحرم.";
-export const metadata = { title, description, alternates: { canonical: `${siteBase()}/tools` }, openGraph: { title, description, url: `${siteBase()}/tools`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+export const metadata = { title, description, alternates: { canonical: `${siteBase()}/tools` }, openGraph: { title, description, url: `${siteBase()}/tools`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 
 /** الأدوات مقسومة حسب وقت استعمالها: قبل السفر، وجوه الحرم، ومع الأهل */
 const GROUPS = [

@@ -11,7 +11,7 @@ export async function generateMetadata({ searchParams }: SP): Promise<Metadata> 
   const sp = await searchParams, name = cleanName(sp.n);
   const title = name ? `${name} طالب دعواتك في العمرة` : "كرت «أدعو لي»: اطلب الدعاء من المسافرين عمرة";
   const description = name ? `«${DUA_MSGS[cleanMsg(sp.m)]}». افتح الكرت، واعمل كرتك انت كمان.` : "اكتب اسمك واختار دعوتك، وأرسل الكرت لأهلك وأصحابك الماشين عمرة عشان ما ينسوك عند الكعبة.";
-  return { title, description, alternates: { canonical: `${siteBase()}/dua-card` }, robots: name ? { index: false } : undefined, openGraph: { title, description, url: `${siteBase()}/dua-card`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+  return { title, description, alternates: { canonical: `${siteBase()}/dua-card` }, robots: name ? { index: false } : undefined, openGraph: { title, description, url: `${siteBase()}/dua-card`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 }
 
 export default async function DuaCardPage({ searchParams }: SP) {

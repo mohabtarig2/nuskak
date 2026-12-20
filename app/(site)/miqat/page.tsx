@@ -6,7 +6,7 @@ import { MIQATS, MIQAT_KEYS } from "@/lib/miqat";
 
 export const dynamic = "force-dynamic";
 const title = "ميقاتك وين؟ ميقات العمرة من كل دول العالم", description = "اختار بلدك أو مدينتك وطريقة سفرك، وتعرف ميقاتك من المواقيت الخمسة: ذو الحليفة والجحفة وقرن المنازل ويلملم وذات عرق، وتحرم متين وكيف.";
-export const metadata = { title, description, alternates: { canonical: `${siteBase()}/miqat` }, openGraph: { title, description, url: `${siteBase()}/miqat`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+export const metadata = { title, description, alternates: { canonical: `${siteBase()}/miqat` }, openGraph: { title, description, url: `${siteBase()}/miqat`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 
 export default function MiqatPage() {
   return (

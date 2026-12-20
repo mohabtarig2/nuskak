@@ -3,7 +3,7 @@ import { MyUmrah } from "@/components/site/my-umrah";
 
 export const dynamic = "force-dynamic";
 const title = "رحلتي في العمرة: خطوة بخطوة", description = "خطوات العمرة بالترتيب، علّم على كل خطوة تخلّصها، ولما تكمّل أرسل كرت «تقبّل الله» لأهلك.";
-export const metadata = { title, description, alternates: { canonical: `${siteBase()}/my-umrah` }, openGraph: { title, description, url: `${siteBase()}/my-umrah`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+export const metadata = { title, description, alternates: { canonical: `${siteBase()}/my-umrah` }, openGraph: { title, description, url: `${siteBase()}/my-umrah`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 
 export default function MyUmrahPage() {
   return (

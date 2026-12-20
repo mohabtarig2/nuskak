@@ -4,7 +4,7 @@ import { RoundCounter } from "@/components/site/round-counter";
 
 export const dynamic = "force-dynamic";
 const title = "عدّاد أشواط الطواف والسعي", description = "زر واحد كبير تضغطه مع كل شوط في الطواف أو السعي، والعدد محفوظ في جهازك.";
-export const metadata = { title, description, alternates: { canonical: `${siteBase()}/counter` }, openGraph: { title, description, url: `${siteBase()}/counter`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+export const metadata = { title, description, alternates: { canonical: `${siteBase()}/counter` }, openGraph: { title, description, url: `${siteBase()}/counter`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 
 export default function CounterPage() {
   return (

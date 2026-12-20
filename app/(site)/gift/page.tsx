@@ -11,7 +11,7 @@ import { GiftComposer } from "@/components/site/gift-composer";
 
 export const dynamic = "force-dynamic";
 const title = "أهدِ عمرة لمن تحب", description = "اكتب بطاقة إهداء باسم أمك أو أبوك أو أي شخص عزيز عليك، وادفع عنه تأشيرة العمرة.";
-export const metadata = { title, description, alternates: { canonical: `${siteBase()}/gift` }, openGraph: { title, description, url: `${siteBase()}/gift`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
+export const metadata = { title, description, alternates: { canonical: `${siteBase()}/gift` }, openGraph: { title, description, url: `${siteBase()}/gift`, locale: "ar", images: [`${siteBase()}/img/og.jpg`] } };
 
 /** الزائر يكتب البطاقة ويشوفها أولاً، والدخول يجي بعدها في /gift/ready */
 export default async function GiftIntro({ searchParams }: { searchParams: Promise<Record<string, string>> }) {

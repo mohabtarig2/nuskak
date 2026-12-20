@@ -31,7 +31,7 @@ const load = cache(async (raw: string) => {
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const a = await load((await params).slug);
   if (!a) return { title: "المقال غير موجود" };
-  return { title: a.title, description: a.excerpt, alternates: { canonical: a.url }, robots: a.published ? undefined : { index: false }, openGraph: { type: "article", title: a.title, description: a.excerpt, url: a.url, locale: "ar", images: [a.share ?? `${siteBase()}/logo.png`] }, twitter: a.share ? { card: "summary_large_image" } : undefined };
+  return { title: a.title, description: a.excerpt, alternates: { canonical: a.url }, robots: a.published ? undefined : { index: false }, openGraph: { type: "article", title: a.title, description: a.excerpt, url: a.url, locale: "ar", images: [a.share ?? `${siteBase()}/img/og.jpg`] }, twitter: a.share ? { card: "summary_large_image" } : undefined };
 }
 
 const day = (d: Date) => new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Riyadh" }).format(d);
