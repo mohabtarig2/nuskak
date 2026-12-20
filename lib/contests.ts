@@ -48,7 +48,24 @@ export function pickQuestions(bank: Question[], n: number): PublicQuestion[] {
   return a.slice(0, Math.max(1, Math.min(n, a.length))).map(({ id, q, options, cat }) => ({ id, q, options, cat }));
 }
 
-export const contestOpen = (c: { published: boolean; endsAt: Date | null; winnerId: string | null }) => c.published && !c.winnerId && (!c.endsAt || c.endsAt > new Date());
+type C = { published: boolean; endsAt: Date | null; winnerId: string | null; paused: boolean; maxEntries: number | null };
+export type ContestState = "draft" | "won" | "ended" | "paused" | "full" | "open";
+/** حالة المسابقة. count = عدد المشاركين الحالي */
+export function contestState(c: C, count: number): ContestState {
+  if (!c.published) return "draft";
+  if (c.winnerId) return "won";
+  if (c.endsAt && c.endsAt <= new Date()) return "ended";
+  if (c.paused) return "paused";
+  if (c.maxEntries && count >= c.maxEntries) return "full";
+  return "open";
+}
+export const STATE_LABEL: Record<ContestState, [string, string]> = {
+  draft: ["مسودة", "neutral"], won: ["انتهت باختيار فائز", "info"], ended: ["انتهى وقتها", "warning"], paused: ["موقوفة مؤقتاً", "warning"], full: ["اكتمل العدد", "info"], open: ["مفتوحة", "success"],
+};
+/** للصفحة العامة: رسالة لما المسابقة ما مفتوحة للتسجيل */
+export const CLOSED_MSG: Partial<Record<ContestState, string>> = {
+  paused: "المسابقة موقوفة مؤقتاً. ارجع لينا قريب إن شاء الله.", full: "اكتمل عدد المشاركين في المسابقة دي.", ended: "المسابقة انتهت.", won: "المسابقة انتهت.",
+};
 
 /** اسم مختصر للفائز في الصفحة العامة: «أحمد محمد ع.» */
 export const shortName = (e: { first: string; father: string; grand: string }) => `${e.first} ${e.father}${e.grand ? ` ${e.grand[0]}.` : ""}`;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
-import { contestOpen } from "@/lib/contests";
+import { contestState, STATE_LABEL } from "@/lib/contests";
 import { db } from "@/lib/db";
 import { dateOnly } from "@/lib/format";
 import { PageHead } from "@/components/shell";
@@ -25,13 +25,13 @@ export default async function AdminContests({ searchParams }: { searchParams: Pr
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th>المسابقة</th><th>الجائزة</th><th>آخر يوم</th><th>المشاركين</th><th>الحالة</th></tr></thead>
             <tbody>{rows.map((c) => {
-              const st = !c.published ? ["مسودة", "neutral"] : c.winnerId ? ["انتهت بقرعة", "info"] : contestOpen(c) ? ["مفتوحة", "success"] : ["انتهى وقتها", "warning"];
+              const st = STATE_LABEL[contestState(c, c._count.entries)];
               return (
                 <tr key={c.id}>
                   <td><Link href={`/admin/contests/${c.id}`}>{c.title}</Link></td>
                   <td>{c.prize || "—"}</td>
                   <td>{c.endsAt ? dateOnly(c.endsAt) : "مفتوح"}</td>
-                  <td className="num">{c._count.entries}</td>
+                  <td className="num">{c._count.entries}{c.maxEntries ? ` من ${c.maxEntries}` : ""}</td>
                   <td><span className={`nk-badge nk-badge-${st[1]}`}><span className="nk-dot" />{st[0]}</span></td>
                 </tr>
               );

@@ -13,7 +13,7 @@ const naskh = Amiri({ subsets: ["arabic"], weight: ["400", "700"], variable: "--
 /** صفحات الموقع العامة: المقالات ودليل العمرة والأدعية */
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const u = await currentUser();
-  const [offers, s, contests] = await Promise.all([hasTrips(u), getSettings(), db.contest.count({ where: { published: true, winnerId: null, OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] } })]);
+  const [offers, s, contests] = await Promise.all([hasTrips(u), getSettings(), db.contest.count({ where: { published: true, paused: false, winnerId: null, OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] } })]);
   return (
     <div className={`zs ${naskh.variable}`}>
       <a className="zs-skip" href="#main">تخطَّ إلى المحتوى</a>

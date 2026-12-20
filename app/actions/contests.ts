@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import { randomBytes } from "crypto";
 import { currentUser, requireAdmin } from "@/lib/auth";
 import { slugify } from "@/lib/articles";
-import { bankOf, cleanQuestions, cleanText, contestOpen, EMAIL_RE } from "@/lib/contests";
+import { bankOf, cleanQuestions, cleanText, CLOSED_MSG, contestState, EMAIL_RE } from "@/lib/contests";
 import { db } from "@/lib/db";
 import { parseDate, str } from "@/lib/format";
 import { intlPhone } from "@/lib/phone";
@@ -27,9 +27,12 @@ export async function saveContestAction(fd: FormData): Promise<ContestResult> {
     try { questions = cleanQuestions(JSON.parse(str(fd.get("questions")) || "[]")); } catch { throw new RuleError("الأسئلة فيها مشكلة. راجعها."); }
     const bank = questions.length || 10;
     const ask = Math.max(1, Math.min(Number(str(fd.get("ask"))) || 1, bank, 20));
+    const maxRaw = str(fd.get("maxEntries")).replace(/[^\d٠-٩]/g, "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+    const maxEntries = maxRaw ? Math.min(Number(maxRaw), 1_000_000) : null;
+    if (maxEntries === 0) throw new RuleError("أقصى عدد مشاركين لازم يكون أكبر من صفر، أو خليه فاضي.");
     const endsAt = parseDate(fd.get("endsAt"));
     if (endsAt) endsAt.setHours(23, 59, 59, 0);
-    const data = { title, slug, published, ask, questions: questions as unknown as Prisma.InputJsonValue, endsAt, prize: str(fd.get("prize")).slice(0, 200), body: str(fd.get("body")).replace(/\r\n/g, "\n").slice(0, 6000) };
+    const data = { title, slug, published, ask, maxEntries, questions: questions as unknown as Prisma.InputJsonValue, endsAt, prize: str(fd.get("prize")).slice(0, 200), body: str(fd.get("body")).replace(/\r\n/g, "\n").slice(0, 6000) };
     if (published && !data.prize) throw new RuleError("اكتب الجائزة قبل النشر، مثلاً: عمرة كاملة في رجب.");
     const row = id ? await db.contest.update({ where: { id }, data }) : await db.contest.create({ data });
     return { ok: true, id: row.id, slug: row.slug, message: published ? "اتحفظت، والمسابقة ظاهرة للناس." : "اتحفظت كمسودة." };
@@ -47,12 +50,19 @@ export async function deleteContestAction(id: string) {
   redirect("/admin/contests?ok=" + encodeURIComponent("اتحذفت المسابقة ومشاركينها."));
 }
 
-/** قرعة: فائز عشوائي من الجاوبوا كل الأسئلة صح */
+/** التحكم في المسابقة: قرعة · اختيار فائز بيدك · شيل الفائز · إيقاف مؤقت وتشغيل */
 export async function drawWinnerAction(fd: FormData) {
   await requireAdmin();
-  const id = str(fd.get("id"));
+  const id = str(fd.get("id")), op = str(fd.get("op"));
   return run(`/admin/contests/${id}`, async () => {
-    if (str(fd.get("op")) === "clear") { await db.contest.update({ where: { id }, data: { winnerId: null } }); return "اتشال الفائز، والمسابقة رجعت مفتوحة لو تاريخها ما انتهى."; }
+    if (op === "clear") { await db.contest.update({ where: { id }, data: { winnerId: null } }); return "اتشال الفائز، والمسابقة رجعت زي ما كانت."; }
+    if (op === "pause" || op === "resume") { await db.contest.update({ where: { id }, data: { paused: op === "pause" } }); return op === "pause" ? "المسابقة اتوقفت مؤقتاً. الصفحة ظاهرة، بس ما في تسجيل جديد." : "المسابقة رجعت مفتوحة للتسجيل."; }
+    if (op === "pick") {
+      const e = await db.contestEntry.findFirst({ where: { id: str(fd.get("entryId")), contestId: id }, select: { id: true, first: true, father: true } });
+      if (!e) throw new RuleError("المشارك ده ما لقيناه.");
+      await db.contest.update({ where: { id }, data: { winnerId: e.id } });
+      return `اخترت ${e.first} ${e.father} فائز. المسابقة اتقفلت، واسمه ظاهر في صفحتها.`;
+    }
     const pool = await db.$queryRaw<{ id: string; first: string; father: string }[]>`SELECT "id", "first", "father" FROM "ContestEntry" WHERE "contestId" = ${id} AND "score" = "total" AND "total" > 0 ORDER BY random() LIMIT 1`;
     if (!pool.length) throw new RuleError("ما في زول جاوب كل الأسئلة صح لسه.");
     await db.contest.update({ where: { id }, data: { winnerId: pool[0].id } });
@@ -71,7 +81,9 @@ export async function enterContestAction(input: {
   const u = await currentUser();
   if (!u) return { ok: false, message: "سجّل دخولك بحساب Google أول، عشان مشاركتك تتحفظ." };
   const c = await db.contest.findUnique({ where: { slug: String(input.slug ?? "") } });
-  if (!c || !contestOpen(c)) return { ok: false, message: "المسابقة دي انتهت أو اتقفلت." };
+  if (!c) return { ok: false, message: "المسابقة دي ما موجودة." };
+  const st = contestState(c, await db.contestEntry.count({ where: { contestId: c.id } }));
+  if (st !== "open") return { ok: false, message: CLOSED_MSG[st] ?? "المسابقة دي ما مفتوحة." };
   if (await db.contestEntry.findUnique({ where: { contestId_userId: { contestId: c.id, userId: u.id } } })) return { ok: false, message: "انت مشارك في المسابقة دي قبل كدا. حدّث الصفحة تشوف رابطك." };
   const first = cleanText(input.first), father = cleanText(input.father), grand = cleanText(input.grand);
   if (!first || !father || !grand) return { ok: false, message: "اكتب اسمك واسم أبوك واسم جدك.", step: "name" };
@@ -93,13 +105,19 @@ export async function enterContestAction(input: {
   if (ids.size !== total) return { ok: false, message: "جاوب على كل الأسئلة." };
   const ref = typeof input.ref === "string" && /^[a-z0-9]{6,12}$/.test(input.ref) ? await db.contestEntry.findFirst({ where: { code: input.ref, contestId: c.id }, select: { id: true, userId: true } }) : null;
   const code = randomBytes(6).toString("base64url").toLowerCase().replace(/[^a-z0-9]/g, "").padEnd(8, "x").slice(0, 8);
+  const source = await signupSource();
   try {
-    await db.contestEntry.create({ data: {
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Contest" WHERE "id" = ${c.id} FOR UPDATE`;
+      if (c.maxEntries && (await tx.contestEntry.count({ where: { contestId: c.id } })) >= c.maxEntries) throw new RuleError(CLOSED_MSG.full!);
+      await tx.contestEntry.create({ data: {
       userId: u.id, code, refId: ref && ref.userId !== u.id ? ref.id : null,
       contestId: c.id, first, father, grand, phone, email, city: cleanText(input.city, 60), umrahBefore: typeof input.umrahBefore === "boolean" ? input.umrahBefore : null,
-      marketing: !!input.marketing, answers: answers.map((x) => ({ id: x.id, a: x.a })), score, total, source: await signupSource(),
-    } });
+      marketing: !!input.marketing, answers: answers.map((x) => ({ id: x.id, a: x.a })), score, total, source,
+      } });
+    });
   } catch (e) {
+    if (e instanceof RuleError) return { ok: false, message: e.message };
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { ok: false, message: "الرقم ده مسجّل في المسابقة دي قبل كدا. كل زول بيشارك مرة واحدة.", step: "phone" };
     throw e;
   }

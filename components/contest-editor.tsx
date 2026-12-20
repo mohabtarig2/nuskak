@@ -6,7 +6,7 @@ import { DEFAULT_QUESTIONS, type Question } from "@/lib/contests";
 import { askConfirm } from "./confirm-dialog";
 import { Field } from "./ui";
 
-export type ContestForm = { id: string; slug: string; title: string; prize: string; body: string; endsAt: string; ask: number; published: boolean; questions: Question[] };
+export type ContestForm = { id: string; slug: string; title: string; prize: string; body: string; endsAt: string; ask: number; maxEntries: string; published: boolean; questions: Question[] };
 const blank = (): Question => ({ id: Math.random().toString(36).slice(2, 10), q: "", options: ["", "", ""], answer: 0, cat: "" });
 
 export function ContestEditor({ initial: c }: { initial?: ContestForm }) {
@@ -47,6 +47,7 @@ export function ContestEditor({ initial: c }: { initial?: ContestForm }) {
         <Field label="اسم المسابقة" name="title" required defaultValue={c?.title} hint="مثلاً: مسابقة عمرة رجب" />
         <Field label="الجائزة" name="prize" defaultValue={c?.prize} hint="مثلاً: عمرة كاملة بالتذاكر والفندق" />
         <Field label="آخر يوم للمشاركة" name="endsAt" type="date" defaultValue={c?.endsAt} hint="فاضي = مفتوحة لحدي ما تعمل القرعة." />
+        <Field label="أقصى عدد مشاركين" name="maxEntries" ltr inputMode="numeric" defaultValue={c?.maxEntries} hint="فاضي = بدون حد. لما يكملوا، التسجيل بيتقفل براهو." />
         <Field label="الرابط" name="slug" ltr defaultValue={c?.slug} hint="فاضي = من الاسم." />
         <Field label="كم سؤال لكل مشارك؟" name="ask" ltr inputMode="numeric" defaultValue={String(c?.ask ?? 1)} required hint={`بتتختار عشوائي من ${bank} سؤال. واحد = سؤال واحد بس لكل زول.`} />
       </div>

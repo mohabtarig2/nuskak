@@ -879,19 +879,21 @@ model SiteVisit {
  * مسابقة (مثلاً «عمرة رجب»). المشاركة مجانية دائماً. questions: [{id,q,options[],answer,cat}]، فاضية = الأسئلة الافتراضية. ask = كم سؤال لكل مشارك
  */
 model Contest {
-  id        String         @id @default(cuid())
-  slug      String         @unique
-  title     String
-  prize     String         @default("")
-  body      String         @default("")
-  endsAt    DateTime?
-  published Boolean        @default(false)
-  ask       Int            @default(1)
-  questions Json           @default("[]")
-  winnerId  String?
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
-  entries   ContestEntry[]
+  id         String         @id @default(cuid())
+  slug       String         @unique
+  title      String
+  prize      String         @default("")
+  body       String         @default("")
+  endsAt     DateTime?
+  published  Boolean        @default(false)
+  ask        Int            @default(1)
+  questions  Json           @default("[]")
+  winnerId   String?
+  paused     Boolean        @default(false) // موقوفة مؤقتاً: الصفحة ظاهرة، بس ما في تسجيل جديد
+  maxEntries Int? // أقصى عدد مشاركين. فاضي = بدون حد
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  entries    ContestEntry[]
 }
 
 /**

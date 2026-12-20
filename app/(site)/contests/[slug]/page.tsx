@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Trophy } from "lucide-react";
 import { siteBase } from "@/lib/articles-store";
 import { currentUser } from "@/lib/auth";
-import { bankOf, contestOpen, pickQuestions, shortName } from "@/lib/contests";
+import { bankOf, CLOSED_MSG, contestState, pickQuestions, shortName } from "@/lib/contests";
 import { db } from "@/lib/db";
 import { dateOnly, dateTime } from "@/lib/format";
 import { ContestSteps } from "@/components/site/contest-steps";
@@ -28,7 +28,7 @@ export async function generateMetadata({ params, searchParams }: P): Promise<Met
 export default async function ContestPage({ params, searchParams }: P) {
   const [c, sp, u] = await Promise.all([params.then((p) => find(p.slug)), searchParams, currentUser()]);
   if (!c) notFound();
-  const open = contestOpen(c);
+  const st = contestState(c, await db.contestEntry.count({ where: { contestId: c.id } })), open = st === "open", over = st === "won" || st === "ended";
   const pilgrim = u && u.role !== "ADMIN" && u.account?.kind === "PILGRIM" ? u : null;
   const mine = pilgrim ? await db.contestEntry.findUnique({ where: { contestId_userId: { contestId: c.id, userId: pilgrim.id } } }) : null;
   const invited = mine ? await db.contestEntry.findMany({ where: { refId: mine.id }, orderBy: { createdAt: "desc" }, select: { first: true, father: true, createdAt: true } }) : [];
@@ -44,7 +44,8 @@ export default async function ContestPage({ params, searchParams }: P) {
         invited={invited.map((x) => ({ name: `${x.first} ${x.father}`, at: dateTime(x.createdAt) }))} /> : null}
       {!mine && open && (!u || pilgrim) ? <ContestSteps slug={c.slug} title={c.title} prize={c.prize} questions={pickQuestions(bankOf(c), c.ask)} refCode={refCode}
         inviter={inviter ? `${inviter.first} ${inviter.father}` : undefined} me={pilgrim ? { name: pilgrim.name, email: pilgrim.email, phone: pilgrim.phone ?? "" } : null} /> : null}
-      {!open ? <div className="zs-ct-box zs-ct-done" style={{ marginTop: mine ? 16 : 0 }}><Trophy size={40} aria-hidden /><h2>المسابقة انتهت</h2>{w ? <p>مبروك للفائز: <b>{shortName(w)}</b></p> : <p>بنعلن الفائز هنا قريب إن شاء الله.</p>}<p><Link href="/contests">شوف المسابقات التانية</Link></p></div> : null}
+      {over ? <div className="zs-ct-box zs-ct-done" style={{ marginTop: mine ? 16 : 0 }}><Trophy size={40} aria-hidden /><h2>المسابقة انتهت</h2>{w ? <p>مبروك للفائز: <b>{shortName(w)}</b></p> : <p>بنعلن الفائز هنا قريب إن شاء الله.</p>}<p><Link href="/contests">شوف المسابقات التانية</Link></p></div> : null}
+      {!open && !over && !mine ? <div className="zs-ct-box zs-ct-done"><Trophy size={40} aria-hidden /><h2>{st === "full" ? "اكتمل العدد" : "موقوفة مؤقتاً"}</h2><p>{CLOSED_MSG[st]}</p><p><Link href="/contests">شوف المسابقات التانية</Link></p></div> : null}
       {c.body ? <div className="zs-ct-terms"><h2>الشروط والتفاصيل</h2>{c.body.split(/\n+/).map((l, k) => <p key={k}>{l}</p>)}</div> : null}
       <p className="zs-tool-hint">المشاركة مجانية، وما بنطلب منك أي قروش. بياناتك عندنا بس وما بنشاركها مع أي زول.</p>
     </div></section>
