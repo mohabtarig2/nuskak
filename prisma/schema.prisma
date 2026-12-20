@@ -704,6 +704,9 @@ model OutboxMessage {
   requestId   String?
   accountId   String?
   broadcastId String?
+  campaignId  String? // حملة تسويق: المحتوى بيتعمل وقت الإرسال من الحملة
+  openedAt    DateTime? // فتح الإيميل (صورة التتبع)
+  clickedAt   DateTime? // ضغط رابط في الإيميل
   fromEmail   String? // المرسل (اسم إضافي) — فاضي = الافتراضي
   status      OutboxStatus @default(pending)
   attempts    Int          @default(0)
@@ -713,6 +716,7 @@ model OutboxMessage {
   createdAt   DateTime     @default(now())
 
   @@index([status, nextAt])
+  @@index([campaignId])
   @@index([requestId])
   @@index([broadcastId])
   @@index([createdAt])
@@ -948,4 +952,34 @@ model WasayaItem {
   createdAt DateTime   @default(now())
 
   @@index([bookId, createdAt])
+}
+
+/// حملة تسويق: إيميل مصمم + واتساب + إشعار في المنصة، لجمهور وافق على العروض
+model Campaign {
+  id         String    @id @default(cuid())
+  name       String
+  audience   String    @default("contest") // contest | contest:<id> | pilgrims
+  channels   String[]  @default([]) // email | whatsapp | inapp
+  subject    String    @default("")
+  preheader  String    @default("")
+  blocks     Json      @default("[]")
+  waText     String    @default("")
+  appTitle   String    @default("")
+  appBody    String    @default("")
+  link       String    @default("")
+  status     String    @default("draft") // draft | sending | sent
+  recipients Int       @default(0)
+  inapp      Int       @default(0)
+  actorName  String    @default("")
+  sentAt     DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([createdAt])
+}
+
+/// ناس طلبوا يوقفوا رسائل التسويق (إيميل صغير أو رقم بصيغة دولية)
+model MarketingOptOut {
+  contact   String   @id
+  createdAt DateTime @default(now())
 }

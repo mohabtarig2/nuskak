@@ -106,7 +106,7 @@ export function ContestSteps({ slug, title, prize, questions, me, refCode, invit
             <dt>واتساب</dt><dd><bdi dir="ltr">{f.phone}</bdi></dd>
             <dt>الإيميل</dt><dd><bdi dir="ltr">{me?.email}</bdi></dd>
           </dl>
-          <label className="zs-ct-ok"><input type="checkbox" checked={f.marketing} onChange={(e) => set("marketing", e.target.checked)} /> أوافق إن زائرون ترسل لي عروض العمرة والمسابقات الجاية</label>
+          <label className="zs-ct-ok"><input type="checkbox" checked={f.marketing} onChange={(e) => set("marketing", e.target.checked)} /> أوافق إن زائرون ترسل لي عروض العمرة والمسابقات الجاية بالإيميل والواتساب</label>
         </fieldset>
       )}
       {err ? <p className="nk-error" role="alert">{err}</p> : null}

@@ -137,6 +137,30 @@ export async function mailSend(cfg: EmailCfg, to: string, subject: string, text:
   }
 }
 
+/** إيميل تسويق جاهز (HTML من مصمم الحملات) مع زر إلغاء الاشتراك في Gmail */
+export async function mailRaw(cfg: EmailCfg, to: string, m: { subject: string; html: string; text: string; unsubscribe: string }) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw new ChannelError(`بريد غير صالح: ${to}`);
+  if (!cfg.host || !cfg.user || !cfg.pass) throw new ChannelError("أكمل إعداد البريد: الخادم والمستخدم وكلمة المرور.");
+  const t = nodemailer.createTransport({
+    host: cfg.host, port: Number(cfg.port) || 465, secure: !!cfg.secure,
+    auth: { user: cfg.user, pass: cfg.pass },
+    connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 60_000,
+  });
+  try {
+    await t.sendMail({
+      from: { name: cfg.fromName || "زائرون", address: cfg.fromEmail || cfg.user },
+      replyTo: cfg.replyTo || undefined,
+      to, subject: m.subject, text: m.text, html: m.html,
+      list: { unsubscribe: { url: m.unsubscribe, comment: "إلغاء الاشتراك" } },
+      headers: { "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+    });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/auth|535|credentials/i.test(msg)) throw new ChannelError("البريد رفض الدخول: تأكد من المستخدم وكلمة المرور.");
+    throw new ChannelError(`تعذّر إرسال البريد: ${msg.slice(0, 200)}`);
+  }
+}
+
 // ─── n8n (Webhook) ───────────────────────────────────
 
 export async function hookSend(cfg: WebhookCfg, payload: unknown) {

@@ -2,7 +2,7 @@ import "server-only";
 import type { OutboxMessage, Prisma, RequestStatus } from "@prisma/client";
 import { db } from "./db";
 import { reqNo, isoDate } from "./format";
-import { ChannelError, hookSend, mailSend, waNumber, waSend, type Attachment } from "./channels";
+import { ChannelError, hookSend, mailRaw, mailSend, waNumber, waSend, type Attachment } from "./channels";
 import type { MailTone } from "./email-template";
 import { activeChannels, adminChannels, customerChannels, CUSTOMER_EVENTS, EVENT_LABEL, FINAL_EVENTS, getIntegrations, type Channel, type Integrations } from "./integrations";
 
@@ -254,7 +254,15 @@ async function deliver(m: OutboxMessage, cfg: Integrations) {
     : m.broadcastId ? (await db.broadcast.findUnique({ where: { id: m.broadcastId }, select: { link: true } }))?.link ?? null : null;
   if (m.channel === "whatsapp") {
     if (!cfg.whatsapp.enabled) throw new ChannelError("واتساب موقوف من الإعدادات.");
+    if (m.campaignId && (await db.marketingOptOut.findUnique({ where: { contact: m.recipient } }))) throw new ChannelError("ألغى الاشتراك.");
     await waSend(cfg.whatsapp, m.recipient, m.body, file);
+  } else if (m.channel === "email" && m.campaignId) {
+    if (!cfg.email.enabled) throw new ChannelError("البريد موقوف من الإعدادات.");
+    const { campaignEmail } = await import("./marketing");
+    const c = await db.campaign.findUnique({ where: { id: m.campaignId }, select: { subject: true, preheader: true, blocks: true } });
+    if (!c) throw new ChannelError("الحملة اتمسحت.");
+    if (await db.marketingOptOut.findUnique({ where: { contact: m.recipient.toLowerCase() } })) throw new ChannelError("ألغى الاشتراك.");
+    await mailRaw(cfg.email, m.recipient, campaignEmail(c, m.recipient, m.body, m.id));
   } else if (m.channel === "email") {
     if (!cfg.email.enabled) throw new ChannelError("البريد موقوف من الإعدادات.");
     await mailSend(cfg.email, m.recipient, m.subject ?? "زائرون", m.body, { ...mailLook(m, link), file, from: m.fromEmail });

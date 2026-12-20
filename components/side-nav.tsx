@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   BadgeDollarSign, BellRing, Building2, ChartColumn, ChevronDown, CircleUser, Compass, Trophy, Globe, Megaphone, ClipboardCheck, Coins, Eye, FilePlus2, Files, FileText, Gift, HandCoins, History, Inbox,
-  Landmark, Layers, LayoutDashboard, Menu, Newspaper, Plane, PanelsTopLeft, MessageSquareText, MessagesSquare, ReceiptText, ShieldCheck, Settings, SlidersHorizontal, Tags, UserCog, UserPlus, Users, Wallet, X, type LucideIcon,
+  Landmark, Layers, LayoutDashboard, Menu, Newspaper, Plane, PanelsTopLeft, MessageSquareText, MessagesSquare, ReceiptText, Send, ShieldCheck, Settings, SlidersHorizontal, Tags, UserCog, UserPlus, Users, Wallet, X, type LucideIcon,
 } from "lucide-react";
 
 /** أسماء الأيقونات (نصوص، حتى تمر من الخادم للمتصفح) */
@@ -13,7 +13,7 @@ export const ICONS = {
   wallet: Wallet, topup: HandCoins, statement: ReceiptText, reports: ChartColumn, bank: Landmark,
   customers: Users, join: UserPlus, groups: Layers, suppliers: Building2,
   pricing: Tags, prices: BadgeDollarSign, rates: Coins,
-  staff: UserCog, account: CircleUser, settings: Settings, advanced: SlidersHorizontal, bell: BellRing, message: MessageSquareText, shield: ShieldCheck, landing: PanelsTopLeft, gift: Gift, replies: MessagesSquare, articles: Newspaper, trips: Plane, visits: Eye, site: Globe, tools: Compass, content: Megaphone, contest: Trophy,
+  staff: UserCog, account: CircleUser, settings: Settings, advanced: SlidersHorizontal, bell: BellRing, message: MessageSquareText, shield: ShieldCheck, landing: PanelsTopLeft, gift: Gift, replies: MessagesSquare, articles: Newspaper, trips: Plane, visits: Eye, site: Globe, tools: Compass, content: Megaphone, contest: Trophy, campaign: Send,
 } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 
