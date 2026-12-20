@@ -45,6 +45,24 @@ async function main() {
     }
   }
 
+  // طلب الإدارة (20 ديسمبر 2026): تفضية كل طلبات التأشيرة وملفاتها ومدفوعاتها. مرة واحدة،
+  // وبس الطلبات القبل الموعد دا (أي طلب جديد يتقدّم بعده ما بيتمسح)
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.purgeRequests" } }))) {
+    const before = new Date("2026-12-20T20:45:00+03:00");
+    const reqs = await db.visaRequest.findMany({ where: { createdAt: { lt: before } }, include: { extraFiles: { select: { fileId: true } } } });
+    const ids = reqs.map((r) => r.id);
+    const fileIds = [...new Set(reqs.flatMap((r) => [r.passportFileId, r.photoFileId, r.guarantorIdFileId, r.eidFrontFileId, r.eidBackFileId, r.ticketFileId, r.hotelFileId, r.insuranceFileId, r.visaFileId, ...r.extraFiles.map((f) => f.fileId)]).filter((x): x is string => !!x))];
+    await db.$transaction([
+      db.ledgerEntry.deleteMany({ where: { requestId: { in: ids } } }),
+      db.outboxMessage.deleteMany({ where: { requestId: { in: ids } } }),
+      ...(ids.length ? [db.notification.deleteMany({ where: { OR: ids.map((id) => ({ link: { contains: id } })) } })] : []),
+      db.visaRequest.deleteMany({ where: { id: { in: ids } } }), // الأحداث والملفات الإضافية والتعديلات تتمسح معاه
+      db.storedFile.deleteMany({ where: { id: { in: fileIds } } }),
+      db.setting.create({ data: { key: "oneoff.purgeRequests", value: { requests: ids.length, files: fileIds.length, at: new Date().toISOString() } } }),
+    ]);
+    console.log(`✓ اتمسحت ${ids.length} طلب و${fileIds.length} ملف`);
+  }
+
   // توحيد سعر البيع للوكلاء (مرة لكل قيمة): سعر افتراضي واحد لكل الجنسيات المفعّلة، وتعطيل أسعار القروبات والأسعار الخاصة بالريال
   const unify = Number(process.env.UNIFY_AGENCY_PRICE || 0);
   if (unify > 0) {
