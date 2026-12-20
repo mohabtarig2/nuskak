@@ -2,6 +2,7 @@ import { googleConfig } from "@/lib/google";
 import { GoogleButton } from "@/components/google-button";
 import { getIntegrations, mailDomain } from "@/lib/integrations";
 import Link from "next/link";
+import { contestNext } from "@/lib/contests";
 import { redirect } from "next/navigation";
 import { AuthLayout } from "@/components/shell";
 import { Field, Flash } from "@/components/ui";
@@ -15,7 +16,7 @@ export const metadata = { title: "تسجيل الدخول" };
 export default async function Login({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const u = await currentUser();
-  if (u) redirect(homeFor(u));
+  if (u) redirect(contestNext(sp.next) ?? homeFor(u));
   const [regOff, joinOff] = await Promise.all([registerClosed(), joinClosed()]);
   const google = !!(await googleConfig());
   return (
@@ -33,8 +34,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
         <p className="muted" style={{ marginTop: -8 }}><Link href="/forgot">نسيت كلمة المرور؟</Link></p>
         <Submit block size="lg">ادخل</Submit>
       </form>
-      {google ? <div className="stack"><GoogleButton>ادخل بحساب Google</GoogleButton><p className="caption" style={{ textAlign: "center" }}>للمعتمرين. الوكالات والموردون يدخلون بالبريد وكلمة المرور.</p></div> : null}
-      {!regOff ? <><hr className="sep" /><p>معتمر وما عندك حساب؟ <Link href="/register">أنشئ حسابك</Link></p></> : null}
+      {google ? <div className="stack"><GoogleButton next={contestNext(sp.next)}>ادخل بحساب Google</GoogleButton><p className="caption" style={{ textAlign: "center" }}>للمعتمرين. الوكالات والموردون يدخلون بالبريد وكلمة المرور.</p></div> : null}
+      {!regOff || contestNext(sp.next) ? <><hr className="sep" /><p>معتمر وما عندك حساب؟ <Link href={contestNext(sp.next) ? `/register?next=${encodeURIComponent(sp.next)}` : "/register"}>أنشئ حسابك</Link></p></> : null}
       <hr className="sep" />
       <div className="stack">
         <div><strong>وكالة سفر أو شركة سياحة؟</strong><p className="muted">الحسابات بتتفتح من فريق زائرون بعد التواصل والاتفاق.</p></div>

@@ -13,6 +13,7 @@ import { joinAck, notifyAdmin } from "@/lib/notify";
 import { readPhone } from "@/lib/phone-rule";
 import { intlPhone } from "@/lib/phone";
 import { logActivity } from "@/lib/activity";
+import { contestNext } from "@/lib/contests";
 import { claimGift, draftPath, forgetGift, pendingGift, rememberGift, saveGiftDraft } from "@/lib/gifts";
 
 /** مسار داخل الموقع فقط */
@@ -52,7 +53,7 @@ export async function registerAction(fd: FormData) {
   await run(inside(next) ? `/register?next=${encodeURIComponent(next)}` : "/register", async () => {
     // من عنده هدية مدفوعة يفتح حساباً حتى لو التسجيل العام مقفول
     const gift = await pendingGift();
-    const closed = gift ? null : await registerClosed();
+    const closed = gift || contestNext(next) ? null : await registerClosed();
     if (closed) throw new RuleError(closed);
     if (!name || !email || !phone) throw new RuleError("الاسم والبريد ورقم الهاتف مطلوبة.");
     const ph = readPhone(phone, true);

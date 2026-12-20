@@ -1197,3 +1197,9 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .src-link { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
 .src-link .src-cell { min-width: 130px; }
 .src-link code { direction: ltr; text-align: left; font-size: 13px; color: var(--ink-muted); flex: 1; min-width: 160px; overflow-wrap: anywhere; }
+
+/* محرّر أسئلة المسابقة */
+.nk-ct-q { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 0; display: grid; gap: 10px; min-width: 0; }
+.nk-ct-q legend { padding: 0 6px; font-weight: 700; }
+.nk-ct-opts { display: grid; gap: 8px; }
+.nk-ct-opts input[type="radio"] { width: 20px; height: 20px; flex: none; accent-color: var(--brand); }

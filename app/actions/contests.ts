@@ -1,0 +1,107 @@
+"use server";
+import { redirect } from "next/navigation";
+import { Prisma } from "@prisma/client";
+import { randomBytes } from "crypto";
+import { currentUser, requireAdmin } from "@/lib/auth";
+import { slugify } from "@/lib/articles";
+import { bankOf, cleanQuestions, cleanText, contestOpen, EMAIL_RE } from "@/lib/contests";
+import { db } from "@/lib/db";
+import { parseDate, str } from "@/lib/format";
+import { intlPhone } from "@/lib/phone";
+import { RuleError } from "@/lib/requests";
+import { run } from "@/lib/run";
+import { signupSource } from "@/lib/sources-server";
+
+export type ContestResult = { ok: true; id: string; slug: string; message: string } | { ok: false; message: string };
+
+export async function saveContestAction(fd: FormData): Promise<ContestResult> {
+  await requireAdmin();
+  const id = str(fd.get("id"));
+  const published = str(fd.get("published")) === "1";
+  try {
+    const title = str(fd.get("title")).replace(/\s+/g, " ").slice(0, 120);
+    if (!title) throw new RuleError("اكتب اسم المسابقة، مثلاً: مسابقة عمرة رجب.");
+    const slug = slugify(str(fd.get("slug")) || title);
+    if (!slug) throw new RuleError("الرابط محتاج حروف أو أرقام.");
+    let questions: ReturnType<typeof cleanQuestions> = [];
+    try { questions = cleanQuestions(JSON.parse(str(fd.get("questions")) || "[]")); } catch { throw new RuleError("الأسئلة فيها مشكلة. راجعها."); }
+    const bank = questions.length || 10;
+    const ask = Math.max(1, Math.min(Number(str(fd.get("ask"))) || 1, bank, 20));
+    const endsAt = parseDate(fd.get("endsAt"));
+    if (endsAt) endsAt.setHours(23, 59, 59, 0);
+    const data = { title, slug, published, ask, questions: questions as unknown as Prisma.InputJsonValue, endsAt, prize: str(fd.get("prize")).slice(0, 200), body: str(fd.get("body")).replace(/\r\n/g, "\n").slice(0, 6000) };
+    if (published && !data.prize) throw new RuleError("اكتب الجائزة قبل النشر، مثلاً: عمرة كاملة في رجب.");
+    const row = id ? await db.contest.update({ where: { id }, data }) : await db.contest.create({ data });
+    return { ok: true, id: row.id, slug: row.slug, message: published ? "اتحفظت، والمسابقة ظاهرة للناس." : "اتحفظت كمسودة." };
+  } catch (e) {
+    if (e instanceof RuleError) return { ok: false, message: e.message };
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { ok: false, message: "الرابط ده مستخدم لمسابقة تانية. غيّره." };
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") return { ok: false, message: "المسابقة دي اتحذفت." };
+    throw e;
+  }
+}
+
+export async function deleteContestAction(id: string) {
+  await requireAdmin();
+  await db.contest.deleteMany({ where: { id } });
+  redirect("/admin/contests?ok=" + encodeURIComponent("اتحذفت المسابقة ومشاركينها."));
+}
+
+/** قرعة: فائز عشوائي من الجاوبوا كل الأسئلة صح */
+export async function drawWinnerAction(fd: FormData) {
+  await requireAdmin();
+  const id = str(fd.get("id"));
+  return run(`/admin/contests/${id}`, async () => {
+    if (str(fd.get("op")) === "clear") { await db.contest.update({ where: { id }, data: { winnerId: null } }); return "اتشال الفائز، والمسابقة رجعت مفتوحة لو تاريخها ما انتهى."; }
+    const pool = await db.$queryRaw<{ id: string; first: string; father: string }[]>`SELECT "id", "first", "father" FROM "ContestEntry" WHERE "contestId" = ${id} AND "score" = "total" AND "total" > 0 ORDER BY random() LIMIT 1`;
+    if (!pool.length) throw new RuleError("ما في زول جاوب كل الأسئلة صح لسه.");
+    await db.contest.update({ where: { id }, data: { winnerId: pool[0].id } });
+    return `الفائز: ${pool[0].first} ${pool[0].father}. المسابقة اتقفلت، واسمه ظاهر في صفحتها.`;
+  });
+}
+
+export type EntryResult = { ok: true; score: number; total: number; code: string } | { ok: false; message: string; step?: string };
+
+/** تسجيل مشارك. لازم يكون مسجّل حساب (Google أو بريد)، عشان مشاركته ورابطه الخاص ودعواته يتحفظوا في حسابه */
+export async function enterContestAction(input: {
+  slug: string; first: string; father: string; grand: string; phone: string; city: string; umrahBefore: boolean | null; marketing: boolean;
+  answers: { id: string; a: number }[]; ref?: string; hp?: string;
+}): Promise<EntryResult> {
+  if (input.hp) return { ok: false, message: "جرّب تاني." }; // روبوت
+  const u = await currentUser();
+  if (!u) return { ok: false, message: "سجّل دخولك بحساب Google أول، عشان مشاركتك تتحفظ." };
+  const c = await db.contest.findUnique({ where: { slug: String(input.slug ?? "") } });
+  if (!c || !contestOpen(c)) return { ok: false, message: "المسابقة دي انتهت أو اتقفلت." };
+  if (await db.contestEntry.findUnique({ where: { contestId_userId: { contestId: c.id, userId: u.id } } })) return { ok: false, message: "انت مشارك في المسابقة دي قبل كدا. حدّث الصفحة تشوف رابطك." };
+  const first = cleanText(input.first), father = cleanText(input.father), grand = cleanText(input.grand);
+  if (!first || !father || !grand) return { ok: false, message: "اكتب اسمك واسم أبوك واسم جدك.", step: "name" };
+  const phone = intlPhone(input.phone);
+  if (!phone) return { ok: false, message: "اكتب رقم واتساب صحيح مع رمز الدولة.", step: "phone" };
+  const email = u.email.toLowerCase();
+  if (!EMAIL_RE.test(email)) return { ok: false, message: "بريد حسابك ما صحيح. عدّله من صفحة حسابي." };
+  const bank = bankOf(c);
+  const answers = Array.isArray(input.answers) ? input.answers.slice(0, 20) : [];
+  const ids = new Set<string>();
+  let score = 0;
+  for (const x of answers) {
+    const q = bank.find((b) => b.id === x?.id);
+    if (!q || ids.has(q.id) || !Number.isInteger(x.a) || x.a < 0 || x.a >= q.options.length) return { ok: false, message: "في سؤال ما اتجاوب. ارجع وجاوب." };
+    ids.add(q.id);
+    if (x.a === q.answer) score++;
+  }
+  const total = Math.min(c.ask, bank.length);
+  if (ids.size !== total) return { ok: false, message: "جاوب على كل الأسئلة." };
+  const ref = typeof input.ref === "string" && /^[a-z0-9]{6,12}$/.test(input.ref) ? await db.contestEntry.findFirst({ where: { code: input.ref, contestId: c.id }, select: { id: true, userId: true } }) : null;
+  const code = randomBytes(6).toString("base64url").toLowerCase().replace(/[^a-z0-9]/g, "").padEnd(8, "x").slice(0, 8);
+  try {
+    await db.contestEntry.create({ data: {
+      userId: u.id, code, refId: ref && ref.userId !== u.id ? ref.id : null,
+      contestId: c.id, first, father, grand, phone, email, city: cleanText(input.city, 60), umrahBefore: typeof input.umrahBefore === "boolean" ? input.umrahBefore : null,
+      marketing: !!input.marketing, answers: answers.map((x) => ({ id: x.id, a: x.a })), score, total, source: await signupSource(),
+    } });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { ok: false, message: "الرقم ده مسجّل في المسابقة دي قبل كدا. كل زول بيشارك مرة واحدة.", step: "phone" };
+    throw e;
+  }
+  return { ok: true, score, total, code };
+}

@@ -15,6 +15,7 @@ function Glyph({ k }: { k: string }) {
     case "yt": return <path fill="#fff" d="M10 8.3v7.4l6.2-3.7z" />;
     case "google": return <text x="12" y="16.6" textAnchor="middle" fontSize="13.5" fontWeight="800" fontFamily="Arial, sans-serif" fill="#4285F4">G</text>;
     case "bing": return <text x="12" y="16.6" textAnchor="middle" fontSize="13.5" fontWeight="800" fontFamily="Arial, sans-serif" fill="#fff">b</text>;
+    case "contest": return <path fill="#fff" d="M8 5h8v3a4 4 0 0 1-8 0zM6 6h2v2a2 2 0 0 1-2-2zm10 0h2a2 2 0 0 1-2 2zM11 12h2v3h2v2H9v-2h2z" />;
     case "card": return <path fill="#fff" d="M12 19s-6.5-3.9-6.5-8.4A3.6 3.6 0 0 1 12 8.4a3.6 3.6 0 0 1 6.5 2.2C18.5 15.1 12 19 12 19z" />;
     case "direct": return <path fill="#fff" d="M8 5l9.5 7-4.3.9 2.4 4.9-1.9 1-2.4-5-3.3 3z" />;
     default:

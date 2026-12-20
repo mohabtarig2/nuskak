@@ -7,6 +7,7 @@ import { logActivity } from "@/lib/activity";
 import { registerClosed } from "@/lib/settings";
 import { draftPath, pendingGift } from "@/lib/gifts";
 import { appUrl, googleConfig, googleProfile } from "@/lib/google";
+import { contestNext } from "@/lib/contests";
 
 const go = (path: string) => NextResponse.redirect(new URL(path, appUrl()));
 const deny = (msg: string) => go("/login?error=" + encodeURIComponent(msg));
@@ -17,7 +18,9 @@ export async function GET(req: Request) {
   const c = await cookies();
   const state = c.get("g_state")?.value;
   c.delete("g_state");
-  if (q.get("error") === "access_denied") return go((await draftPath()) ? "/gift/ready" : "/login"); // ضغط «إلغاء» في Google
+  const next = contestNext(c.get("g_next")?.value);
+  if (next) c.delete("g_next");
+  if (q.get("error") === "access_denied") return go(next ?? (await draftPath()) ? "/gift/ready" : "/login"); // ضغط «إلغاء» في Google
   const code = q.get("code");
   const cfg = await googleConfig();
   if (!cfg || !code || !state || state !== q.get("state")) return go("/login?google=fail");
@@ -41,7 +44,8 @@ export async function GET(req: Request) {
     ]);
   }
   if (!user) {
-    const closed = (await pendingGift()) ? null : await registerClosed();
+    // المسابقة والهدية بيفتحوا حساب حتى لو التسجيل العام مقفول
+    const closed = next || (await pendingGift()) ? null : await registerClosed();
     if (closed) return deny(closed);
     const name = info.name?.trim() || info.email;
     const acc = await db.account.create({
@@ -52,5 +56,6 @@ export async function GET(req: Request) {
   }
   await createSession(user.id);
   await logActivity(user.id, "login_google");
+  if (next) return go(next);
   return go(user.phone ? (await pendingGift()) ?? (await draftPath()) ?? homeFor(user) : "/portal/phone");
 }
