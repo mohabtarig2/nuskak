@@ -10,7 +10,7 @@ import { SourceIcon } from "@/components/source-icon";
 import { SourceLinks } from "@/components/source-links";
 import { siteBase } from "@/lib/articles-store";
 import { sourceName } from "@/lib/sources";
-import { CircleCheck, Eye, HandHeart, MapPin, ShieldCheck, Wrench, FileText, Gift, MousePointerClick, Smartphone, UserPlus, Users } from "lucide-react";
+import { CircleCheck, Eye, HandHeart, ListChecks, NotebookPen, MapPin, ShieldCheck, Wrench, FileText, Gift, MousePointerClick, Smartphone, UserPlus, Users } from "lucide-react";
 
 export const metadata = { title: "الزيارات" };
 const RANGES = [["1", "اليوم"], ["7", "آخر 7 أيام"], ["30", "آخر 30 يوم"], ["all", "من البداية"]] as const;
@@ -20,13 +20,15 @@ export default async function Visits({ searchParams }: { searchParams: Promise<R
   const q = (await searchParams).r, r = RANGES.find(([k]) => k === q)?.[0] ?? "7";
   const from = r === "all" ? new Date(0) : new Date(+today() - (Number(r) - 1) * 864e5);
   const [[sum], pages, days, first, trips, posts, srcs, lands, accs, gifts, reqs, srcFirst] = await Promise.all([
-    db.$queryRaw<{ people: number; views: number; opened: number; used: number; tawaf: number; sai: number; card: number; cardIn: number; pass: number; miqat: number; tools: number }[]>`
+    db.$queryRaw<{ people: number; views: number; opened: number; used: number; tawaf: number; sai: number; card: number; cardIn: number; pass: number; miqat: number; tools: number; done: number; mabrook: number; prayed: number }[]>`
       SELECT count(DISTINCT "visitor")::int AS people, coalesce(sum("n") FILTER (WHERE "page" NOT LIKE '#%'), 0)::int AS views,
         count(DISTINCT "visitor") FILTER (WHERE "page" = '/counter')::int AS opened, count(DISTINCT "visitor") FILTER (WHERE "page" = '#tap')::int AS used,
         count(DISTINCT "visitor") FILTER (WHERE "page" = '#tawaf')::int AS tawaf, count(DISTINCT "visitor") FILTER (WHERE "page" = '#sai')::int AS sai,
         count(DISTINCT "visitor") FILTER (WHERE "page" = '#card')::int AS card, count(DISTINCT "visitor") FILTER (WHERE "page" = '#card-in')::int AS "cardIn",
         count(DISTINCT "visitor") FILTER (WHERE "page" = '#pass')::int AS pass, count(DISTINCT "visitor") FILTER (WHERE "page" = '#miqat')::int AS miqat,
-        count(DISTINCT "visitor") FILTER (WHERE "page" IN ('/tools', '/dua-card', '/passport-check', '/miqat'))::int AS tools
+        count(DISTINCT "visitor") FILTER (WHERE "page" IN ('/tools', '/dua-card', '/passport-check', '/miqat', '/my-umrah', '/wasaya'))::int AS tools,
+        count(DISTINCT "visitor") FILTER (WHERE "page" = '#umrah-done')::int AS done, count(DISTINCT "visitor") FILTER (WHERE "page" = '#mabrook-in')::int AS mabrook,
+        count(DISTINCT "visitor") FILTER (WHERE "page" = '#wasaya')::int AS prayed
       FROM "SiteHit" WHERE "day" >= ${from}::date`,
     db.$queryRaw<{ page: string; people: number; views: number }[]>`
       SELECT "page", count(DISTINCT "visitor")::int AS people, sum("n")::int AS views FROM "SiteHit" WHERE "day" >= ${from}::date AND "page" NOT LIKE '#%' GROUP BY "page" ORDER BY people DESC, views DESC LIMIT 50`,
@@ -66,10 +68,12 @@ export default async function Visits({ searchParams }: { searchParams: Promise<R
     { k: "كمّلوا سبعة أشواط", I: CircleCheck, v: sum.tawaf, s: `في الطواف، و${sum.sai} في السعي` },
   ];
   const tools = [
-    { k: "فتحوا الأدوات الجديدة", I: Wrench, v: sum.tools, s: "الكرت والجواز والميقات", dark: true },
+    { k: "فتحوا الأدوات الجديدة", I: Wrench, v: sum.tools, s: "الرحلة والدفتر والكرت والجواز والميقات", dark: true },
     { k: "عملوا كرت «أدعو لي»", I: HandHeart, v: sum.card, s: `و${sum.cardIn} فتحوا كرت وصلهم` },
     { k: "فحصوا جوازهم", I: ShieldCheck, v: sum.pass, s: "عرفوا إذا صالح للعمرة", dark: true },
     { k: "عرفوا ميقاتهم", I: MapPin, v: sum.miqat, s: "من «ميقاتك وين؟»" },
+    { k: "كمّلوا رحلة العمرة", I: ListChecks, v: sum.done, s: `و${sum.mabrook} فتحوا كرت تهنئة وصلهم`, dark: true },
+    { k: "دعوا لناس في دفتر الوصايا", I: NotebookPen, v: sum.prayed, s: "علّموا إنهم دعوا لزول" },
   ];
   const results = [
     { k: "حسابات جديدة", I: UserPlus, v: tot.acc, s: "معتمرين عرفنا جوا من وين" },

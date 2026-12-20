@@ -391,3 +391,34 @@
 .zs-miqat-change { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1.5px solid var(--brand); background: var(--brand); color: var(--on-brand); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .zs-miqat-change svg { color: var(--nav-accent); }
 .zs-miqat-change:hover { background: #22392D; }
+
+/* رحلتي في العمرة ودفتر الوصايا */
+.zs-was-sum { display: grid; gap: 6px; margin-bottom: 14px; font-size: 18px; }
+.zs-was-sum .src-bar { height: 8px; border-radius: 4px; background: var(--line); }
+.zs-was-sum .src-bar span { display: block; height: 100%; border-radius: 4px; background: #D9A852; transition: width .3s; }
+.zs-was-list, .zs-trip { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.zs-was-list li, .zs-trip li { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.zs-trip li { background: var(--surface-raised); }
+.zs-was-list li.done, .zs-trip li.done { opacity: .75; }
+.zs-was-list li.done b, .zs-trip li.done b { text-decoration: line-through; text-decoration-color: #D9A852; }
+.zs-was-check { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface-raised); color: var(--ink-muted); font: inherit; font-weight: 700; cursor: pointer; }
+.zs-was-check svg { opacity: .35; }
+.zs-was-check[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--nav-accent); }
+.zs-was-check[aria-pressed="true"] svg { opacity: 1; }
+.zs-was-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.zs-was-txt b { font-size: 17px; overflow-wrap: anywhere; }
+.zs-was-txt > span { color: var(--ink-muted); font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
+.zs-was-acts { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.zs-was-add { display: grid; gap: 8px; padding-top: 14px; border-top: 1px dashed var(--line-strong); }
+.zs-was-add .zs-btn { justify-self: start; }
+.zs-was-add .zs-btn:disabled { opacity: .5; transform: none; }
+.zs-was-empty p + p { margin-top: 6px; }
+.zs-dua-saved { color: var(--nav-accent) !important; font-weight: 600; }
+.zs-dua-saved a { color: var(--nav-accent); }
+.zs-trip-count, .zs-trip-link { justify-self: start; margin-top: 4px; font-size: 15px; font-weight: 600; color: var(--gold-text); }
+.zs-trip-done { margin-top: 18px; }
+.zs-trip-done .nk-input { max-width: 320px; }
+.zs-count-done { margin-top: 10px !important; color: var(--nav-accent) !important; font-weight: 600; }
+.zs-was-list li { flex-wrap: wrap; }
+.zs-was-list .zs-was-txt { flex: 1 1 170px; }
+.zs-was-list .zs-was-acts { margin-inline-start: auto; }

@@ -54,6 +54,7 @@ export function RoundCounter() {
         <span key={c}>{arDigits(c)}</span><small>من ٧</small>
       </button>
       <p role="status">{hint}</p>
+      {c === 7 ? <p className="zs-count-done">{kind === "sai" ? "مشيت حوالي ٣ كيلو بين الصفا والمروة، على خُطى أمنا هاجر عليها السلام. " : "تقبّل الله طوافك. "}<a href="/my-umrah">كمّل رحلتك في العمرة</a></p> : null}
       <div className="zs-row">
         <button type="button" className="zs-mini on-dark" disabled={!c} onClick={() => set(c - 1)}><Undo2 size={17} aria-hidden /> نقّص واحد</button>
         <button type="button" className="zs-mini on-dark" disabled={!c} onClick={() => set(0)}><RotateCcw size={17} aria-hidden /> ابدأ من جديد</button>

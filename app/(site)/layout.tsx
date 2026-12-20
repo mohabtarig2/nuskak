@@ -25,7 +25,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <main id="main">{children}</main>
       <footer className="zs-foot"><div className="zs-wrap">
         <Link href="/" className="zs-brand"><Mark size={22} /> زائرون</Link>
-        <nav aria-label="روابط أسفل الصفحة">{offers ? <Link href="/offers">العروض</Link> : null}<Link href="/umrah">دليل العمرة</Link><Link href="/tools">أدوات المعتمر</Link><Link href="/counter">عدّاد الأشواط</Link><Link href="/dua-card">كرت أدعو لي</Link><Link href="/passport-check">جوازك صالح؟</Link><Link href="/miqat">ميقاتك وين؟</Link><Link href="/duas">الأدعية</Link><Link href="/blog">المقالات</Link></nav>
+        <nav aria-label="روابط أسفل الصفحة">{offers ? <Link href="/offers">العروض</Link> : null}<Link href="/umrah">دليل العمرة</Link><Link href="/tools">أدوات المعتمر</Link><Link href="/my-umrah">رحلتي في العمرة</Link><Link href="/wasaya">دفتر الوصايا</Link><Link href="/counter">عدّاد الأشواط</Link><Link href="/dua-card">كرت أدعو لي</Link><Link href="/passport-check">جوازك صالح؟</Link><Link href="/miqat">ميقاتك وين؟</Link><Link href="/duas">الأدعية</Link><Link href="/blog">المقالات</Link></nav>
         <p>زائرون منصة مستقلة، غير تابعة لوزارة الحج والعمرة.</p>
       </div></footer>
     </div>

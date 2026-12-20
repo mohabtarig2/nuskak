@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  BadgeDollarSign, BellRing, Building2, ChartColumn, ChevronDown, CircleUser, ClipboardCheck, Coins, Eye, FilePlus2, Files, FileText, Gift, HandCoins, History, Inbox,
+  BadgeDollarSign, BellRing, Building2, ChartColumn, ChevronDown, CircleUser, Compass, Globe, Megaphone, ClipboardCheck, Coins, Eye, FilePlus2, Files, FileText, Gift, HandCoins, History, Inbox,
   Landmark, Layers, LayoutDashboard, Menu, Newspaper, Plane, PanelsTopLeft, MessageSquareText, MessagesSquare, ReceiptText, ShieldCheck, Settings, SlidersHorizontal, Tags, UserCog, UserPlus, Users, Wallet, X, type LucideIcon,
 } from "lucide-react";
 
@@ -13,7 +13,7 @@ export const ICONS = {
   wallet: Wallet, topup: HandCoins, statement: ReceiptText, reports: ChartColumn, bank: Landmark,
   customers: Users, join: UserPlus, groups: Layers, suppliers: Building2,
   pricing: Tags, prices: BadgeDollarSign, rates: Coins,
-  staff: UserCog, account: CircleUser, settings: Settings, advanced: SlidersHorizontal, bell: BellRing, message: MessageSquareText, shield: ShieldCheck, landing: PanelsTopLeft, gift: Gift, replies: MessagesSquare, articles: Newspaper, trips: Plane, visits: Eye,
+  staff: UserCog, account: CircleUser, settings: Settings, advanced: SlidersHorizontal, bell: BellRing, message: MessageSquareText, shield: ShieldCheck, landing: PanelsTopLeft, gift: Gift, replies: MessagesSquare, articles: Newspaper, trips: Plane, visits: Eye, site: Globe, tools: Compass, content: Megaphone,
 } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 
@@ -72,6 +72,12 @@ export function SideNav({ nav }: { nav: NavEntry[] }) {
       </button>
       <nav id="nk-nav" aria-label="القائمة الرئيسية" className={open ? "is-open" : undefined}>
         {nav.map((e) => (isGroup(e) ? <Group key={e.label} g={e} /> : <Item key={e.href} n={e} />))}
+        {/* روابط الموقع: يرجع للصفحة الرئيسية والأدوات وهو مسجّل، ويرجع لحسابه من زر «حسابي» فوق */}
+        <div className="nk-nav-site">
+          <span className="nk-nav-sec">موقع زائرون</span>
+          <Item n={{ href: "/", label: "الصفحة الرئيسية", icon: "site", exact: true }} />
+          <Item n={{ href: "/tools", label: "أدوات المعتمر", icon: "tools" }} />
+        </div>
       </nav>
     </>
   );

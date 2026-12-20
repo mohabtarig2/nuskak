@@ -311,7 +311,8 @@ const rich = (s: string) => esc(s).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").re
 const paras = (s: string) => s.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${rich(p)}</p>`).join("");
 const arDigits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
 
-export function renderLandingBody(raw: Landing, price?: string | null, articles: ArticleCard[] = [], trips: TripCard[] = []): string {
+/** me: رابط حساب الزول المسجّل دخول، يظهر «حسابي» بدل «دخول» */
+export function renderLandingBody(raw: Landing, price?: string | null, articles: ArticleCard[] = [], trips: TripCard[] = [], me?: string): string {
   const c = withPrice(raw, price);
   const link = (b: LandingButton, cls: string, style = "") => {
     const href = b.href === WA ? (c.whatsapp ? `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`السلام عليكم، من موقع زائرون: ${b.label}`)}` : "") : cleanHref(b.href);
@@ -368,7 +369,9 @@ export function renderLandingBody(raw: Landing, price?: string | null, articles:
 <nav aria-label="القائمة الرئيسية"><div class="wrap">
 <a class="brand" href="#top" aria-label="زائرون — الرئيسية">${mark(26, 28)}زائرون</a>
 ${menu ? `<div class="links">${menu}</div>` : ""}
-<div style="display:flex;gap:8px;align-items:center">${c.nav.href === "/login" ? "" : '<a class="enter" href="/login">دخول</a>'}${link(c.nav, "b-gold", ' style="min-height:40px;padding:0 16px"')}</div>
+<div style="display:flex;gap:8px;align-items:center">${me
+  ? `${c.nav.href === "/login" ? "" : `<a class="enter" href="${esc(c.nav.href)}">${esc(c.nav.label)}</a>`}<a class="b-gold" href="${esc(me)}" style="min-height:40px;padding:0 16px">حسابي</a>`
+  : `${c.nav.href === "/login" ? "" : '<a class="enter" href="/login">دخول</a>'}${link(c.nav, "b-gold", ' style="min-height:40px;padding:0 16px"')}`}</div>
 </div></nav>
 <header class="hero band" id="top" data-s="hero"><div class="wrap"><div class="hero-txt">
 ${c.hero.kick ? `<div class="kick">${esc(c.hero.kick)}</div>` : ""}
@@ -387,7 +390,7 @@ ${c.footer.note ? `<span>${esc(c.footer.note)}</span>` : ""}
 }
 
 /** الصفحة كاملة. preview: داخل محرر الإدارة (بدون شاشة البداية وبدون سكربت) */
-export function renderLanding(raw: Landing, opts: { base: string; price?: string | null; articles?: ArticleCard[]; trips?: TripCard[]; preview?: boolean }): string {
+export function renderLanding(raw: Landing, opts: { base: string; price?: string | null; articles?: ArticleCard[]; trips?: TripCard[]; preview?: boolean; me?: string }): string {
   const c = withPrice(raw, opts.price);
   const title = esc(c.seo.title || "زائرون"), desc = esc(c.seo.description);
   return `<!DOCTYPE html>
@@ -409,7 +412,7 @@ ${LANDING_CSS}${opts.preview ? "[data-s]{cursor:pointer}[data-s]:hover{outline:3
 </head>
 <body>
 ${opts.preview ? "" : `<script>${SPLASH_BOOT}${HIT_JS}zrHit("/")</script><div class="zr-splash" aria-hidden="true">${SPLASH_HTML}</div>`}
-${renderLandingBody(c, opts.price, opts.articles, opts.trips)}
+${renderLandingBody(c, opts.price, opts.articles, opts.trips, opts.me)}
 </body>
 </html>`;
 }

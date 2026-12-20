@@ -499,6 +499,8 @@ textarea.nk-input { border-radius: var(--radius-field); }
 .side nav a.nk-nav-sub { font-size: 14px; padding: 8px 12px 8px 10px; }
 .side .foot button { display: flex; align-items: center; gap: 10px; width: 100%; }
 .nk-nav-toggle { display: none; }
+.nk-nav-site { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(243,235,221,.12); }
+.nk-nav-sec { padding: 0 12px 4px; font-size: 12px; font-weight: 600; color: #C9B994; letter-spacing: .02em; }
 @media (max-width: 900px) {
   .side { padding: 12px 16px; gap: 10px; }
   .side > .brand, .side .who { display: none; }

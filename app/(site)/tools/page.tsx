@@ -1,13 +1,15 @@
 import Link from "next/link";
-import { BookOpen, HandHeart, MapPin, Repeat, ScrollText, ShieldCheck } from "lucide-react";
+import { BookOpen, HandHeart, ListChecks, NotebookPen, MapPin, Repeat, ScrollText, ShieldCheck } from "lucide-react";
 import { siteBase } from "@/lib/articles-store";
 
 export const dynamic = "force-dynamic";
-const title = "أدوات المعتمر", description = "عدّاد الأشواط، وكرت أدعو لي، وفحص صلاحية الجواز، وميقاتك وين، والأدعية. أدوات مجانية بتساعدك من التجهيز لحدي الحرم.";
+const title = "أدوات المعتمر", description = "رحلتي في العمرة، ودفتر الوصايا، وعدّاد الأشواط، وكرت أدعو لي، وفحص صلاحية الجواز، وميقاتك وين، والأدعية. أدوات مجانية بتساعدك من التجهيز لحدي الحرم.";
 export const metadata = { title, description, alternates: { canonical: `${siteBase()}/tools` }, openGraph: { title, description, url: `${siteBase()}/tools`, locale: "ar", images: [`${siteBase()}/logo.png`] } };
 
 const TOOLS = [
   { href: "/counter", I: Repeat, t: "عدّاد الأشواط", d: "زر واحد كبير تضغطه مع كل شوط في الطواف والسعي." },
+  { href: "/my-umrah", I: ListChecks, t: "رحلتي في العمرة", d: "خطوات العمرة بالترتيب، وفي الآخر كرت «تقبّل الله» لأهلك." },
+  { href: "/wasaya", I: NotebookPen, t: "دفتر الوصايا", d: "الناس الوصّوك بالدعاء في قائمة، تدعي ليهم وتعلّم عليهم." },
   { href: "/dua-card", I: HandHeart, t: "كرت «أدعو لي»", d: "أرسل كرت لزول ماشي عمرة، عشان ما ينساك من دعواته." },
   { href: "/passport-check", I: ShieldCheck, t: "جوازك صالح؟", d: "اكتب تاريخ الانتهاء وتعرف إذا جوازك ساري المدة المطلوبة." },
   { href: "/miqat", I: MapPin, t: "ميقاتك وين؟", d: "بالطيارة ولا الباخرة؟ تعرف تحرم متين ومن وين." },
