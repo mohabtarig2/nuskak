@@ -7,6 +7,7 @@ import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { cleanLanding, withGift, withGuide, withTrips } from "../lib/landing";
 import { STARTER_ARTICLES, STARTER_ARTICLES_2 } from "../lib/starter-articles";
+import { DEFAULT_QUESTIONS } from "../lib/contests";
 
 const db = new PrismaClient();
 
@@ -126,6 +127,19 @@ async function main() {
       db.setting.create({ data: { key: "oneoff.articles2", value: true } }),
     ]);
     console.log(`✓ ${STARTER_ARTICLES_2.length} مقالات جديدة`);
+  }
+
+  // أول مسابقة (عمرة رجب) للتجربة: مرة واحدة، وما ترجع لو اتحذفت من الإدارة
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.contest1" } }))) {
+    await db.$transaction([
+      db.contest.upsert({ where: { slug: "مسابقة-عمرة-رجب" }, update: {}, create: {
+        slug: "مسابقة-عمرة-رجب", title: "مسابقة عمرة رجب", prize: "عمرة في شهر رجب", published: true, ask: 3,
+        questions: DEFAULT_QUESTIONS.map((q) => ({ ...q })),
+        body: "جاوب على 3 أسئلة عن العمرة، والمشاركة مجانية ومرة واحدة لكل زول.\nالقرعة بين الناس الجاوبوا كل الأسئلة صح، وبنعلن اسم الفائز في الصفحة دي.\nبنتواصل مع الفائز في رقم واتساب الكتبه.\nادعُ أهلك وأصحابك برابطك الخاص بعد ما تشارك.",
+      } }),
+      db.setting.create({ data: { key: "oneoff.contest1", value: true } }),
+    ]);
+    console.log("✓ مسابقة عمرة رجب");
   }
 
   // قسم العروض في الصفحة التعريفية المحفوظة: مرة واحدة، ولا يظهر للناس حتى يُنشر عرض
