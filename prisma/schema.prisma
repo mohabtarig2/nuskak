@@ -107,6 +107,7 @@ model User {
   resets     PasswordReset[]
   activities Activity[]
   changes    ContactChange[]
+  wasaya     WasayaBook?
 }
 
 /// تغيير البريد أو الهاتف بانتظار التأكيد (lib/contact-change.ts)
@@ -924,4 +925,27 @@ model ContestEntry {
   @@unique([contestId, userId])
   @@index([refId])
   @@index([contestId, createdAt])
+}
+
+/// دفتر الوصايا: لكل مستخدم دفتر واحد ورابط قصير يكتب فيه أهله وصاياهم
+model WasayaBook {
+  id        String       @id @default(cuid())
+  userId    String       @unique
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code      String       @unique
+  createdAt DateTime     @default(now())
+  items     WasayaItem[]
+}
+
+model WasayaItem {
+  id        String     @id @default(cuid())
+  bookId    String
+  book      WasayaBook @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  name      String
+  dua       String
+  done      Boolean    @default(false)
+  fromLink  Boolean    @default(false) // كتبها زول من الرابط، ما صاحب الدفتر
+  createdAt DateTime   @default(now())
+
+  @@index([bookId, createdAt])
 }

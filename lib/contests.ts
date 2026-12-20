@@ -74,4 +74,5 @@ export const cleanText = (v: unknown, max = 40) => one(v, max).replace(/[^\p{L}\
 export const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i;
 
 /** صفحة يرجع ليها بعد التسجيل: صفحات المسابقات بس */
-export const contestNext = (p: unknown) => (typeof p === "string" && /^\/contests\/[^/\\]{1,200}$/.test(p) ? p : null);
+/** بعد الدخول بـ Google أو التسجيل: يرجع لصفحة المسابقة أو لدفتر الوصايا بس (ما أي رابط) */
+export const contestNext = (p: unknown) => (typeof p === "string" && /^\/(contests\/[^/\\]{1,200}|wasaya)$/.test(p) ? p : null);
