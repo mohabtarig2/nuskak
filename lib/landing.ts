@@ -1,4 +1,4 @@
-import { LANDING_CSS, LANDING_GATE, LANDING_SYMBOL, LANDING_TAWAF } from "./landing-art";
+import { LANDING_CSS, LANDING_SYMBOL, LANDING_TAWAF } from "./landing-art";
 import { categoryLabel, type ArticleCard } from "./articles";
 import type { TripCard } from "./trips";
 import { HIT_JS } from "./hits";
@@ -108,7 +108,7 @@ export const TOOLS_SECTION = sec({
   text: "من التجهيز لحدي ما تكمّل عمرتك: تعرف ميقاتك، وتفحص جوازك، وتعدّ أشواطك، وتشيل وصايا أهلك بالدعاء.",
   buttons: [{ label: "كل الأدوات", href: "/tools" }],
 });
-export const CONTEST_SECTION = sec({ id: "contest", type: "contest", menu: "المسابقة", kick: "مسابقة مفتوحة الآن", title: "", text: "المشاركة مجانية. جاوب على أسئلة بسيطة عن العمرة وادخل القرعة، وادعُ أهلك برابطك الخاص." });
+export const CONTEST_SECTION = sec({ id: "contest", type: "contest", menu: "المسابقات", kick: "مسابقة مفتوحة الآن", title: "", text: "المشاركة مجانية. جاوب على أسئلة بسيطة عن العمرة وادخل القرعة، وادعُ أهلك برابطك الخاص." });
 /** يضيف المسابقة بعد الشريط، والأدوات قبل الدليل (أو قبل الأسئلة)، ولا يكرر الموجود */
 export function withTools(c: Landing): Landing {
   let s = c.sections;
@@ -330,6 +330,7 @@ const arDigits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦�
 
 /** me: رابط حساب الزول المسجّل دخول، يظهر «حسابي» بدل «دخول» */
 /** أدوات المعتمر في الصفحة التعريفية: الرابط، الاسم، الوصف، أيقونة */
+const FOOT_LINKS: [string, string][] = [["/umrah", "دليل العمرة المتحرك"], ["/duas", "الأدعية"], ["/blog", "المقالات"], ["/offers", "العروض والأفواج"], ["/gift", "أهدِ عمرة"], ["/contests", "المسابقات"]];
 const TOOL_CARDS: [string, string, string, string][] = [
   ["/my-umrah", "رحلتي في العمرة", "خطوات العمرة بالترتيب، وفي الآخر كرت «تقبّل الله» لأهلك.", '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>'],
   ["/wasaya", "دفتر الوصايا", "الناس الوصّوك بالدعاء في قائمة، تدعي ليهم قدام الكعبة.", '<path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z"/><path d="M6 3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2M10 8h5M10 12h5"/>'],
@@ -397,7 +398,8 @@ export function renderLandingBody(raw: Landing, price?: string | null, articles:
   };
 
   const shown = c.sections.filter((s) => s.on && (s.type !== "articles" || articles.length) && (s.type !== "trips" || trips.length) && (s.type !== "contest" || !!contest));
-  const menu = shown.filter((s) => s.menu).map((s) => `<a href="#${esc(s.id)}">${esc(s.menu)}</a>`).join("");
+  // المسابقة في القائمة: تودّي لصفحة المسابقات، وعليها نقطة ذهبية تنبض عشان الزائر يعرف إن في مسابقة شغالة
+  const menu = shown.filter((s) => s.menu).map((s) => (s.type === "contest" ? `<a class="hot" href="/contests"><i aria-hidden="true"></i>${esc(s.menu === "المسابقة" ? "المسابقات" : s.menu)}</a>` : `<a href="#${esc(s.id)}">${esc(s.menu)}</a>`)).join("");
   const heroActs = row(c.hero.buttons, "b-gold", "b-line");
   return `${LANDING_SYMBOL}
 <nav aria-label="القائمة الرئيسية"><div class="wrap">
@@ -407,25 +409,27 @@ ${menu ? `<div class="links">${menu}</div>` : ""}
   ? `${c.nav.href === "/login" ? "" : `<a class="enter" href="${esc(c.nav.href)}">${esc(c.nav.label)}</a>`}<a class="btn b-gold" href="${esc(me)}" style="min-height:40px;padding:0 16px">حسابي</a>`
   : `${c.nav.href === "/login" ? "" : '<a class="enter" href="/login">دخول</a>'}${link(c.nav, "b-gold", ' style="min-height:40px;padding:0 16px"')}`}</div>
 </div></nav>
-<header class="hero band" id="top" data-s="hero"><div class="wrap"><div class="hero-txt">
+<header class="hero band" id="top" data-s="hero">
+<picture class="hero-bg"><source media="(max-width:820px)" srcset="/img/hero-kaaba-m.webp"><img src="/img/hero-kaaba.webp" alt="الكعبة المشرفة وقت الغروب، من داخل المسجد الحرام" fetchpriority="high" decoding="async"></picture>
+<div class="wrap"><div class="hero-txt">
 ${c.hero.kick ? `<div class="kick">${esc(c.hero.kick)}</div>` : ""}
 <h1>${esc(c.hero.title)}</h1>
 ${c.hero.text ? `<p>${rich(c.hero.text)}</p>` : ""}
 ${heroActs ? `<div class="cta">${heroActs}</div>` : ""}
-</div>${LANDING_GATE}</div></header>
+</div></div></header>
 ${shown.map(section).join("\n")}
 ${floats ? `<div class="floats" role="group" aria-label="أزرار سريعة" data-s="general">${floats}</div>` : ""}
-<footer data-s="footer"><div class="wrap">
-<a class="brand" href="#top">${mark(22, 24)}زائرون</a>
-<span dir="ltr">zairoon.com</span>
-${c.footer.text ? `<span>${esc(c.footer.text)}</span>` : ""}
-${c.footer.note ? `<span>${esc(c.footer.note)}</span>` : ""}
-</div></footer>`;
+<footer data-s="footer"><div class="wrap ft">
+<div class="ft-about"><a class="brand" href="#top">${mark(22, 24)}زائرون</a>${c.footer.text ? `<p>${esc(c.footer.text)}</p>` : ""}</div>
+<div><h4>أدوات المعتمر</h4>${TOOL_CARDS.map(([href, t]) => `<a href="${href}">${t}</a>`).join("")}</div>
+<div><h4>العمرة</h4>${FOOT_LINKS.map(([href, t]) => `<a href="${href}">${t}</a>`).join("")}</div>
+<div><h4>تواصل معنا</h4>${c.whatsapp ? `<a class="ft-wa" href="https://wa.me/${esc(c.whatsapp)}" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS.whatsapp.svg}</svg>واتساب</a>` : ""}<a href="/login">دخول لحسابك</a><a href="/join">انضم كوكالة</a></div>
+</div><div class="ft-bot"><div class="wrap"><span dir="ltr">zairoon.com</span>${c.footer.note ? `<span>${esc(c.footer.note)}</span>` : ""}</div></div></footer>`;
 }
 
-/** الصفحة كاملة. preview: داخل محرر الإدارة (بدون شاشة البداية وبدون سكربت) */
 /** الأزرار الثابتة تظهر بعد ما الزائر ينزل من الواجهة، عشان ما تغطي أزرار أول شاشة */
 const FLOATS_JS = `document.documentElement.classList.add("fl-js");(function(){var f=function(){var e=document.querySelector(".floats");if(e)e.classList.toggle("on",scrollY>innerHeight*.55)};addEventListener("scroll",f,{passive:true});addEventListener("DOMContentLoaded",f)})();`;
+/** الصفحة كاملة. preview: داخل محرر الإدارة (بدون شاشة البداية وبدون سكربت) */
 export function renderLanding(raw: Landing, opts: { base: string; price?: string | null; articles?: ArticleCard[]; trips?: TripCard[]; preview?: boolean; me?: string; contest?: ContestCard | null }): string {
   const c = withPrice(raw, opts.price);
   const title = esc(c.seo.title || "زائرون"), desc = esc(c.seo.description);
