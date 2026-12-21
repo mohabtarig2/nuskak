@@ -27,7 +27,6 @@ export function ContestSteps({ slug, title, prize, questions, me, refCode, invit
   const [done, setDone] = useState(false);
   const [busy, start] = useTransition();
   const box = useRef<HTMLDivElement>(null);
-  const hp = useRef<HTMLInputElement>(null);
   const step = steps[i];
   const set = (k: keyof typeof f, v: (typeof f)[keyof typeof f]) => { setF((o) => ({ ...o, [k]: v })); setErr(null); };
   const go = (n: number) => { setI(n); setErr(null); requestAnimationFrame(() => { box.current?.querySelector<HTMLElement>("input,button.zs-ct-opt")?.focus(); box.current?.scrollIntoView({ block: "nearest" }); }); };
@@ -45,7 +44,7 @@ export function ContestSteps({ slug, title, prize, questions, me, refCode, invit
   };
   const next = () => { const e = check(); if (e) { setErr(e); return; } if (step === "start") hit("#contest-start"); go(i + 1); };
   const send = () => start(async () => {
-    const r = await enterContestAction({ slug, ...f, phone: f.phone || phoneVal(), answers: questions.map((q) => ({ id: q.id, a: ans[q.id] })), ref: refCode, hp: hp.current?.value }).catch(() => ({ ok: false as const, message: "ما وصلنا. تأكد من الإنترنت وجرّب تاني." }));
+    const r = await enterContestAction({ slug, ...f, phone: f.phone || phoneVal(), answers: questions.map((q) => ({ id: q.id, a: ans[q.id] })), ref: refCode }).catch(() => ({ ok: false as const, message: "ما قدرنا نرسل مشاركتك. حدّث الصفحة (الموقع ممكن يكون اتحدّث)، وتأكد من الإنترنت، وجرّب تاني." }));
     if (!r.ok) { const n = "step" in r && r.step ? steps.indexOf(r.step as (typeof steps)[number]) : -1; if (n >= 0) go(n); setErr(r.message); return; }
     hit("#contest-join"); setDone(true); location.reload(); // الصفحة بتفتح على رابطه الخاص ولستة دعواته
   });
@@ -56,7 +55,6 @@ export function ContestSteps({ slug, title, prize, questions, me, refCode, invit
   return (
     <div className="zs-ct-box" ref={box}>
       {i > 0 ? <div className="zs-ct-prog" aria-label={`الخطوة ${i} من ${total}`}><span style={{ width: `${(i / total) * 100}%` }} /></div> : null}
-      <input ref={hp} name="website" tabIndex={-1} autoComplete="off" aria-hidden className="zs-hp" />
       {step === "start" ? (
         <div className="zs-ct-start">
           <Trophy size={44} aria-hidden />

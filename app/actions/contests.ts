@@ -78,7 +78,7 @@ export async function enterContestAction(input: {
   slug: string; first: string; father: string; grand: string; phone: string; city: string; umrahBefore: boolean | null; marketing: boolean;
   answers: { id: string; a: number }[]; ref?: string; hp?: string;
 }): Promise<EntryResult> {
-  if (input.hp) return { ok: false, message: "جرّب تاني." }; // روبوت
+  // ما في فخ روبوتات هنا: متصفحات الجوال بتملا الحقل المخفي براها فبترفض ناس حقيقيين، والدخول بـ Gmail كفاية
   const u = await currentUser();
   if (!u) return { ok: false, message: "ادخل بحساب Gmail أول، عشان مشاركتك تتحفظ." };
   // Gmail بس: Google بتأكد إن الإيميل حقيقي، فما في زول يشارك بإيميلات وهمية كتيرة
