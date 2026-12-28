@@ -6,7 +6,7 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { cleanLanding, withGift, withGuide, withTools, withTrips } from "../lib/landing";
-import { STARTER_ARTICLES, STARTER_ARTICLES_2 } from "../lib/starter-articles";
+import { STARTER_ARTICLES, STARTER_ARTICLES_2, STARTER_ARTICLES_3 } from "../lib/starter-articles";
 import { DEFAULT_QUESTIONS } from "../lib/contests";
 
 const db = new PrismaClient();
@@ -167,6 +167,16 @@ async function main() {
       db.setting.create({ data: { key: "oneoff.articles2", value: true } }),
     ]);
     console.log(`✓ ${STARTER_ARTICLES_2.length} مقالات جديدة`);
+  }
+
+  // جداول البواخر لشهر يناير 2027 (كنزي وجودي) ودليل السفر بالبحر: مرة واحدة
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.articles3" } }))) {
+    const now = Date.now();
+    await db.$transaction([
+      db.article.createMany({ skipDuplicates: true, data: STARTER_ARTICLES_3.map((a, i) => ({ ...a, published: true, publishedAt: new Date(now - i * 60_000) })) }),
+      db.setting.create({ data: { key: "oneoff.articles3", value: true } }),
+    ]);
+    console.log(`✓ ${STARTER_ARTICLES_3.length} مقالات جداول البواخر`);
   }
 
   // أول مسابقة (عمرة رجب) للتجربة: مرة واحدة، وما ترجع لو اتحذفت من الإدارة
