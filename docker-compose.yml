@@ -71,7 +71,8 @@ services:
       retries: 20
 
   evolution:
-    image: evoapicloud/evolution-api:${EVOLUTION_TAG:-latest}
+    # مثبّت على 2.3: من إصدار 2.4 بقى محتاج ترخيص مدفوع (LICENSE_REQUIRED)، و latest بيسحبه براه
+    image: evoapicloud/evolution-api:${EVOLUTION_TAG:-v2.3.8}
     restart: unless-stopped
     environment:
       SERVER_URL: http://evolution:8080
