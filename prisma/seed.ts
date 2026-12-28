@@ -179,6 +179,34 @@ async function main() {
     console.log(`✓ ${STARTER_ARTICLES_3.length} مقالات جداول البواخر`);
   }
 
+  // خدمة البواخر: العبّارات وأسعار الوكلاء (رسائل القروب) ورحلات يناير 2027 من الجداول، مرة واحدة.
+  // سعر المعتمر فاضي لحدي ما الإدارة تحدده. سعر الجنيه يبدأ من آخر سعر في «سعر الجنيه» لو موجود
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.ferry1" } }))) {
+    const day = (d: number) => new Date(`2027-01-${String(d).padStart(2, "0")}T00:00:00+03:00`);
+    const fares = (shipId: string, klass: string, [a, c, i]: number[]) =>
+      (["ADULT", "CHILD", "INFANT"] as const).map((category, k) => ({ shipId, klass, category, sdg: [a, c, i][k] }));
+    await db.$transaction(async (tx) => {
+      const joudi = await tx.ferryShip.create({ data: { name: "جودي", note: "سرير مع كل تذكرة · شامل رسوم المغادرة في ميناء عثمان دقنة", sort: 1 } });
+      const kenzy = await Promise.all(["دليلة إكسبريس", "مونتي إكسبريس", "عُمان"].map((name, i) =>
+        tx.ferryShip.create({ data: { name, operator: "كنزي الدولية للملاحة", note: "شامل رسوم المغادرة في ميناء عثمان دقنة", sort: 2 + i } })));
+      await tx.ferryFare.createMany({ data: [
+        ...fares(joudi.id, "بولمان (سرير)", [2280000, 2030000, 1870000]),
+        ...kenzy.flatMap((s) => [...fares(s.id, "بولمان (كراسي)", [2080000, 1830000, 1710000]), ...fares(s.id, "درجة أولى (غرف)", [2280000, 2030000, 1860000])]),
+      ] });
+      // كنزي: العبّارات الثلاثة بالتناوب كل يوم، و3 يناير عُمان «مغادرة بس». جودي: أيامها في سواكن
+      await tx.ferrySailing.createMany({ skipDuplicates: true, data: [
+        ...Array.from({ length: 31 }, (_, k) => ({ shipId: kenzy[k % 3].id, departAt: day(k + 1), note: k + 1 === 3 ? "مغادرة بس" : "" })),
+        ...[3, 6, 9, 12, 16, 18, 21, 24, 27, 30].map((d) => ({ shipId: joudi.id, departAt: day(d) })),
+      ] });
+      for (const base of ["SAR", "AED"]) {
+        const ex = await tx.exchangeRate.findFirst({ where: { base }, orderBy: { createdAt: "desc" } });
+        if (ex) await tx.ferryRate.create({ data: { base, rate: ex.rate, effectiveFrom: new Date(), createdBy: "بداية الخدمة (من سعر الجنيه)" } });
+      }
+      await tx.setting.create({ data: { key: "oneoff.ferry1", value: true } });
+    });
+    console.log("✓ خدمة البواخر: 4 عبّارات، أسعارها، ورحلات يناير");
+  }
+
   // أول مسابقة (عمرة رجب) للتجربة: مرة واحدة، وما ترجع لو اتحذفت من الإدارة
   if (!(await db.setting.findUnique({ where: { key: "oneoff.contest1" } }))) {
     await db.$transaction([

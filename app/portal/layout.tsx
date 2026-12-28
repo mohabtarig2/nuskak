@@ -21,6 +21,7 @@ export default async function PortalLayout({ children }: { children: React.React
     ...(can(u, "submit") ? [{ href: "/portal/new", label: "قدّم طلب جديد", icon: "new" as const }] : []),
     ...(can(u, "track") ? [{ href: "/portal/requests", label: acc.kind === "PILGRIM" ? "طلباتي" : "الطلبات", icon: "requests" as const, count: returned }] : []),
     ...(gifts ? [{ href: "/portal/gifts", label: "أهدِ عمرة", icon: "gift" as const }] : []),
+    ...(can(u, "submit") ? [{ href: "/portal/ferry", label: "تذاكر البواخر", icon: "ferry" as const }] : []),
     ...(trips ? [{ href: "/offers", label: "العروض والأفواج", icon: "trips" as const }] : []),
     ...(money.length > 1 ? [{ label: "الحسابات", icon: "wallet" as const, items: money }] : money),
     ...(acc.kind === "AGENCY" && can(u, "staff") ? [{ href: "/portal/staff", label: "الموظفون والصلاحيات", icon: "staff" as const }] : []),

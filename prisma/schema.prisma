@@ -80,6 +80,7 @@ model Account {
   watched        WatchedPassport[]
   giftsBought    Gift[]            @relation("GiftBuyer")
   giftsClaimed   Gift[]            @relation("GiftClaimer")
+  ferryBookings  FerryBooking[]
 }
 
 enum UserRole {
@@ -557,6 +558,7 @@ model LedgerEntry {
   type      LedgerType
   requestId String?
   topupId   String?
+  ferryId   String? // حجز باخرة
   note      String?
   actorName String
   createdAt DateTime   @default(now())
@@ -982,4 +984,121 @@ model Campaign {
 model MarketingOptOut {
   contact   String   @id
   createdAt DateTime @default(now())
+}
+
+// ─── البواخر (سواكن ↔ جدة) ────────────────────────────
+// السعر الأساس لكل تذكرة بالجنيه، والريال والدرهم بيتحسبوا من «سعر الجنيه اليوم» (FerryRate) إلا لو في سعر يدوي
+
+enum FerryCategory {
+  ADULT // كبير
+  CHILD // طفل
+  INFANT // رضيع
+}
+
+enum FerryBookingStatus {
+  HELD // دفع بالجنيه: الإجمالي مثبّت لحدي holdUntil، ومنتظر إشعار التحويل
+  PENDING // أُرسل (مدفوع من المحفظة، أو إشعار التحويل مرفوع): منتظر التذكرة
+  TICKETED // صدرت التذكرة
+  CANCELLED
+}
+
+model FerryShip {
+  id        String         @id @default(cuid())
+  name      String
+  operator  String         @default("") // الشركة المشغّلة
+  note      String         @default("") // تظهر للناس (مثلاً: سرير مع كل تذكرة)
+  active    Boolean        @default(true)
+  sort      Int            @default(0)
+  createdAt DateTime       @default(now())
+  fares     FerryFare[]
+  sailings  FerrySailing[]
+}
+
+model FerryFare {
+  id        String        @id @default(cuid())
+  shipId    String
+  ship      FerryShip     @relation(fields: [shipId], references: [id], onDelete: Cascade)
+  klass     String // الدرجة: بولمان، درجة أولى…
+  category  FerryCategory
+  sdg       Decimal       @db.Decimal(14, 2) // سعر الوكيل بالجنيه (الأساس)
+  publicSdg Decimal?      @db.Decimal(14, 2) // سعر المعتمر بالجنيه. فاضي = ما معروض للمعتمرين
+  manualSar Decimal?      @db.Decimal(12, 2) // سعر يدوي (استثناء): ما بيتغير مع سعر الجنيه
+  manualAed Decimal?      @db.Decimal(12, 2)
+  active    Boolean       @default(true)
+  updatedAt DateTime      @updatedAt
+
+  @@unique([shipId, klass, category])
+}
+
+model FerrySailing {
+  id        String         @id @default(cuid())
+  shipId    String
+  ship      FerryShip      @relation(fields: [shipId], references: [id], onDelete: Cascade)
+  fromPort  String         @default("سواكن")
+  toPort    String         @default("جدة")
+  departAt  DateTime // اليوم (منتصف الليل بتوقيت مكة)
+  note      String         @default("")
+  open      Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  bookings  FerryBooking[]
+
+  @@unique([shipId, fromPort, departAt])
+  @@index([departAt])
+}
+
+/** سعر الجنيه: 1 ريال (أو درهم) = rate جنيه. كل تحديث سجل جديد، والسعر الساري = آخر سجل بدأ */
+model FerryRate {
+  id            String   @id @default(cuid())
+  base          String // SAR | AED
+  rate          Decimal  @db.Decimal(14, 4)
+  effectiveFrom DateTime
+  createdBy     String
+  createdAt     DateTime @default(now())
+
+  @@index([base, effectiveFrom])
+}
+
+model FerryBooking {
+  id                 String             @id @default(cuid())
+  code               String             @unique // رقم الحجز القصير
+  accountId          String
+  account            Account            @relation(fields: [accountId], references: [id])
+  sailingId          String
+  sailing            FerrySailing       @relation(fields: [sailingId], references: [id])
+  klass              String
+  currency           String // SDG | SAR | AED — بتتثبّت عند الإرسال
+  total              Decimal            @db.Decimal(14, 2) // بالعملة المختارة
+  totalSdg           Decimal            @db.Decimal(14, 2)
+  rate               Decimal?           @db.Decimal(14, 4) // سعر الجنيه المستخدم (ريال/درهم)
+  status             FerryBookingStatus @default(PENDING)
+  holdUntil          DateTime? // الجنيه: الإجمالي مثبّت لحدي الوقت دا
+  receiptFileId      String?
+  receivingAccountId String?
+  transferRef        String?
+  ticketFileId       String?
+  phone              String?
+  note               String             @default("")
+  cancelReason       String?
+  refunded           Boolean            @default(false)
+  createdById        String
+  createdByName      String
+  submittedAt        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  passengers         FerryPassenger[]
+
+  @@index([accountId, createdAt])
+  @@index([status, createdAt])
+}
+
+model FerryPassenger {
+  id             String        @id @default(cuid())
+  bookingId      String
+  booking        FerryBooking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  name           String
+  category       FerryCategory
+  passportNo     String
+  passportFileId String?
+  priceSdg       Decimal       @db.Decimal(14, 2)
+  price          Decimal       @db.Decimal(14, 2) // بعملة الحجز
 }

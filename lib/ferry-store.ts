@@ -1,0 +1,105 @@
+import "server-only";
+import { Prisma, type FerryCategory } from "@prisma/client";
+import { randomInt } from "crypto";
+import { db } from "./db";
+import { RuleError } from "./requests";
+import { CURS, dayKey, fareIn, isCur, type Cur, type FareView, type Rates } from "./ferry";
+
+type Tx = Prisma.TransactionClient | typeof db;
+export type Audience = "agency" | "public";
+export const audienceOf = (u: { account?: { kind: string } | null } | null): Audience => (u?.account?.kind === "AGENCY" ? "agency" : "public");
+
+export type FerryCfg = { holdHours: number; currencies: Cur[] };
+const DEFAULT_CFG: FerryCfg = { holdHours: 6, currencies: ["SDG", "SAR", "AED"] };
+
+export async function ferryCfg(tx: Tx = db): Promise<FerryCfg> {
+  const s = await tx.setting.findUnique({ where: { key: "ferry" } });
+  const v = (s?.value ?? {}) as Partial<FerryCfg>;
+  const hours = Number(v.holdHours);
+  const curs = Array.isArray(v.currencies) ? v.currencies.filter(isCur) : DEFAULT_CFG.currencies;
+  return { holdHours: Number.isFinite(hours) && hours > 0 && hours <= 72 ? hours : DEFAULT_CFG.holdHours, currencies: curs.includes("SDG") ? curs : ["SDG", ...curs] };
+}
+
+/** السعر الساري لكل عملة: آخر سجل بدأ (والمجدول للمستقبل ما بيدخل لحدي وقته) */
+export async function currentRates(tx: Tx = db, at = new Date()): Promise<Rates> {
+  const out: Rates = {};
+  for (const base of ["SAR", "AED"] as const) {
+    const r = await tx.ferryRate.findFirst({ where: { base, effectiveFrom: { lte: at } }, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }] });
+    if (r) out[base] = { rate: Number(r.rate), from: r.effectiveFrom.toISOString() };
+  }
+  return out;
+}
+
+/** العملات اللي تظهر: المفعّلة، والريال والدرهم بس لو ليهم سعر ساري */
+export const availableCurs = (cfg: FerryCfg, rates: Rates): Cur[] => CURS.filter((c) => cfg.currencies.includes(c) && (c === "SDG" || !!rates[c]));
+
+const num = (d: Prisma.Decimal | null) => (d === null ? null : Number(d));
+export function viewFare(f: { id: string; shipId: string; klass: string; category: FerryCategory; sdg: Prisma.Decimal; publicSdg: Prisma.Decimal | null; manualSar: Prisma.Decimal | null; manualAed: Prisma.Decimal | null }, aud: Audience): FareView {
+  return aud === "agency"
+    ? { id: f.id, shipId: f.shipId, klass: f.klass, category: f.category, sdg: Number(f.sdg), manualSar: num(f.manualSar), manualAed: num(f.manualAed) }
+    : { id: f.id, shipId: f.shipId, klass: f.klass, category: f.category, sdg: num(f.publicSdg), manualSar: null, manualAed: null };
+}
+
+export async function faresFor(aud: Audience, shipIds?: string[]) {
+  const rows = await db.ferryFare.findMany({ where: { active: true, ...(shipIds ? { shipId: { in: shipIds } } : {}) }, orderBy: [{ klass: "asc" }, { category: "asc" }] });
+  return rows.map((f) => viewFare(f, aud)).filter((f) => f.sdg !== null);
+}
+
+/** الرحلات من اليوم وطالع، للعبّارات المفعّلة */
+export async function upcomingSailings(opts: { openOnly?: boolean; days?: number } = {}) {
+  const today = new Date(Date.now() - 24 * 36e5);
+  return db.ferrySailing.findMany({
+    where: { departAt: { gte: today, ...(opts.days ? { lte: new Date(Date.now() + opts.days * 864e5) } : {}) }, ship: { active: true }, ...(opts.openOnly ? { open: true } : {}) },
+    orderBy: [{ departAt: "asc" }, { ship: { sort: "asc" } }],
+    include: { ship: { select: { id: true, name: true, operator: true, note: true } } },
+    take: 400,
+  });
+}
+
+/** يقبل الحجز لحدي نهاية يوم السفر السابق؟ لا: لحدي يوم السفر نفسه */
+export const sailingBookable = (s: { open: boolean; departAt: Date }) => s.open && s.departAt.getTime() + 24 * 36e5 > Date.now();
+
+/** حساب السعر في الخادم: من جدول الأسعار والسعر الساري، مهما أرسل المتصفح */
+export async function quote(tx: Tx, p: { shipId: string; klass: string; categories: FerryCategory[]; cur: Cur; aud: Audience }) {
+  if (!p.categories.length) throw new RuleError("أضف راكب واحد على الأقل.");
+  const [cfg, rates, rows] = await Promise.all([ferryCfg(tx), currentRates(tx), tx.ferryFare.findMany({ where: { shipId: p.shipId, klass: p.klass, active: true } })]);
+  if (!availableCurs(cfg, rates).includes(p.cur)) throw new RuleError("العملة دي ما متاحة هسي. اختار عملة تانية.");
+  const lines = p.categories.map((category) => {
+    const row = rows.find((f) => f.category === category);
+    const v = row ? viewFare(row, p.aud) : null;
+    const price = v ? fareIn(v, p.cur, rates) : null;
+    if (!v || v.sdg === null || price === null) throw new RuleError("في راكب فئته ما ليها سعر في الدرجة دي. غيّر الدرجة أو الفئة.");
+    return { category, priceSdg: v.sdg, price };
+  });
+  const total = lines.reduce((s, l) => s + l.price, 0), totalSdg = lines.reduce((s, l) => s + l.priceSdg, 0);
+  return { lines, total, totalSdg, rate: p.cur === "SDG" ? null : rates[p.cur]?.rate ?? null, cfg };
+}
+
+/** رقم حجز قصير يقراه الزول في التلفون */
+export async function newCode(tx: Tx) {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  for (let i = 0; i < 8; i++) {
+    const code = "F" + Array.from({ length: 6 }, () => abc[randomInt(abc.length)]).join("");
+    if (!(await tx.ferryBooking.findUnique({ where: { code } }))) return code;
+  }
+  throw new Error("ferry code");
+}
+
+/** آخر عملة اختارها المستخدم */
+export async function preferredCur(userId: string): Promise<Cur | null> {
+  const s = await db.setting.findUnique({ where: { key: `ferrycur:${userId}` } });
+  return isCur(s?.value) ? s.value : null;
+}
+export const savePreferredCur = (userId: string, cur: Cur) =>
+  db.setting.upsert({ where: { key: `ferrycur:${userId}` }, create: { key: `ferrycur:${userId}`, value: cur }, update: { value: cur } });
+
+/** بيانات التقويم: الرحلات الجاية، و«من» أرخص سعر كبير بالجنيه لهذا العميل */
+export async function calendarData(aud: Audience) {
+  const [rows, fares] = await Promise.all([upcomingSailings({ days: 180 }), faresFor(aud)]);
+  const minOf = (shipId: string) => { const v = fares.filter((f) => f.shipId === shipId && f.category === "ADULT").map((f) => f.sdg!); return v.length ? Math.min(...v) : null; };
+  const ships = [...new Map(rows.map((r) => [r.ship.id, { id: r.ship.id, name: r.ship.name }])).values()];
+  return {
+    ships,
+    sailings: rows.map((r) => ({ id: r.id, day: dayKey(r.departAt), shipId: r.shipId, ship: r.ship.name, from: r.fromPort, to: r.toPort, open: sailingBookable(r), note: r.note || r.ship.note, fromPrice: minOf(r.shipId) })),
+  };
+}

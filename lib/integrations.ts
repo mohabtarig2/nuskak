@@ -55,6 +55,7 @@ export const ADMIN_EVENTS = [
   { key: "privacy", label: "تغيير إعداد الحذف التلقائي للمستندات", hint: "تفعيل أو إيقاف أو تعديل المدة", def: true },
   { key: "gift_paid", label: "إهداء عمرة مدفوع", hint: "معتمر دفع إهداءً من محفظته", def: true },
   { key: "cancel_dropped", label: "طلب إلغاء سقط", hint: "الطلب دخل نظام العمرة قبل القرار", def: true },
+  { key: "ferry_booking", label: "حجز باخرة جديد", hint: "مدفوع من المحفظة، أو العميل رفع إشعار تحويل بالجنيه", def: true },
   { key: "contest_entry", label: "مشارك جديد في مسابقة", hint: "بالبريد بس افتراضياً، عشان الواتساب ما يتملا لو المشاركين كتار", def: true, ch: ["inapp", "email"] },
 ] as const;
 export const ADMIN_CHANNELS: { key: AdminChannel; label: string }[] = [
@@ -88,6 +89,8 @@ export const PAY_EVENTS = [
   { key: "topup_approved", label: "اعتُمد الشحن (قبول الدفعية)", hint: "رصيد العميل زاد", final: true, def: true },
   { key: "topup_rejected", label: "رُفض إشعار الشحن", hint: "مع سبب الرفض", final: true, def: true },
   { key: "gift_issued", label: "صدرت تأشيرة الإهداء", hint: "للمُهدي", final: true, def: true },
+  { key: "ferry_ticketed", label: "صدرت تذكرة الباخرة", hint: "التذكرة PDF في حسابه", final: true, def: true },
+  { key: "ferry_cancelled", label: "اتلغى حجز الباخرة", hint: "مع السبب، والاسترجاع للمحفظة لو في", final: true, def: true },
 ] as const;
 /** كل ما يصل للعميل: أحداث الطلب + أحداث الدفع */
 export const CUSTOMER_EVENTS = [...EVENTS, ...PAY_EVENTS];

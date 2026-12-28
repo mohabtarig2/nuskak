@@ -1296,3 +1296,49 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .tabs.nk-section-tabs { border-bottom: 0; gap: 4px; padding: 4px; border-radius: 14px; background: #EDE4D3; align-self: flex-start; max-width: 100%; margin-bottom: 0; }
 .tabs.nk-section-tabs a { border: 0; margin: 0; border-radius: 10px; padding: 8px 14px; }
 .tabs.nk-section-tabs a[aria-current="page"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(20,35,28,.15); }
+
+/* ─── البواخر: التقويم والحجز ─── */
+.fr-cal { display: flex; flex-direction: column; gap: 18px; }
+.fr-search { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding: 12px; border-radius: 14px; background: #EDE4D3; position: relative; }
+.fr-search label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; flex: 1; min-width: 150px; color: #14231C; }
+.fr-search select, .fr-search input { height: 42px; border-radius: 10px; border: 1px solid #D9CDB6; background: #fff; padding: 0 10px; font: inherit; font-weight: 500; color: #14231C; }
+.fr-search-ico { display: none; }
+.fr-month { border: 1px solid #E2D7C3; border-radius: 14px; overflow: hidden; background: #fff; }
+.fr-month-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #14231C; color: #F3EBDD; }
+.fr-month-head b { font-size: 18px; }
+.fr-month-head button { width: 36px; height: 36px; border-radius: 10px; border: 0; background: rgba(243,235,221,.12); color: inherit; cursor: pointer; display: grid; place-items: center; }
+.fr-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.fr-wd { padding: 8px 4px; text-align: center; font-size: 13px; font-weight: 800; color: #2F6FA8; border-bottom: 1px solid #EEE6D8; }
+.fr-day { min-height: 82px; padding: 6px; border: 0; border-inline-start: 1px solid #F1EADC; border-bottom: 1px solid #F1EADC; background: #fff; text-align: start; display: flex; flex-direction: column; gap: 4px; font: inherit; cursor: default; color: #9AA5A0; }
+.fr-day.has { cursor: pointer; color: #14231C; }
+.fr-day.has:hover { background: #FBF6EC; }
+.fr-day.on { background: #FFF4DA; box-shadow: inset 0 0 0 2px #B8893B; }
+.fr-dn { font-weight: 800; font-size: 15px; }
+.fr-chip { display: block; padding: 3px 6px; border-radius: 6px; color: #fff; font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-list h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.fr-clear { border: 0; background: none; color: #8A6520; font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; }
+.fr-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #ECE3D2; border-radius: 12px; background: #fff; margin-bottom: 8px; flex-wrap: wrap; }
+.fr-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.fr-row-main { flex: 1; min-width: 160px; }
+.fr-price { font-weight: 800; color: #1F7A4D; white-space: nowrap; }
+@media (max-width: 640px) { .fr-day { min-height: 58px; padding: 4px; } .fr-chip { font-size: 0; height: 7px; padding: 0; } .fr-wd { font-size: 11px; } }
+.fr-classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.fr-class { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1.5px solid var(--line-strong, #D9CDB6); border-radius: 12px; cursor: pointer; position: relative; }
+.fr-class input { position: absolute; opacity: 0; }
+.fr-class.on { border-color: var(--gold, #B8893B); background: var(--gold-soft, #FBF3E2); }
+.fr-pax { border: 1px solid var(--line, #E2D7C3); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.fr-pax legend { font-weight: 800; padding: 0 6px; display: flex; gap: 10px; align-items: center; }
+.fr-pax-price { font-weight: 700; color: #1F7A4D; font-size: 14px; }
+.fr-total-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; }
+.fr-total-row b { font-size: 26px; }
+.fr-new { font-weight: 800; color: #1F7A4D; }
+.fr-ship { border: 1px solid var(--line, #E2D7C3); border-radius: 12px; padding: 10px 14px; }
+.fr-ship summary { cursor: pointer; padding: 4px 0; }
+.fr-inline { margin: 10px 0; }
+.fr-fare-row { display: grid; grid-template-columns: 1.4fr .9fr 1.1fr 1.1fr .8fr .8fr .8fr .8fr auto auto; gap: 6px; align-items: center; }
+.fr-fare-row .nk-input { height: 38px; padding-inline: 8px; font-size: 14px; }
+.fr-fare-row.is-new { grid-template-columns: 1.4fr .9fr 1.1fr 1.1fr .8fr .8fr .8fr auto; }
+.fr-auto { font-size: 13px; color: var(--ink-muted, #5d6b64); }
+.fr-fares td { padding: 4px 6px; }
+.fr-fares tr.is-off { opacity: .55; }
+@media (max-width: 1100px) { .fr-fare-row, .fr-fare-row.is-new { grid-template-columns: 1fr 1fr; } }

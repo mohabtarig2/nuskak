@@ -24,7 +24,7 @@ export async function balances(accountId: string) {
 
 export async function addEntry(
   tx: Tx,
-  e: { accountId: string; currency: string; amount: number | Prisma.Decimal; type: LedgerType; actorName: string; requestId?: string; topupId?: string; note?: string },
+  e: { accountId: string; currency: string; amount: number | Prisma.Decimal; type: LedgerType; actorName: string; requestId?: string; topupId?: string; ferryId?: string; note?: string },
 ) {
   return tx.ledgerEntry.create({ data: { ...e, amount: new Prisma.Decimal(e.amount.toString()) } });
 }

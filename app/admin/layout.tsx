@@ -4,11 +4,12 @@ import { db } from "@/lib/db";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const u = await requireAdmin();
-  const [review, topups, joins, cancels] = await Promise.all([
+  const [review, topups, joins, cancels, ferry] = await Promise.all([
     db.visaRequest.count({ where: { status: { in: ["under_review", "supplier_returned"] } } }),
     db.topUp.count({ where: { status: "PENDING" } }),
     db.joinRequest.count({ where: { status: "NEW" } }),
     db.visaRequest.count({ where: { cancelRequested: true } }),
+    db.ferryBooking.count({ where: { status: "PENDING" } }),
   ]);
   // مرتّبة حسب الشغل اليومي: الطلبات والعملاء أول، وبعدها القروش، والمحتوى، والإعدادات آخر شي
   const nav: NavEntry[] = [
@@ -25,6 +26,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       { href: "/admin/groups", label: "قروبات التسعير", icon: "groups" },
       { href: "/admin/users", label: "حالات المستخدمين", icon: "account" },
       { href: "/admin/activity", label: "نشاط الوكلاء", icon: "history" },
+    ] },
+    { label: "البواخر", icon: "ferry", items: [
+      { href: "/admin/ferry", label: "الحجوزات", icon: "request", count: ferry, exact: true },
+      { href: "/admin/ferry/sailings", label: "الرحلات", icon: "trips" },
+      { href: "/admin/ferry/prices", label: "الأسعار والعبّارات", icon: "prices" },
     ] },
     { label: "الحسابات والأسعار", icon: "wallet", items: [
       { href: "/admin/topups", label: "الشحن والمحافظ", icon: "topup", count: topups },
