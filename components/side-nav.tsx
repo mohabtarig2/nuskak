@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  BadgeDollarSign, BellRing, Building2, ChartColumn, ChevronDown, CircleUser, Compass, Trophy, Globe, Megaphone, ClipboardCheck, Coins, Eye, FilePlus2, Files, FileText, Gift, HandCoins, History, Inbox,
+  BadgeDollarSign, BellRing, Building2, ChartColumn, CircleUser, Compass, Trophy, Globe, Megaphone, ClipboardCheck, Coins, Eye, FilePlus2, Files, FileText, Gift, HandCoins, History, Inbox,
   Landmark, Layers, LayoutDashboard, Menu, Newspaper, Plane, PanelsTopLeft, MessageSquareText, MessagesSquare, ReceiptText, Send, ShieldCheck, Settings, SlidersHorizontal, Tags, UserCog, UserPlus, Users, Wallet, X, type LucideIcon,
 } from "lucide-react";
 
@@ -39,25 +39,34 @@ function Item({ n, sub }: { n: NavItem; sub?: boolean }) {
   );
 }
 
+/** المجموعة رابط واحد في القائمة (لأول صفحة فيها)، وصفحاتها تبويبات جوة الصفحة نفسها (SectionTabs) */
 function Group({ g }: { g: NavGroup }) {
   const active = useActive();
   const has = g.items.some(active);
-  const key = `nk-nav:${g.label}`;
-  const [open, setOpen] = useState(has);
-  // يتذكر المجموعات المفتوحة، ويفتح دائماً المجموعة التي فيها الصفحة الحالية
-  useEffect(() => { if (has) setOpen(true); else if (localStorage.getItem(key) === "1") setOpen(true); }, [has, key]);
   const Icon = ICONS[g.icon];
   const total = g.items.reduce((s, n) => s + (n.count ?? 0), 0);
   return (
-    <div className={`nk-nav-group${open ? " is-open" : ""}${has ? " has-active" : ""}`}>
-      <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); localStorage.setItem(key, open ? "0" : "1"); }}>
-        <Icon className="nk-nav-icon" size={19} strokeWidth={1.9} aria-hidden />
-        <span className="nk-nav-label">{g.label}</span>
-        {!open && total ? <span className="count">{total}</span> : null}
-        <ChevronDown className="nk-nav-chev" size={16} aria-hidden />
-      </button>
-      <div className="nk-nav-items" hidden={!open}>{g.items.map((n) => <Item key={n.href} n={n} sub />)}</div>
-    </div>
+    <Link href={g.items[0].href} aria-current={has ? "page" : undefined}>
+      <Icon className="nk-nav-icon" size={19} strokeWidth={1.9} aria-hidden />
+      <span className="nk-nav-label">{g.label}</span>
+      {total ? <span className="count">{total}</span> : null}
+    </Link>
+  );
+}
+
+/** تبويبات صفحات المجموعة الفيها الصفحة الحالية، فوق محتوى الصفحة */
+export function SectionTabs({ nav }: { nav: NavEntry[] }) {
+  const active = useActive();
+  const g = nav.filter(isGroup).find((x) => x.items.some(active));
+  if (!g || g.items.length < 2) return null;
+  return (
+    <nav className="tabs nk-section-tabs" aria-label={g.label}>
+      {g.items.map((n) => (
+        <Link key={n.href} href={n.href} aria-current={active(n) ? "page" : undefined}>
+          {n.label}{n.count ? <span className="count">{n.count}</span> : null}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

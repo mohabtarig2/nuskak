@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { LogOut } from "lucide-react";
 import { Mark } from "./ui";
-import { SideNav, type NavEntry } from "./side-nav";
+import { SectionTabs, SideNav, type NavEntry } from "./side-nav";
 import { logoutAction } from "@/app/actions/auth";
 import { db } from "@/lib/db";
 import { noteSources } from "@/lib/logo";
@@ -38,7 +38,7 @@ export async function Shell({ nav: rawNav, who, sub, children, accountId, menu =
           <form action={logoutAction}><button><LogOut size={17} aria-hidden /> تسجيل الخروج</button></form>
         </div>
       </aside>
-      <main className="main">{children}</main>
+      <main className="main"><SectionTabs nav={nav} />{children}</main>
     </div>
   );
 }

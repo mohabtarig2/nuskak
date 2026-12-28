@@ -59,13 +59,13 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
         <h2>الجواز والصورة</h2>
         <p className="caption">ابدأ بصورة الجواز: نقرأ منها الاسم ورقم الجواز والتواريخ تلقائياً. قارن كل حقل بالصورة، واضغطها لتكبيرها.</p>
         <div className="nk-compare">
-        {/* الرفع في مكان عارض الجواز نفسه، والصورة الشخصية بمقاس صورة جواز تحته: صفحة أقصر */}
+        {/* الرفع في مكان عارض الجواز نفسه، والصورة الشخصية بمقاس صورة جواز فوقه: صفحة أقصر */}
         <aside className="nk-passport-side stack-6" aria-label="صورة الجواز والصورة الشخصية">
+          <FileDrop variant="portrait" name="photoFileId" kind="photo" label="الصورة الشخصية" required={!r?.photoFileId} disabled={dis("photoFileId")} flag={flag("photoFileId")}
+            existing={r?.photoFileId ? { id: r.photoFileId } : null} />
           <PassportDrop variant="tall" name="passportFileId" label="صورة صفحة بيانات الجواز" required={!r?.passportFileId} disabled={dis("passportFileId")} flag={flag("passportFileId")}
             existing={r?.passportFileId ? { id: r.passportFileId } : null} />
           <PassportViewer bare initialId={r?.passportFileId} />
-          <FileDrop variant="portrait" name="photoFileId" kind="photo" label="الصورة الشخصية" required={!r?.photoFileId} disabled={dis("photoFileId")} flag={flag("photoFileId")}
-            existing={r?.photoFileId ? { id: r.photoFileId } : null} />
         </aside>
         <div className="grid g2">
           <Field wide label="الاسم الكامل كما في الجواز" name="fullName" ltr star defaultValue={d("fullName")} disabled={dis("fullName")} flag={flag("fullName")} hint="بالأحرف اللاتينية، مطابق لسطر MRZ." autoComplete="off" />
