@@ -184,7 +184,7 @@ export function ImageViewer({ src, alt, mime, tall }: { src: string; alt: string
 }
 
 /** صورة الجواز بجانب حقول البيانات — تتحدّث فور رفع صورة جديدة */
-export function PassportViewer({ initialId }: { initialId?: string | null }) {
+export function PassportViewer({ initialId, bare }: { initialId?: string | null; bare?: boolean }) {
   const [file, setFile] = useState<{ src: string; mime?: string } | null>(initialId ? { src: `/api/files/${initialId}` } : null);
   useEffect(() => {
     const h = (e: Event) => {
@@ -194,6 +194,8 @@ export function PassportViewer({ initialId }: { initialId?: string | null }) {
     window.addEventListener("nk:passport", h);
     return () => window.removeEventListener("nk:passport", h);
   }, [initialId]);
+  // bare: داخل عمود الرفع، فلا مربع فاضي قبل الرفع
+  if (bare) return file ? <ImageViewer src={file.src} mime={file.mime} alt="صورة الجواز" tall /> : null;
   return (
     <aside className="nk-passport-side" aria-label="صورة الجواز للمقارنة">
       {file ? <ImageViewer src={file.src} mime={file.mime} alt="صورة الجواز" tall /> : (

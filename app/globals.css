@@ -1268,3 +1268,22 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .mk-stats > div { display: grid; gap: 2px; padding: var(--space-4); background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .mk-stats b { font-family: var(--font-display); font-size: 26px; }
 .mk-stats span { font-size: 13px; color: var(--ink-muted); }
+
+/* ─── رفع الجواز في مكان العارض، والصورة الشخصية بمقاس صورة جواز ─── */
+.nk-drop-field.is-tall .nk-drop:not(.is-done):not(.is-busy) { flex-direction: column; justify-content: center; text-align: center; min-height: min(40vh, 340px); }
+.nk-drop-field.is-tall .nk-drop:not(.is-done):not(.is-busy) .nk-drop-info { align-items: center; flex: none; }
+.nk-drop-field.is-tall .nk-drop.is-done { min-height: 0; padding: var(--space-2) var(--space-3); }
+.nk-drop-field.is-tall .nk-drop.is-done .nk-drop-thumb { display: none; }
+.nk-drop-field.is-tall .nk-drop.is-done .nk-drop-actions { flex-direction: row; }
+.nk-drop-field.is-portrait { width: 150px; }
+.nk-drop-field.is-portrait .nk-drop { flex-direction: column; justify-content: center; gap: var(--space-2); text-align: center; width: 150px; min-height: 0; aspect-ratio: 35 / 45; padding: var(--space-2); }
+.nk-drop-field.is-portrait .nk-drop-info { align-items: center; flex: none; width: 100%; }
+.nk-drop-field.is-portrait .nk-drop-cta, .nk-drop-field.is-portrait .nk-drop-name, .nk-drop-field.is-portrait .nk-drop.is-done .caption { display: none; }
+.nk-drop-field.is-portrait .nk-drop-btns { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.nk-drop-field.is-portrait .nk-drop-btns .nk-btn { width: 100%; justify-content: center; font-size: 12px; padding-inline: 6px; }
+.nk-drop-field.is-portrait .nk-drop-thumb { width: 92px; height: 118px; }
+.nk-drop-field.is-portrait .nk-drop.is-done { aspect-ratio: auto; }
+.nk-drop-field.is-portrait .nk-drop-ok { font-size: 12px; }
+.nk-drop-field.is-portrait .nk-drop-actions { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+.nk-drop-field.is-portrait .nk-drop-actions .nk-btn { font-size: 12px; padding-inline: 6px; }
+@media (max-width: 600px) { .nk-drop-field.is-portrait .nk-drop { flex-wrap: nowrap; } }

@@ -55,24 +55,18 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
       <input type="hidden" name="service" value={service} />
       {ae ? <div className="nk-svc-banner"><b>{SERVICES.AE.label}</b><span className="caption">{SERVICES.AE.hint}. الإقامة لازم تكون سارية 3 أشهر على الأقل.</span></div> : null}
 
-      <section className="card stack">
-        <div>
-          <h2>المستندات</h2>
-          <p className="caption">ابدأ بصورة الجواز: نقرأ منها الاسم ورقم الجواز والتواريخ تلقائياً، وأنت تراجعها.</p>
-        </div>
-        <div className="grid g2">
-          <PassportDrop name="passportFileId" label="صورة صفحة بيانات الجواز" required={!r?.passportFileId} disabled={dis("passportFileId")} flag={flag("passportFileId")}
-            existing={r?.passportFileId ? { id: r.passportFileId } : null} />
-          <FileDrop name="photoFileId" kind="photo" label="الصورة الشخصية" required={!r?.photoFileId} disabled={dis("photoFileId")} flag={flag("photoFileId")}
-            existing={r?.photoFileId ? { id: r.photoFileId } : null} hint="حديثة، بخلفية بيضاء وإضاءة واضحة. تُضغط تلقائياً." />
-        </div>
-      </section>
-
       <section className="card">
-        <h2>بيانات الجواز</h2>
-        <p className="caption">قارن كل حقل بصورة الجواز. اضغط الصورة لتكبيرها.</p>
+        <h2>الجواز والصورة</h2>
+        <p className="caption">ابدأ بصورة الجواز: نقرأ منها الاسم ورقم الجواز والتواريخ تلقائياً. قارن كل حقل بالصورة، واضغطها لتكبيرها.</p>
         <div className="nk-compare">
-        <PassportViewer initialId={r?.passportFileId} />
+        {/* الرفع في مكان عارض الجواز نفسه، والصورة الشخصية بمقاس صورة جواز تحته: صفحة أقصر */}
+        <aside className="nk-passport-side stack-6" aria-label="صورة الجواز والصورة الشخصية">
+          <PassportDrop variant="tall" name="passportFileId" label="صورة صفحة بيانات الجواز" required={!r?.passportFileId} disabled={dis("passportFileId")} flag={flag("passportFileId")}
+            existing={r?.passportFileId ? { id: r.passportFileId } : null} />
+          <PassportViewer bare initialId={r?.passportFileId} />
+          <FileDrop variant="portrait" name="photoFileId" kind="photo" label="الصورة الشخصية" required={!r?.photoFileId} disabled={dis("photoFileId")} flag={flag("photoFileId")}
+            existing={r?.photoFileId ? { id: r.photoFileId } : null} />
+        </aside>
         <div className="grid g2">
           <Field wide label="الاسم الكامل كما في الجواز" name="fullName" ltr star defaultValue={d("fullName")} disabled={dis("fullName")} flag={flag("fullName")} hint="بالأحرف اللاتينية، مطابق لسطر MRZ." autoComplete="off" />
           <Field label="رقم الجواز" name="passportNo" ltr star defaultValue={d("passportNo")} disabled={dis("passportNo")} flag={flag("passportNo")} hint="أحرف وأرقام فقط." autoComplete="off" />

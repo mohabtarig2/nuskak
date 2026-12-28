@@ -80,6 +80,8 @@ export type FileDropProps = {
   flag?: boolean;
   existing?: { id: string; mime?: string } | null;
   compact?: boolean;
+  /** tall: مربع طويل مكان عارض الجواز · portrait: بمقاس صورة الجواز */
+  variant?: "tall" | "portrait";
   onUploaded?: (f: { id: string; mime: string }) => void;
   onCleared?: () => void;
 };
@@ -184,7 +186,7 @@ export function FileDrop(p: FileDropProps) {
   const existingUrl = p.existing ? `/api/files/${p.existing.id}` : null;
 
   return (
-    <div className={`nk-field nk-drop-field${p.compact ? " compact" : ""}`}>
+    <div className={`nk-field nk-drop-field${p.compact ? " compact" : ""}${p.variant ? ` is-${p.variant}` : ""}`}>
       <div className="nk-label" id={`${uid}-l`}>
         <span className={p.flag ? "field-flag" : undefined}>{p.label}</span>
         {p.required ? <span className="nk-req" aria-hidden> *</span> : null}
@@ -238,7 +240,7 @@ export function FileDrop(p: FileDropProps) {
                   <span className="nk-btn nk-btn-primary nk-btn-sm"><FolderIcon /> اختر من جهازك</span>
                   <button type="button" className="nk-btn nk-btn-secondary nk-btn-sm nk-drop-cam" onClick={(e) => { e.preventDefault(); e.stopPropagation(); cam.current?.click(); }}><CameraIcon /> صوّر الآن</button>
                 </div>
-                <div className="caption">{p.hint ?? (prof.pdf ? "صورة أو PDF — حتى 8 ميجا. الصور تُضغط تلقائياً." : "صورة JPG أو PNG — تُضغط تلقائياً.")}</div>
+                {p.variant === "portrait" ? null : <div className="caption">{p.hint ?? (prof.pdf ? "صورة أو PDF — حتى 8 ميجا. الصور تُضغط تلقائياً." : "صورة JPG أو PNG — تُضغط تلقائياً.")}</div>}
               </>
             )}
             {st.s === "error" ? <div className="nk-error" role="alert">{st.msg}</div> : null}
