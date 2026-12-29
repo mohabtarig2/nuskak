@@ -1342,3 +1342,127 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .fr-fares td { padding: 4px 6px; }
 .fr-fares tr.is-off { opacity: .55; }
 @media (max-width: 1100px) { .fr-fare-row, .fr-fare-row.is-new { grid-template-columns: 1fr 1fr; } }
+
+/* ══ قوائم الاختيار والتقويم والأعلام (بدل عناصر المتصفح البدائية) ══ */
+.nk-flag { display: inline-block; width: 22px; height: 16px; border-radius: 3px; object-fit: cover; flex: none; box-shadow: 0 0 0 1px rgba(20, 35, 28, .12); vertical-align: middle; }
+.nk-combo-list li { align-items: center; }
+.nk-combo-list li > span:not(.caption) { flex: 1; }
+.nk-combo-list li .caption { white-space: nowrap; }
+.nk-combo-list { animation: nk-pop .12s ease-out; }
+@keyframes nk-pop { from { opacity: 0; transform: translateY(-4px); } }
+.nk-combo.is-plain .nk-input { cursor: pointer; caret-color: transparent; user-select: none; background: var(--surface-field, #fff); }
+.nk-combo.is-open .nk-input { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+.nk-combo-flag { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); display: flex; pointer-events: none; z-index: 1; }
+.nk-combo.has-flag .nk-input { padding-inline-start: 44px; }
+.nk-combo.has-flag .nk-combo-flag + .nk-input { padding-inline-start: 44px; }
+.nk-combo-chev { top: 50%; margin-top: -9px; }
+/* رمز الدولة في الجوال: القائمة أعرض من الخانة عشان اسم الدولة */
+.nk-phone .nk-phone-cc { width: 130px; }
+.nk-phone .nk-phone-cc .nk-input { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; }
+.nk-phone .nk-phone-cc .nk-combo-list { inset-inline-end: auto; min-width: 250px; direction: rtl; }
+.nk-phone .nk-phone-cc .nk-combo-list .caption { order: -1; }
+
+/* زر التاريخ والتقويم */
+.nk-dp { flex: initial; width: 100%; }
+.nk-dp .nk-drp-btn { width: 100%; min-width: 0; }
+.nk-dp .nk-drp-btn:disabled { cursor: not-allowed; opacity: .7; }
+.nk-dp .nk-drp-btn.is-bad { border-color: var(--danger); }
+.nk-dp-ph { color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nk-dp .nk-drp-v { overflow: hidden; text-overflow: ellipsis; }
+.nk-dp-x { margin-inline-start: auto; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-muted); }
+.nk-dp-x:hover { background: var(--surface); color: var(--ink); }
+.nk-dp-req { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; bottom: 0; inset-inline-start: 20px; }
+.nk-dp-cal { width: 316px; }
+.nk-dp-ym { display: flex; gap: 6px; }
+.nk-dp-sel .nk-input { height: 34px; font-weight: 700; padding-inline: 10px 30px; border-color: transparent; background: var(--surface); }
+.nk-dp-sel .nk-combo-chev { inset-inline-end: 8px; }
+.nk-dp-sel { width: 112px; }
+.nk-dp-sel.is-year { width: 92px; }
+.nk-dp-sel .nk-combo-list { max-height: 220px; min-width: 120px; }
+.nk-drp-day:disabled { color: var(--ink-muted); opacity: .35; cursor: default; background: transparent; }
+.nk-drp-day.is-mark:not(.is-edge) { position: relative; font-weight: 700; color: var(--gold-text); }
+.nk-drp-day.is-mark:not(.is-edge)::after { content: ""; position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--gold); }
+.nk-dp-inline .nk-drp-day.is-mark { background: var(--ink); color: #fff; }
+.nk-dp-inline .nk-drp-day.is-mark::after { display: none; }
+.nk-dp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; flex-wrap: wrap; }
+.nk-dp-link { border: 0; background: transparent; font: inherit; font-weight: 700; color: var(--gold-text); cursor: pointer; padding: 6px 8px; border-radius: 8px; }
+.nk-dp-link:hover { background: var(--surface); }
+.nk-dp-link.is-mut { color: var(--ink-muted); }
+.nk-dp-time { display: flex; align-items: center; gap: 6px; }
+.nk-dp-time .nk-dp-sel { width: 112px; }
+
+/* خانات يوم/شهر/سنة: زر التقويم جنبها */
+.nk-date-wrap { position: relative; }
+.nk-date-cal { flex: none; width: 44px; height: 44px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface-field, #fff); color: var(--ink-muted); display: grid; place-items: center; cursor: pointer; }
+.nk-date-cal:hover, .nk-date-cal[aria-expanded="true"] { color: var(--gold-text); border-color: var(--gold); }
+.nk-date-cal:disabled { cursor: not-allowed; opacity: .6; }
+.nk-date.is-compact .nk-date-cal { width: 38px; height: 38px; }
+.nk-date-pop { inset-inline-start: auto; inset-inline-end: 0; top: calc(100% - 12px); }
+
+/* بحث البواخر */
+.fr-sf { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; flex: 1; min-width: 170px; color: #14231C; }
+.fr-sf .nk-input { height: 42px; border-radius: 10px; border-color: #D9CDB6; font-weight: 500; }
+.fr-sf .nk-drp-btn { height: 42px; }
+
+/* تواريخ الرحلات في الإدارة */
+.fr-days { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.fr-days-cal { border: 1px solid var(--line); border-radius: 16px; background: var(--paper, #FBF7EF); }
+.fr-days-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fr-dchip { color: var(--ink); border: 1px solid var(--line-strong); background: var(--surface-field, #fff); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.fr-dchip:hover { border-color: var(--danger); color: var(--danger); }
+@media (max-width: 560px) { .nk-dp-cal { width: auto; } .nk-date-pop { inset-inline-end: -8px; } }
+
+/* ══ الجواز والصورة: مراجعة البيانات المقروءة (تصميم المقارنة) ══ */
+.nk-pp-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+.nk-pp-head h2 { margin: 0 0 4px; }
+.nk-pp-head .caption { margin: 0; max-width: 62ch; }
+.nk-read-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+.nk-read-badges span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: var(--radius-pill); font-size: 13px; font-weight: 700; }
+.nk-read-badges .is-ok { background: var(--success-soft); color: var(--success); }
+.nk-read-badges .is-warn { background: var(--warning-soft); color: var(--warning); }
+.nk-side-card { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-raised); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); box-shadow: 0 1px 2px rgba(20, 35, 28, .05); }
+.nk-photo-card { padding: var(--space-3) var(--space-4); }
+
+.nk-ocr-card { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.nk-ocr-card header { display: flex; align-items: center; gap: 8px; }
+.nk-ocr-card header svg { color: var(--success); flex: none; }
+.nk-ocr-card h3 { font-size: 16px; margin: 0; }
+.nk-ocr-n { margin-inline-start: auto; border: 1px solid var(--line); background: var(--surface-raised); border-radius: var(--radius-pill); padding: 2px 10px; font-size: 12px; font-weight: 700; }
+.nk-ocr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.nk-ocr-chips span { border: 1px solid var(--line); background: var(--surface-raised); border-radius: var(--radius-pill); padding: 3px 10px; font-size: 12.5px; font-weight: 600; }
+.nk-ocr-chips span.is-warn { background: var(--warning-soft); border-color: transparent; color: var(--warning); }
+.nk-ocr-notes { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: var(--space-3); }
+.nk-ocr-notes p { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 13.5px; line-height: 1.7; }
+.nk-ocr-notes svg { flex: none; margin-top: 2px; color: var(--gold-text); }
+.nk-ocr-notes svg.is-warn { color: var(--warning); }
+
+.nk-rv-tabs { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); }
+.nk-rv-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; background: transparent; padding: 9px 12px; border-radius: calc(var(--radius-md) - 4px); font: inherit; font-weight: 700; color: var(--ink-muted); cursor: pointer; }
+.nk-rv-tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
+.nk-rv-tabs button:disabled { opacity: .5; cursor: default; }
+.nk-rv-tabs button span { font-size: 12px; padding: 1px 8px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, .2); }
+.nk-rv-tabs button span.is-warn { background: var(--warning-soft); color: var(--warning); }
+.nk-rv-group { border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4) var(--space-6) var(--space-6); background: var(--surface-raised); }
+.nk-rv-gh { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-bottom: var(--space-3); margin-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+.nk-rv-gh h3 { margin: 0; font-size: 18px; }
+.nk-rv-gh .caption { margin: 0; }
+/* تبويب «تحتاج مراجعة»: نخفي الحقول السليمة والمجموعات الفاضية */
+.nk-rv.only-attention .nk-rv-group .nk-field:not(.is-unsure):not(.is-todo):not(:has(.nk-date-msg.is-warn)) { display: none; }
+.nk-rv.only-attention .nk-rv-group:not(:has(.is-unsure, .is-todo, .nk-date-msg.is-warn)) { display: none; }
+
+/* حقل مقروء: شارة «من الجواز» خضراء، والناقص «أكمل يدوياً» */
+.nk-field.is-ocr .nk-label::after { content: "✓ من الجواز"; color: var(--success); background: var(--success-soft); }
+.nk-field.is-ocr .nk-input { border-color: var(--line-strong); background-color: var(--surface); }
+.nk-field.is-unsure .nk-label::after { content: "⚠ راجع مع الصورة"; color: var(--warning); background: var(--warning-soft); }
+.nk-field.is-todo { padding: 10px 12px; margin: -10px -12px; border-radius: var(--radius-md); background: var(--gold-soft); outline: 1px dashed var(--gold); }
+.nk-field.is-todo .nk-label::after { content: "✎ أكمل يدوياً"; margin-inline-start: 8px; font-size: 11px; font-weight: 700; color: var(--gold-text); background: var(--surface-raised); border: 1px solid var(--gold); border-radius: var(--radius-pill); padding: 1px 8px; white-space: nowrap; }
+.nk-pdate-src.is-mrz { background: var(--success-soft); color: var(--success); }
+.nk-pdate:has(.nk-date-msg.is-warn) { padding: 12px; margin: -12px; border-radius: var(--radius-md); background: var(--warning-soft); outline: 1px solid var(--warning); }
+
+.nk-rv-confirm { display: flex; align-items: center; gap: 10px; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-raised); font-weight: 700; cursor: pointer; }
+.nk-rv-confirm input { width: 20px; height: 20px; accent-color: var(--ink); flex: none; }
+.nk-rv-confirm:has(input:checked) { border-color: var(--success); background: var(--success-soft); }
+@media (max-width: 700px) { .nk-rv-group { padding: var(--space-4); } .nk-rv-tabs button { font-size: 13px; padding: 8px; } }
+.nk-rv { min-width: 0; }
+.nk-rv .grid.g2 { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--space-4) var(--space-6); }
+.nk-rv .grid.g2 > .span-all { grid-column: 1 / -1; }

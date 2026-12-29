@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { CalendarDays } from "lucide-react";
+import { CalendarPanel } from "./date-picker";
 
 /* ─────────────────────────────────────────────
  * تاريخ بثلاث خانات: يوم / شهر / سنة — أسهل من منتقي التاريخ وبنفس ترتيب الجواز
@@ -61,6 +63,15 @@ export function DateParts(p: {
   const refs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
   const hidden = useRef<HTMLInputElement>(null);
   const [touched, setTouched] = useState(!!p.defaultValue);
+  const [cal, setCal] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!cal) return;
+    const out = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setCal(false); };
+    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") setCal(false); };
+    document.addEventListener("mousedown", out); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", esc); };
+  }, [cal]);
   const r = judge(v.d, v.m, v.y, p.check);
 
   // تعبئة من الخارج (قراءة الجواز): الحقل المخفي يُضبط ثم يُطلق nk:set
@@ -113,7 +124,7 @@ export function DateParts(p: {
   const boxes: [0 | 1 | 2, string, string, string][] = [[0, v.d, "يوم", "DD"], [1, v.m, "شهر", "MM"], [2, v.y, "سنة", "YYYY"]];
 
   return (
-    <div className="nk-date-wrap">
+    <div className="nk-date-wrap" ref={wrap}>
       <input ref={hidden} type="hidden" name={p.name} value={r.iso} />
       <div className={`nk-date${bad ? " is-bad" : ""}${p.disabled ? " is-disabled" : ""}${p.compact ? " is-compact" : ""}`} dir="ltr" role="group" aria-describedby={p.describedBy}>
         {boxes.map(([i, val, ar, ph]) => (
@@ -131,7 +142,16 @@ export function DateParts(p: {
             <span className="nk-date-cap" aria-hidden>{ar}</span>
           </span>
         ))}
+        <button type="button" className="nk-date-cal" aria-label="اختر من التقويم" aria-expanded={cal} disabled={p.disabled} onClick={() => setCal((o) => !o)}>
+          <CalendarDays size={18} aria-hidden />
+        </button>
       </div>
+      {cal ? (
+        <div className="nk-drp-pop nk-date-pop" role="dialog" aria-label="اختر التاريخ">
+          <CalendarPanel value={r.iso} max={p.check === "birth" || p.check === "issue" ? new Date().toISOString().slice(0, 10) : undefined}
+            onPick={(iso) => { setV(split(iso)); setTouched(true); setCal(false); }} />
+        </div>
+      ) : null}
       {show && r.error ? <div className="nk-date-msg is-error" role="alert">{r.error}</div> : null}
       {show && !r.error && r.warn ? <div className="nk-date-msg is-warn" role="status">{r.warn}</div> : null}
       {show && !r.error && !r.warn && r.ok ? <div className="nk-date-msg is-ok">{r.ok}</div> : null}

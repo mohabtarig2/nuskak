@@ -46,7 +46,7 @@ export default async function SupplierPrices({ searchParams }: { searchParams: P
         {!mine.length ? <p className="caption">ما في خدمة مفعّلة لحسابك حالياً. تواصل مع زائرون.</p> : (
         <form action={supplierPriceAction} className="grid g3" style={{ alignItems: "end" }}>
           {both ? <Field label="الخدمة" name="service" required options={mine.map((k) => ({ value: k, label: SERVICES[k].label }))} /> : <input type="hidden" name="service" value={mine[0]} />}
-          <Field label="الجنسية" name="nationality" search required options={nats.map((n) => ({ value: n.code, label: `${n.nameAr} (${n.code})` }))} />
+          <Field label="الجنسية" name="nationality" search required options={nats.map((n) => ({ value: n.code, label: `${n.nameAr} (${n.code})`, flag: n.code.toLowerCase() }))} />
           <Field label="السعر (SAR)" name="amount" type="number" step="0.01" min="0.01" required />
           <Field label="يسري من" name="effectiveFrom" type="date" defaultValue={isoDate(now)} min={isoDate(now)} />
           <div><Submit confirm="تحفظ السعر؟ يُطبَّق على الطلبات الجديدة من تاريخ السريان.">احفظ السعر</Submit></div>

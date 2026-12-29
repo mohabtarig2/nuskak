@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { money } from "@/lib/ferry";
+import { SearchSelect } from "../search-select";
+import { DatePicker } from "../date-picker";
 
 export type CalSailing = { id: string; day: string; shipId: string; ship: string; from: string; to: string; open: boolean; note: string; fromPrice: number | null };
 const WEEK = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
@@ -27,6 +29,7 @@ export function FerryCalendar({ sailings, ships, bookBase, loginFirst }: { saili
   const color = (id: string) => COLORS[Math.max(0, ships.findIndex((s) => s.id === id)) % COLORS.length];
   const shown = sailings.filter((s) => (!ship || s.shipId === ship) && (!route || `${s.from} ← ${s.to}` === route));
   const byDay = useMemo(() => { const m = new Map<string, CalSailing[]>(); for (const s of shown) m.set(s.day, [...(m.get(s.day) ?? []), s]); return m; }, [shown]);
+  const sailDays = useMemo(() => new Set(shown.map((s) => s.day)), [shown]);
   const href = (id: string) => (loginFirst ? `/api/auth/google?next=${encodeURIComponent(`${bookBase}${id}`)}` : `${bookBase}${id}`);
 
   // البحث بتاريخ: يفتح شهره، ولو اليوم ما فيهو رحلة يعرض أقرب رحلة بعده
@@ -46,21 +49,17 @@ export function FerryCalendar({ sailings, ships, bookBase, loginFirst }: { saili
   return (
     <div className="fr-cal">
       <div className="fr-search" role="search">
-        <label><span>العبّارة</span>
-          <select value={ship} onChange={(e) => { setShip(e.target.value); setPicked(""); }}>
-            <option value="">كل العبّارات</option>
-            {ships.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </label>
+        <div className="fr-sf"><span>العبّارة</span>
+          <SearchSelect ariaLabel="العبّارة" searchable={false} value={ship} onChange={(v) => { setShip(v); setPicked(""); }}
+            options={[{ value: "", label: "كل العبّارات" }, ...ships.map((s) => ({ value: s.id, label: s.name }))]} />
+        </div>
         {routes.length > 1 ? (
-          <label><span>الخط</span>
-            <select value={route} onChange={(e) => { setRoute(e.target.value); setPicked(""); }}>
-              <option value="">كل الخطوط</option>
-              {routes.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
-          </label>
+          <div className="fr-sf"><span>الخط</span>
+            <SearchSelect ariaLabel="الخط" searchable={false} value={route} onChange={(v) => { setRoute(v); setPicked(""); }}
+              options={[{ value: "", label: "كل الخطوط" }, ...routes.map((r) => ({ value: r, label: r }))]} />
+          </div>
         ) : null}
-        <label><span>التاريخ</span><input type="date" value={picked} min={first} onChange={(e) => goDate(e.target.value)} /></label>
+        <div className="fr-sf"><span>التاريخ</span><DatePicker value={picked} min={first} clearable placeholder="أي تاريخ" marked={sailDays} onChange={goDate} /></div>
         <span className="fr-search-ico" aria-hidden><Search size={18} /></span>
       </div>
 

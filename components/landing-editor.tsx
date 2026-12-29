@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { SearchSelect } from "./search-select";
 import { ArrowDown, ArrowUp, ExternalLink, Eye, EyeOff, Monitor, Plus, Smartphone, Trash2 } from "lucide-react";
 import { askConfirm } from "./confirm-dialog";
 import { Notice } from "./ui";
@@ -74,12 +75,8 @@ function ButtonFields({ b, onChange, sections, whatsapp }: { b: LandingButton; o
       <Text label="نص الزر" value={b.label} max={60} onChange={(label) => onChange({ ...b, label })} />
       <div className="nk-field">
         <label className="nk-label" htmlFor={id}>يفتح</label>
-        <select id={id} className="nk-input" value={other ? "other" : b.href} onChange={(e) => { const v = e.target.value; setCustom(v === "other"); onChange({ ...b, href: v === "other" ? "" : v }); }}>
-          <option value="">اختر</option>
-          {PAGES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          {anchors.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          <option value="other">رابط آخر…</option>
-        </select>
+        <SearchSelect id={id} value={other ? "other" : b.href} onChange={(v) => { setCustom(v === "other"); onChange({ ...b, href: v === "other" ? "" : v }); }}
+          options={[{ value: "", label: "اختر" }, ...PAGES, ...anchors, { value: "other", label: "رابط آخر…" }]} />
         {b.href === WA && !whatsapp ? <div className="nk-hint">الزر ما حيظهر قبل ما تكتب رقم الواتساب في «عام».</div> : null}
       </div>
       {other ? <div className="span-all"><Text label="الرابط" ltr max={500} value={b.href} placeholder="https://" onChange={(href) => onChange({ ...b, href })} hint={b.href && !cleanHref(b.href) ? <b className="nk-err-text">الرابط غير صحيح. مثال: https://example.com</b> : undefined} /></div> : null}

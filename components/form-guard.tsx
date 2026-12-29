@@ -38,7 +38,7 @@ export function FormGuard({ storeKey }: { storeKey: string }) {
     if (!form) return;
     const key = `nk-form:${storeKey}`;
     const fields = () => Array.from(form.elements).filter((e): e is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement =>
-      (e instanceof HTMLInputElement && !["hidden", "file", "submit", "button", "password"].includes(e.type)) || e instanceof HTMLTextAreaElement || e instanceof HTMLSelectElement);
+      (e instanceof HTMLInputElement && (!["hidden", "file", "submit", "button", "password"].includes(e.type) || (e.type === "hidden" && "restore" in e.dataset))) || e instanceof HTMLTextAreaElement || e instanceof HTMLSelectElement);
 
     const show = (el: HTMLInputElement, msg: string | null) => {
       el.setCustomValidity(msg ?? "");
@@ -76,6 +76,7 @@ export function FormGuard({ storeKey }: { storeKey: string }) {
             el.value = saved.v[el.name];
             el.dispatchEvent(new Event("input", { bubbles: true }));
             el.dispatchEvent(new Event("change", { bubbles: true }));
+            el.dispatchEvent(new Event("nk:set"));
           }
         }
       }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SearchSelect } from "@/components/search-select";
 import { Check, Circle } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
@@ -75,10 +76,8 @@ export default async function Activity({ searchParams }: { searchParams: Promise
 
       <form className="row" role="search">
         {t ? <input type="hidden" name="t" value={t} /> : null}
-        <select className="nk-input" name="account" defaultValue={account} style={{ maxWidth: 320 }} aria-label="الوكالة">
-          <option value="">كل الوكالات</option>
-          {agencies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
+        <SearchSelect name="account" defaultValue={account ?? ""} style={{ flex: "0 1 320px" }} ariaLabel="الوكالة" autoSubmit
+          options={[{ value: "", label: "كل الوكالات" }, ...agencies.map((a) => ({ value: a.id, label: a.name }))]} />
         <button className="nk-btn nk-btn-secondary">اعرض</button>
         {account ? <Link href={qs({ account: "" })} className="nk-btn nk-btn-ghost">إلغاء الفلتر</Link> : null}
       </form>

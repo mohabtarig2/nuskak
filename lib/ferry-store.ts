@@ -3,7 +3,7 @@ import { Prisma, type FerryCategory } from "@prisma/client";
 import { randomInt } from "crypto";
 import { db } from "./db";
 import { RuleError } from "./requests";
-import { CURS, dayKey, fareIn, isCur, type Cur, type FareView, type Rates } from "./ferry";
+import { CURS, dayKey, dayLabel, fareIn, fmt, isCur, type Cur, type FareView, type Rates } from "./ferry";
 
 type Tx = Prisma.TransactionClient | typeof db;
 export type Audience = "agency" | "public";
@@ -102,4 +102,24 @@ export async function calendarData(aud: Audience) {
     ships,
     sailings: rows.map((r) => ({ id: r.id, day: dayKey(r.departAt), shipId: r.shipId, ship: r.ship.name, from: r.fromPort, to: r.toPort, open: sailingBookable(r), note: r.note || r.ship.note, fromPrice: minOf(r.shipId) })),
   };
+}
+
+/** بطاقات البواخر في الصفحة الرئيسية: كل عبّارة بأقرب رحلاتها وأقل سعر معروض للمعتمر (لو في) */
+export async function featuredFerries(): Promise<import("./landing").FerryCard[]> {
+  const [rows, fares] = await Promise.all([upcomingSailings({ openOnly: true, days: 60 }), db.ferryFare.findMany({ where: { active: true }, select: { shipId: true, klass: true, category: true, publicSdg: true } })]);
+  const byShip = new Map<string, typeof rows>();
+  for (const r of rows) if (sailingBookable(r)) byShip.set(r.shipId, [...(byShip.get(r.shipId) ?? []), r]);
+  return [...byShip.values()].slice(0, 6).map((list) => {
+    const s = list[0].ship;
+    const mine = fares.filter((f) => f.shipId === s.id);
+    const pub = mine.filter((f) => f.category === "ADULT" && f.publicSdg !== null).map((f) => Number(f.publicSdg));
+    return {
+      name: s.name, operator: s.operator, note: s.note,
+      route: `${list[0].fromPort} ← ${list[0].toPort}`,
+      dates: list.slice(0, 4).map((r) => dayLabel(r.departAt)),
+      more: Math.max(0, list.length - 4),
+      klasses: [...new Set(mine.map((f) => f.klass))],
+      price: pub.length ? `${fmt(Math.min(...pub))} جنيه` : null,
+    };
+  });
 }

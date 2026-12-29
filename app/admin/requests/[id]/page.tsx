@@ -140,7 +140,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
             {r.gift ? <>تقدر ترسلها بنفسك. مدفوعة بالإهداء {giftNo(r.gift.number)}، وما بيتخصم شي من رصيد {r.account.name}.</> : <>تقدر ترسلها بنفسك: يُثبَّت سعر {r.account.name} ويُخصم من رصيده (لو ما كفى، يبقى بانتظار الشحن).</>}
             <form action={adminSubmitDraftAction} className="row" style={{ marginTop: 8, gap: 8 }}>
               <input type="hidden" name="id" value={r.id} />
-              <select className="nk-input" name="currency" defaultValue={r.currency ?? "SAR"} style={{ maxWidth: 120 }} aria-label="العملة"><option>SAR</option><option>AED</option></select>
+              <SearchSelect name="currency" defaultValue={r.currency ?? "SAR"} style={{ width: 130 }} ariaLabel="العملة" searchable={false} options={[{ value: "SAR", label: "ريال SAR" }, { value: "AED", label: "درهم AED" }]} />
               <Submit size="sm" confirm={r.giftId ? "ترسل الطلب؟" : `ترسل الطلب ويُخصم من رصيد ${r.account.name}؟`}>أرسل الطلب</Submit>
             </form>
           </Notice>
@@ -273,12 +273,12 @@ export default async function AdminRequest({ params, searchParams }: { params: P
               <div className="grid g2">
                 <Field label="الاسم الكامل (كما في الجواز)" name="fullName" defaultValue={r.fullName} ltr flag={r.returnedFields.includes("fullName")} />
                 <Field label="رقم الجواز" name="passportNo" defaultValue={r.passportNo} ltr />
-                <Field label="تاريخ الميلاد" name="birthDate" type="date" defaultValue={isoDate(r.birthDate)} />
+                <Field label="تاريخ الميلاد" name="birthDate" type="date" parts defaultValue={isoDate(r.birthDate)} />
                 <Field label="الجنس" name="gender" defaultValue={r.gender} options={[{ value: "M", label: "ذكر" }, { value: "F", label: "أنثى" }]} />
                 <Field label="مكان الميلاد" name="birthPlace" defaultValue={r.birthPlace} />
                 <Field label="جهة الإصدار" name="issuer" defaultValue={r.issuer} />
-                <Field label="تاريخ إصدار الجواز" name="passportIssuedAt" type="date" defaultValue={isoDate(r.passportIssuedAt)} />
-                <Field label="تاريخ انتهاء الجواز" name="passportExpiry" type="date" defaultValue={isoDate(r.passportExpiry)} />
+                <Field label="تاريخ إصدار الجواز" name="passportIssuedAt" type="date" parts defaultValue={isoDate(r.passportIssuedAt)} />
+                <Field label="تاريخ انتهاء الجواز" name="passportExpiry" type="date" parts defaultValue={isoDate(r.passportExpiry)} />
                 <Field label="المهنة" name="occupation" defaultValue={r.occupation} />
                 <Field label="الحالة الاجتماعية" name="maritalStatus" defaultValue={r.maritalStatus} />
                 <Field label="البريد" name="email" defaultValue={r.email} ltr />
@@ -288,7 +288,7 @@ export default async function AdminRequest({ params, searchParams }: { params: P
                 {r.service === "AE" ? (
                   <>
                     <Field label="رقم الهوية الإماراتية" name="eidNo" defaultValue={r.eidNo ? fmtEid(r.eidNo) : null} ltr placeholder="784-XXXX-XXXXXXX-X" />
-                    <Field label="انتهاء الهوية / الإقامة" name="eidExpiry" type="date" defaultValue={isoDate(r.eidExpiry)} />
+                    <Field label="انتهاء الهوية / الإقامة" name="eidExpiry" type="date" parts defaultValue={isoDate(r.eidExpiry)} />
                     <Field label="الإمارة" name="emirate" defaultValue={r.emirate} options={EMIRATES} placeholder="اختر الإمارة" />
                     {AE_FILES.map((f) => <FileDrop key={f.key} name={f.key} kind="doc" label={r[f.key] ? `استبدل ${f.label}` : f.label} compact />)}
                   </>

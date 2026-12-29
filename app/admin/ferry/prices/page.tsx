@@ -1,4 +1,5 @@
 import { requireAdmin } from "@/lib/auth";
+import { SearchSelect } from "@/components/search-select";
 import { db } from "@/lib/db";
 import { CATEGORIES, CUR_LABEL, CURS, fmt, stamp } from "@/lib/ferry";
 import { currentRates, ferryCfg } from "@/lib/ferry-store";
@@ -40,7 +41,7 @@ export default async function FerryPrices({ searchParams }: { searchParams: Prom
               <div className="nk-field"><label className="nk-label">الشركة</label><input className="nk-input" name="operator" defaultValue={s.operator} /></div>
               <div className="nk-field"><label className="nk-label">ملاحظة تظهر للناس</label><input className="nk-input" name="note" defaultValue={s.note} /></div>
               <div className="nk-field"><label className="nk-label">الترتيب</label><input className="nk-input" name="sort" type="number" defaultValue={s.sort} /></div>
-              <div className="nk-field"><label className="nk-label">الحالة</label><select className="nk-input" name="active" defaultValue={s.active ? "1" : "0"}><option value="1">شغّالة</option><option value="0">موقوفة</option></select></div>
+              <div className="nk-field"><label className="nk-label">الحالة</label><SearchSelect name="active" ariaLabel="الحالة" searchable={false} defaultValue={s.active ? "1" : "0"} options={[{ value: "1", label: "شغّالة" }, { value: "0", label: "موقوفة" }]} /></div>
               <div className="nk-field" style={{ alignSelf: "end" }}><button className="nk-btn nk-btn-secondary">احفظ العبّارة</button></div>
             </form>
             <div className="tbl-wrap"><table className="tbl fr-fares">
@@ -52,13 +53,13 @@ export default async function FerryPrices({ searchParams }: { searchParams: Prom
                       <form action={saveFareAction} className="fr-fare-row">
                         <input type="hidden" name="id" value={f.id} /><input type="hidden" name="shipId" value={s.id} />
                         <input className="nk-input" name="klass" defaultValue={f.klass} required aria-label="الدرجة" />
-                        <select className="nk-input" name="category" defaultValue={f.category} aria-label="الفئة">{CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
+                        <SearchSelect name="category" ariaLabel="الفئة" searchable={false} defaultValue={f.category} options={CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
                         <input className="nk-input" name="sdg" dir="ltr" defaultValue={fmt(Number(f.sdg))} required aria-label="سعر الوكيل" />
                         <input className="nk-input" name="publicSdg" dir="ltr" defaultValue={f.publicSdg ? fmt(Number(f.publicSdg)) : ""} placeholder="ما معروض" aria-label="سعر المعتمر" />
                         <input className="nk-input" name="manualSar" dir="ltr" defaultValue={n(f.manualSar) ?? ""} placeholder="تلقائي" aria-label="يدوي ريال" />
                         <input className="nk-input" name="manualAed" dir="ltr" defaultValue={n(f.manualAed) ?? ""} placeholder="تلقائي" aria-label="يدوي درهم" />
                         <span className="fr-auto">{f.manualSar ? `${fmt(Number(f.manualSar))} يدوي` : rates.SAR ? fmt(Math.round(Number(f.sdg) / rates.SAR.rate)) : "—"}</span>
-                        <select className="nk-input" name="active" defaultValue={f.active ? "1" : "0"} aria-label="الحالة"><option value="1">ظاهر</option><option value="0">مخفي</option></select>
+                        <SearchSelect name="active" ariaLabel="الحالة" searchable={false} defaultValue={f.active ? "1" : "0"} options={[{ value: "1", label: "ظاهر" }, { value: "0", label: "مخفي" }]} />
                         <button className="nk-btn nk-btn-secondary nk-btn-sm">احفظ</button>
                         <button className="nk-btn nk-btn-ghost nk-btn-sm" formAction={deleteFareAction}>امسح</button>
                       </form>
@@ -69,7 +70,7 @@ export default async function FerryPrices({ searchParams }: { searchParams: Prom
                   <form action={saveFareAction} className="fr-fare-row is-new">
                     <input type="hidden" name="shipId" value={s.id} />
                     <input className="nk-input" name="klass" placeholder="الدرجة: بولمان، درجة أولى…" required aria-label="الدرجة" />
-                    <select className="nk-input" name="category" aria-label="الفئة">{CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
+                    <SearchSelect name="category" ariaLabel="الفئة" searchable={false} defaultValue="ADULT" options={CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
                     <input className="nk-input" name="sdg" dir="ltr" placeholder="2,280,000" required aria-label="سعر الوكيل" />
                     <input className="nk-input" name="publicSdg" dir="ltr" placeholder="سعر المعتمر" aria-label="سعر المعتمر" />
                     <input className="nk-input" name="manualSar" dir="ltr" placeholder="تلقائي" aria-label="يدوي ريال" />

@@ -33,7 +33,7 @@ export default async function Group({ params, searchParams }: { params: Promise<
           ) : <Empty>لا توجد أسعار. بدون سعر يتسعّر الوكلاء بالسعر الافتراضي.</Empty>}
           <form action={groupAction} className="grid g4" style={{ alignItems: "end" }}>
             <input type="hidden" name="op" value="price" /><input type="hidden" name="id" value={g.id} />
-            <Field label="الجنسية" name="nationality" search options={nats.map((n) => ({ value: n.code, label: n.nameAr }))} required />
+            <Field label="الجنسية" name="nationality" search options={nats.map((n) => ({ value: n.code, label: n.nameAr, flag: n.code.toLowerCase() }))} required />
             <Field label="العملة" name="currency" options={["SAR", "AED"]} defaultValue="SAR" />
             <Field label="السعر" name="amount" type="number" step="0.01" min="0" required />
             <Field label="يسري من" name="effectiveFrom" type="date" defaultValue={isoDate(new Date())} />

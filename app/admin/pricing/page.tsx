@@ -44,7 +44,7 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
     db.purchasePrice.findMany({ orderBy: { effectiveFrom: "desc" }, take: 200, include: { supplier: true } }),
     underpricedAlerts(),
   ]);
-  const natOpts = nats.map((n) => ({ value: n.code, label: `${n.nameAr} (${n.code})` }));
+  const natOpts = nats.map((n) => ({ value: n.code, label: `${n.nameAr} (${n.code})`, flag: n.code.toLowerCase() }));
   const now = new Date();
   return (
     <>

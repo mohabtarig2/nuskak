@@ -5,7 +5,7 @@
  */
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { cleanLanding, withGift, withGuide, withTools, withTrips } from "../lib/landing";
+import { cleanLanding, withFerry, withGift, withGuide, withTools, withTrips } from "../lib/landing";
 import { STARTER_ARTICLES, STARTER_ARTICLES_2, STARTER_ARTICLES_3 } from "../lib/starter-articles";
 import { DEFAULT_QUESTIONS } from "../lib/contests";
 
@@ -288,6 +288,14 @@ async function main() {
     const saved = await db.setting.findUnique({ where: { key: "landing" } });
     if (saved) await db.setting.update({ where: { key: "landing" }, data: { value: withTrips(cleanLanding(saved.value)) as never } });
     await db.setting.create({ data: { key: "oneoff.trips", value: true } });
+  }
+
+  // قسم تذاكر البواخر في الصفحة الرئيسية المحفوظة: مرة واحدة، ويظهر بس لو في رحلات
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.ferryHome" } }))) {
+    const saved = await db.setting.findUnique({ where: { key: "landing" } });
+    if (saved) await db.setting.update({ where: { key: "landing" }, data: { value: withFerry(cleanLanding(saved.value)) as never } });
+    await db.setting.create({ data: { key: "oneoff.ferryHome", value: true } });
+    console.log("✓ قسم البواخر في الصفحة الرئيسية");
   }
 
   // «أهدِ عمرة» بدل «تسجيل الدخول» أعلى الصفحة المحفوظة: مرة واحدة

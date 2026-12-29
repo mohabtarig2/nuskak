@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { saveRateAction } from "@/app/actions/ferry";
+import { DatePicker } from "../date-picker";
 import { BIG_CHANGE, catLabel, changeRatio, fmt, stamp } from "@/lib/ferry";
 
 export type RateFare = { id: string; ship: string; klass: string; category: string; sdg: number; publicSdg: number | null; manualSar: number | null; manualAed: number | null };
@@ -38,7 +39,7 @@ export function FerryRateCard({ current, fares }: { current: { SAR?: { rate: num
         <div className="grid g3">
           <div className="nk-field"><label className="nk-label" htmlFor="r-sar">1 ريال = كم جنيه</label><input id="r-sar" className="nk-input" name="sar" dir="ltr" inputMode="decimal" placeholder={oSar ? String(oSar) : "3200"} value={sar} onChange={(e) => { setSar(e.target.value); setPreview(false); setSure(false); }} /></div>
           <div className="nk-field"><label className="nk-label" htmlFor="r-aed">1 درهم = كم جنيه</label><input id="r-aed" className="nk-input" name="aed" dir="ltr" inputMode="decimal" placeholder={oAed ? String(oAed) : "870"} value={aed} onChange={(e) => { setAed(e.target.value); setPreview(false); setSure(false); }} /></div>
-          <div className="nk-field"><label className="nk-label" htmlFor="r-when">يسري من (فاضي = فوراً)</label><input id="r-when" className="nk-input" type="datetime-local" name="effectiveFrom" value={when} onChange={(e) => setWhen(e.target.value)} /><div className="caption">بتوقيت مكة</div></div>
+          <div className="nk-field"><label className="nk-label" htmlFor="r-when">يسري من (فاضي = فوراً)</label><DatePicker id="r-when" name="effectiveFrom" time clearable value={when} onChange={setWhen} min={new Date().toISOString().slice(0, 10)} placeholder="فوراً" /><div className="caption">بتوقيت مكة</div></div>
         </div>
         {preview ? (
           <div className="stack-6">

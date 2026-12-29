@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SearchSelect } from "@/components/search-select";
 import { SERVICE_KEYS, SERVICES } from "@/lib/services";
 import { getSettings, serviceOn } from "@/lib/settings";
 import { activeChannels, getIntegrations } from "@/lib/integrations";
@@ -48,7 +49,7 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
     db.nationality.findMany({ orderBy: { nameAr: "asc" } }),
     getSettings(),
   ]);
-  const natOpts = nats.map((n) => ({ value: n.code, label: `${n.nameAr} (${n.code})${n.enabled ? "" : " — غير مفعّلة"}` }));
+  const natOpts = nats.map((n) => ({ value: n.code, label: `${n.nameAr} (${n.code})${n.enabled ? "" : " — غير مفعّلة"}`, flag: n.code.toLowerCase() }));
   const memberOf = new Set(a.groups.map((g) => g.groupId));
   const kindLabel = supplier ? "مورّد" : a.kind === "PILGRIM" ? "معتمر" : a.agencyType === "COMPANY" ? "وكيل — شركة" : "وكيل — فري لانسر";
   const owed = supplier ? -(bal.find((b) => b.currency === "SAR")?.amount ?? 0) : 0;
@@ -184,9 +185,8 @@ export default async function AccountPage({ params, searchParams }: { params: Pr
               {allGroups.some((g) => !memberOf.has(g.id)) ? (
                 <form action={accountAction} className="row">
                   <Op id={a.id} op="group_add" back={back} />
-                  <select className="nk-input" name="groupId" required aria-label="القروب" style={{ flex: 1 }}>
-                    {allGroups.filter((g) => !memberOf.has(g.id)).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                  </select>
+                  <SearchSelect name="groupId" required ariaLabel="القروب" style={{ flex: 1 }} placeholder="اختر القروب"
+                    options={allGroups.filter((g) => !memberOf.has(g.id)).map((g) => ({ value: g.id, label: g.name }))} />
                   <Submit variant="secondary" size="sm">أضف للقروب</Submit>
                 </form>
               ) : null}

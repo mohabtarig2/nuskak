@@ -1,5 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { SearchSelect } from "../search-select";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { bookFerryAction, saveFerryCurAction, type BookResult } from "@/app/actions/ferry";
 import { FileDrop } from "@/components/upload";
@@ -97,9 +98,8 @@ export function FerryBookForm(p: {
                 <div className="nk-field"><label className="nk-label" htmlFor={`n${x.key}`}>الاسم زي ما في الجواز <span className="nk-req">*</span></label>
                   <input id={`n${x.key}`} className="nk-input" name={`p${i}_name`} required value={x.name} onChange={(e) => set(x.key, { name: e.target.value })} autoComplete="off" /></div>
                 <div className="nk-field"><label className="nk-label" htmlFor={`c${x.key}`}>الفئة <span className="nk-req">*</span></label>
-                  <select id={`c${x.key}`} className="nk-input" name={`p${i}_cat`} value={x.category} onChange={(e) => { set(x.key, { category: e.target.value as FerryCategory }); setRes(null); }}>
-                    {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                  </select></div>
+                  <SearchSelect id={`c${x.key}`} name={`p${i}_cat`} searchable={false} value={x.category} options={CATEGORIES.map((c) => ({ value: c.value, label: c.label }))}
+                    onChange={(v) => { set(x.key, { category: v as FerryCategory }); setRes(null); }} /></div>
                 <div className="nk-field"><label className="nk-label" htmlFor={`p${x.key}`}>رقم الجواز <span className="nk-req">*</span></label>
                   <input id={`p${x.key}`} className="nk-input" dir="ltr" name={`p${i}_no`} required minLength={5} value={x.passportNo} onChange={(e) => set(x.key, { passportNo: e.target.value })} autoComplete="off" /></div>
               </div>

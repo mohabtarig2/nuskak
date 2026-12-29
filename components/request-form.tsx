@@ -8,6 +8,7 @@ import { MARITAL } from "@/lib/options";
 import { ContactFields } from "./contact-fields";
 import { FormGuard } from "./form-guard";
 import { PassportDates } from "./passport-dates";
+import { ReadBadges, ReviewConfirm, ReviewTabs } from "./ocr-review";
 import { AE_FILES, EMIRATES, SERVICES, fmtEid, type Service } from "@/lib/services";
 
 type Mode = "new" | "draft" | "returned";
@@ -55,28 +56,49 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
       <input type="hidden" name="service" value={service} />
       {ae ? <div className="nk-svc-banner"><b>{SERVICES.AE.label}</b><span className="caption">{SERVICES.AE.hint}. الإقامة لازم تكون سارية 3 أشهر على الأقل.</span></div> : null}
 
-      <section className="card">
-        <h2>الجواز والصورة</h2>
-        <p className="caption">ابدأ بصورة الجواز: نقرأ منها الاسم ورقم الجواز والتواريخ تلقائياً. قارن كل حقل بالصورة، واضغطها لتكبيرها.</p>
+      <section className="card nk-pp">
+        <header className="nk-pp-head">
+          <div>
+            <h2>الجواز والصورة</h2>
+            <p className="caption">ابدأ بصورة الجواز: نقرأ منها الاسم ورقم الجواز والتواريخ تلقائياً. قارن كل حقل بالصورة، واضغطها لتكبيرها.</p>
+          </div>
+          <ReadBadges />
+        </header>
         <div className="nk-compare">
-        {/* الرفع في مكان عارض الجواز نفسه، والصورة الشخصية بمقاس صورة جواز فوقه: صفحة أقصر */}
+        {/* الجواز وملخص القراءة ثابتين جنب الحقول للمقارنة، والصورة الشخصية تحتهم */}
         <aside className="nk-passport-side stack-6" aria-label="صورة الجواز والصورة الشخصية">
-          <FileDrop variant="portrait" name="photoFileId" kind="photo" label="الصورة الشخصية" required={!r?.photoFileId} disabled={dis("photoFileId")} flag={flag("photoFileId")}
-            existing={r?.photoFileId ? { id: r.photoFileId } : null} />
-          <PassportDrop variant="tall" name="passportFileId" label="صورة صفحة بيانات الجواز" required={!r?.passportFileId} disabled={dis("passportFileId")} flag={flag("passportFileId")}
-            existing={r?.passportFileId ? { id: r.passportFileId } : null} />
-          <PassportViewer bare initialId={r?.passportFileId} />
+          <div className="nk-side-card">
+            <PassportDrop variant="tall" name="passportFileId" label="صورة صفحة بيانات الجواز" required={!r?.passportFileId} disabled={dis("passportFileId")} flag={flag("passportFileId")}
+              existing={r?.passportFileId ? { id: r.passportFileId } : null} />
+            <PassportViewer bare initialId={r?.passportFileId} />
+          </div>
+          <div className="nk-side-card nk-photo-card">
+            <FileDrop variant="portrait" name="photoFileId" kind="photo" label="الصورة الشخصية" required={!r?.photoFileId} disabled={dis("photoFileId")} flag={flag("photoFileId")}
+              existing={r?.photoFileId ? { id: r.photoFileId } : null} />
+          </div>
         </aside>
-        <div className="grid g2">
-          <Field wide label="الاسم الكامل كما في الجواز" name="fullName" ltr star defaultValue={d("fullName")} disabled={dis("fullName")} flag={flag("fullName")} hint="بالأحرف اللاتينية، مطابق لسطر MRZ." autoComplete="off" />
-          <Field label="رقم الجواز" name="passportNo" ltr star defaultValue={d("passportNo")} disabled={dis("passportNo")} flag={flag("passportNo")} hint="أحرف وأرقام فقط." autoComplete="off" />
-          <Field label="الجنسية" name="nationality" star defaultValue={d("nationality") ?? enabled[0]?.code} disabled={mode === "returned"}
-            search options={enabled.map((n) => ({ value: n.code, label: n.nameAr, hint: n.code }))} />
-          <Field label="الجنس" name="gender" star defaultValue={d("gender")} disabled={dis("gender")} flag={flag("gender")} options={GENDERS} />
-          <Field label="مكان الميلاد" name="birthPlace" star defaultValue={d("birthPlace")} disabled={dis("birthPlace")} flag={flag("birthPlace")} />
-          <Field label="جهة الإصدار" name="issuer" star defaultValue={d("issuer")} disabled={dis("issuer")} flag={flag("issuer")} />
-          <PassportDates values={{ birthDate: d("birthDate"), passportIssuedAt: d("passportIssuedAt"), passportExpiry: d("passportExpiry") }}
-            sources={(r?.fieldSources ?? undefined) as Record<string, string> | undefined} editable={DATE_KEYS.filter(editable)} flagged={DATE_KEYS.filter(flag)} />
+        <div className="nk-rv stack-6">
+          <ReviewTabs total={9} />
+          <div className="nk-rv-group">
+            <div className="nk-rv-gh"><h3>بيانات الهوية والجواز</h3><span className="caption">البيانات الشخصية ومعلومات الإصدار</span></div>
+            <div className="grid g2">
+              <Field wide label="الاسم الكامل كما في الجواز" name="fullName" ltr star defaultValue={d("fullName")} disabled={dis("fullName")} flag={flag("fullName")} hint="بالأحرف اللاتينية، مطابق لسطر MRZ." autoComplete="off" />
+              <Field label="رقم الجواز" name="passportNo" ltr star defaultValue={d("passportNo")} disabled={dis("passportNo")} flag={flag("passportNo")} hint="أحرف وأرقام فقط." autoComplete="off" />
+              <Field label="الجنسية" name="nationality" star defaultValue={d("nationality") ?? enabled[0]?.code} disabled={mode === "returned"}
+                search options={enabled.map((n) => ({ value: n.code, label: n.nameAr, hint: n.code, flag: n.code.toLowerCase() }))} />
+              <Field label="الجنس" name="gender" star defaultValue={d("gender")} disabled={dis("gender")} flag={flag("gender")} options={GENDERS} />
+              <Field label="جهة الإصدار" name="issuer" star defaultValue={d("issuer")} disabled={dis("issuer")} flag={flag("issuer")} />
+              <Field wide label="مكان الميلاد" name="birthPlace" star defaultValue={d("birthPlace")} disabled={dis("birthPlace")} flag={flag("birthPlace")} placeholder="المدينة أو البلد كما في الجواز" hint="ما موجود في سطر MRZ، فاكتبه يدوياً." />
+            </div>
+          </div>
+          <div className="nk-rv-group">
+            <div className="nk-rv-gh"><h3>التواريخ والصلاحية</h3><span className="caption">الميلاد، الإصدار، والانتهاء</span></div>
+            <div className="grid g2">
+              <PassportDates values={{ birthDate: d("birthDate"), passportIssuedAt: d("passportIssuedAt"), passportExpiry: d("passportExpiry") }}
+                sources={(r?.fieldSources ?? undefined) as Record<string, string> | undefined} editable={DATE_KEYS.filter(editable)} flagged={DATE_KEYS.filter(flag)} />
+            </div>
+          </div>
+          <ReviewConfirm />
         </div>
         </div>
       </section>
@@ -113,7 +135,7 @@ export function RequestForm({ action, r, mode, nationalities, prices, agencyName
                   existing={r?.[f.key] ? { id: r[f.key] as string } : null} hint="صورة واضحة أو PDF." />
               ))}
               <Field label="رقم الهوية الإماراتية" name="eidNo" ltr star inputMode="numeric" defaultValue={r?.eidNo ? fmtEid(r.eidNo) : null} disabled={dis("eidNo")} flag={flag("eidNo")} placeholder="784-XXXX-XXXXXXX-X" hint="15 رقم يبدأ بـ 784." autoComplete="off" />
-              <Field label="تاريخ انتهاء الهوية / الإقامة" name="eidExpiry" type="date" star defaultValue={d("eidExpiry")} disabled={dis("eidExpiry")} flag={flag("eidExpiry")} hint="لازم تكون سارية 3 أشهر على الأقل من تاريخ التقديم." />
+              <Field label="تاريخ انتهاء الهوية / الإقامة" name="eidExpiry" type="date" parts star defaultValue={d("eidExpiry")} disabled={dis("eidExpiry")} flag={flag("eidExpiry")} hint="لازم تكون سارية 3 أشهر على الأقل من تاريخ التقديم." />
               <Field label="الإمارة" name="emirate" defaultValue={d("emirate")} disabled={dis("emirate")} flag={flag("emirate")} options={EMIRATES} placeholder="اختر الإمارة" />
             </div>
           </section>

@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { COUNTRY_CODES, matchCode } from "@/lib/phone";
+import { SearchSelect } from "./search-select";
+
+const CC_OPTIONS = COUNTRY_CODES.map((c) => ({ value: c.code, label: `+${c.code}`, hint: c.name, flag: c.iso }));
 
 const toLatin = (s: string) => s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
 
@@ -26,7 +29,6 @@ export function PhoneInput({ id, name, required, disabled, defaultValue, describ
   const [local, setLocal] = useState(init.local);
   const [touched, setTouched] = useState(!!defaultValue && !init.code);
   const num = useRef<HTMLInputElement>(null);
-  const sel = useRef<HTMLSelectElement>(null);
 
   const digits = local.replace(/\D/g, "").replace(/^0+/, "");
   const total = code.length + digits.length;
@@ -38,7 +40,6 @@ export function PhoneInput({ id, name, required, disabled, defaultValue, describ
 
   useEffect(() => {
     num.current?.setCustomValidity(digits && msg ? msg : !digits && required ? "اكتب رقم الهاتف." : "");
-    sel.current?.setCustomValidity(digits && !code ? "اختر رمز الدولة." : "");
   }, [msg, digits, code, required]);
 
   const onNumber = (raw: string) => {
@@ -56,11 +57,8 @@ export function PhoneInput({ id, name, required, disabled, defaultValue, describ
   return (
     <>
       <div className={`nk-phone${show || invalid ? " is-bad" : ""}`} dir="ltr">
-        <select ref={sel} className="nk-input nk-phone-cc" value={code} disabled={disabled} required={required || !!digits}
-          aria-label="رمز الدولة" onChange={(e) => { setCode(e.target.value); setTouched(true); }}>
-          <option value="">رمز الدولة</option>
-          {COUNTRY_CODES.map((c) => <option key={c.code + c.name} value={c.code}>{c.flag} +{c.code} {c.name}</option>)}
-        </select>
+        <SearchSelect className="nk-phone-cc" ariaLabel="رمز الدولة" placeholder="الدولة" options={CC_OPTIONS} value={code} disabled={disabled}
+          required={required || !!digits} onChange={(v) => { setCode(v); setTouched(true); }} />
         <input ref={num} id={id} className="nk-input ltr" type="tel" inputMode="tel" autoComplete="tel-national" dir="ltr" disabled={disabled}
           value={local} placeholder={code === "966" ? "5XXXXXXXX" : code === "249" ? "9XXXXXXXX" : "الرقم"}
           aria-describedby={describedBy} aria-invalid={show || invalid ? true : undefined}

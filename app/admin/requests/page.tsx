@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SearchSelect } from "@/components/search-select";
 import { SERVICE_KEYS, SERVICES } from "@/lib/services";
 import { activeChannels, getIntegrations } from "@/lib/integrations";
 import type { RequestStatus } from "@prisma/client";
@@ -42,14 +43,10 @@ export default async function AllRequests({ searchParams }: { searchParams: Prom
         {status ? <input type="hidden" name="status" value={status} /> : null}
         {sp.nosupplier ? <input type="hidden" name="nosupplier" value="1" /> : null}
         <SearchBox q={sp.q} placeholder="رقم طلب، جواز، تأشيرة، اسم، أو عميل" />
-        <select className="nk-input" style={{ maxWidth: 200 }} name="supplier" defaultValue={sp.supplier ?? ""} aria-label="المورّد">
-          <option value="">كل الموردين</option>
-          {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <select className="nk-input" style={{ maxWidth: 200 }} name="service" defaultValue={sp.service ?? ""} aria-label="الخدمة">
-          <option value="">كل الخدمات</option>
-          {SERVICE_KEYS.map((k) => <option key={k} value={k}>{SERVICES[k].label}</option>)}
-        </select>
+        <SearchSelect style={{ flex: "0 1 200px" }} name="supplier" defaultValue={sp.supplier ?? ""} ariaLabel="المورّد" searchable={suppliers.length > 6} autoSubmit
+          options={[{ value: "", label: "كل الموردين" }, ...suppliers.map((s) => ({ value: s.id, label: s.name }))]} />
+        <SearchSelect style={{ flex: "0 1 200px" }} name="service" defaultValue={sp.service ?? ""} ariaLabel="الخدمة" searchable={false} autoSubmit
+          options={[{ value: "", label: "كل الخدمات" }, ...SERVICE_KEYS.map((k) => ({ value: k, label: SERVICES[k].label }))]} />
         <DateRange sp={sp} />
         <button className="nk-btn nk-btn-primary">ابحث</button>
         {sp.q || sp.from || sp.to || sp.supplier || sp.service ? <Link className="nk-btn nk-btn-ghost" href={tab({ status, nosupplier: sp.nosupplier })}>امسح البحث</Link> : null}

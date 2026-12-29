@@ -176,6 +176,26 @@ p b,p strong{color:inherit}
 .trip b{font:800 24px Alexandria,sans-serif}
 .trip s{color:var(--mut)}
 .trip div span{margin-inline-start:auto;color:#7A5A1E;font-weight:600}
+/* تذاكر البواخر */
+.ferries{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px}
+.fer{display:flex;flex-direction:column;gap:14px;padding:22px;border-radius:22px;background:var(--p);border:1.5px solid var(--line);text-decoration:none;color:var(--g);transition:border-color .15s,transform .15s}
+.alt .fer{background:var(--c)}
+.fer:hover{border-color:var(--gold);transform:translateY(-2px)}
+.fer-top{display:flex;align-items:center;gap:12px}
+.fer-top>svg{flex:none;width:48px;height:48px;padding:9px;border-radius:14px;background:var(--g);color:var(--gold2)}
+.fer-top h3{font-size:21px;font-weight:800;line-height:1.4}
+.fer-top small{color:var(--mut);font-size:13px}
+.fer-route{margin-inline-start:auto;align-self:flex-start;background:#F6E9CF;color:#7A5A1E;font-weight:700;font-size:13px;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.fer-k{margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.fer-k span{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--mut)}
+.fer-d{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fer-d li{background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:14px;font-weight:600}
+.fer-d li.more{background:transparent;border-style:dashed;color:var(--mut);font-weight:500}
+.fer-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.fer-foot b{font:800 22px Alexandria,sans-serif}
+.fer-ask{color:var(--mut);font-weight:600}
+.fer-foot em{font-style:normal;background:var(--g);color:var(--c);font-weight:700;padding:8px 18px;border-radius:999px}
+.fer:hover .fer-foot em{background:var(--gold)}
 /* أدوات المعتمر */
 .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 40px}
 .tool{display:flex;align-items:flex-start;gap:16px;padding:22px 0;border-top:1.5px solid var(--line);text-decoration:none}

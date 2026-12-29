@@ -1,4 +1,6 @@
 import { requireAdmin } from "@/lib/auth";
+import { SailingDays } from "@/components/ferry/sailing-days";
+import { SearchSelect } from "@/components/search-select";
 import { db } from "@/lib/db";
 import { dayLabel } from "@/lib/ferry";
 import { addSailingsAction, deleteSailingAction, toggleSailingAction } from "@/app/actions/ferry";
@@ -26,12 +28,11 @@ export default async function FerrySailings({ searchParams }: { searchParams: Pr
         {ships.length ? (
           <form action={addSailingsAction} className="stack-6">
             <div className="grid g3">
-              <div className="nk-field"><label className="nk-label" htmlFor="s-ship">العبّارة</label><select id="s-ship" className="nk-input" name="shipId" required>{ships.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+              <div className="nk-field"><label className="nk-label" htmlFor="s-ship">العبّارة</label><SearchSelect id="s-ship" name="shipId" required searchable={false} defaultValue={ships[0]?.id} options={ships.map((s) => ({ value: s.id, label: s.name }))} /></div>
               <div className="nk-field"><label className="nk-label" htmlFor="s-from">من</label><input id="s-from" className="nk-input" name="fromPort" defaultValue="سواكن" /></div>
               <div className="nk-field"><label className="nk-label" htmlFor="s-to">إلى</label><input id="s-to" className="nk-input" name="toPort" defaultValue="جدة" /></div>
             </div>
-            <div className="nk-field"><label className="nk-label" htmlFor="s-days">التواريخ</label><textarea id="s-days" className="nk-input" name="days" rows={3} required placeholder="3/1/2027  6/1/2027  9/1/2027" />
-              <div className="caption">اكتب تاريخ أو أكتر، مفصولة بمسافة أو سطر. ينفع 3/1/2027 أو 2027-01-03. المكرر ما بيتضاف تاني.</div></div>
+            <div className="nk-field"><label className="nk-label" htmlFor="s-days">التواريخ</label><SailingDays id="s-days" name="days" /></div>
             <div className="nk-field"><label className="nk-label" htmlFor="s-note">ملاحظة (اختياري)</label><input id="s-note" className="nk-input" name="note" placeholder="مثلاً: مغادرة بس" /></div>
             <div><button className="nk-btn nk-btn-primary">أضف الرحلات</button></div>
           </form>

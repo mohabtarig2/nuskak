@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import { ASPECTS, CropModal } from "./cropper";
+import { PencilLine, ScanLine, TriangleAlert } from "lucide-react";
 
 /* ─────────────────────────────────────────────
  * رفع الملفات: سحب وإفلات + ضغط الصورة في المتصفح + مؤشر تقدّم
@@ -305,6 +306,25 @@ export function PassportDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
     return () => window.removeEventListener("nk:field-manual", on);
   }, []);
 
+  // باقي الصفحة (الشارات فوق، تبويب المراجعة، مربع التأكيد) يسمع حالة القراءة
+  useEffect(() => {
+    const form = box.current?.closest("form");
+    form?.querySelectorAll(".nk-field.is-todo").forEach((el) => el.classList.remove("is-todo"));
+    if (read.status !== "ok") { window.dispatchEvent(new CustomEvent("nk:read-state", { detail: null })); return; }
+    const todo = MANUAL.filter((k) => !read.filled.includes(k) && !(form?.elements.namedItem(k) as HTMLInputElement | null)?.value);
+    for (const k of todo) (form?.elements.namedItem(k) as HTMLElement | null)?.closest(".nk-field")?.classList.add("is-todo");
+    window.dispatchEvent(new CustomEvent("nk:read-state", { detail: { filled: read.filled, unsure: read.unsure, todo } }));
+    // لما يكتب في حقل ناقص: تختفي علامته
+    const onInput = (e: Event) => {
+      const el = e.target as HTMLInputElement;
+      const w = el.closest?.(".nk-field.is-todo");
+      if (w && el.value) { w.classList.remove("is-todo"); window.dispatchEvent(new CustomEvent("nk:read-todo", { detail: el.name })); }
+    };
+    form?.addEventListener("input", onInput);
+    form?.addEventListener("change", onInput);
+    return () => { form?.removeEventListener("input", onInput); form?.removeEventListener("change", onInput); };
+  }, [read]);
+
   async function onUploaded(f: { id: string; mime: string }) {
     window.dispatchEvent(new CustomEvent("nk:passport", { detail: f }));
     if (f.mime !== "application/pdf") fillPhoto(f.id);
@@ -347,17 +367,16 @@ export function PassportDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
       {read.status === "reading" ? <div className="nk-notice nk-notice-info" role="status"><div className="nk-notice-title"><span className="spin" aria-hidden /> نقرأ بيانات الجواز…</div></div> : null}
       {read.status === "fail" ? <div className="nk-notice nk-notice-warning" role="status"><div className="nk-notice-body">{read.msg}</div></div> : null}
       {read.status === "ok" ? (
-        <div className="nk-notice nk-notice-success" role="status">
-          <div className="nk-notice-title">قرأنا {read.filled.length} حقول من الجواز — راجعها قبل الإرسال</div>
-          <div className="nk-notice-body stack-6">
-            <div>{read.filled.map((k) => <span key={k} className="chip" style={{ marginInlineEnd: 6 }}>{LABELS[k] ?? k}</span>)}</div>
-            {read.unsure.length ? <div><strong>تحقق بعناية من:</strong> {read.unsure.map((k) => LABELS[k] ?? k).join("، ")} — قرأناها من نص الصفحة أو لم تتطابق أرقام التحقق، فقارنها بالصورة.</div> : null}
-            {read.skipped.includes("nationality") ? <div>الجنسية المقروءة غير متاحة للتقديم حالياً.</div> : null}
-            <div>أكمل يدوياً: {[...MANUAL.filter((k) => !read.filled.includes(k)).map((k) => LABELS[k]), "البيانات الإضافية"].join("، ")}.</div>
-            <input type="hidden" name="ocrFields" value={read.filled.join(",")} />
-            <label className="nk-check"><input type="checkbox" name="ocr_confirm" value="true" required /> راجعت البيانات المقروءة وهي مطابقة للجواز</label>
+        <article className="nk-ocr-card" role="status">
+          <header><ScanLine size={20} aria-hidden /><h3>ملخص القراءة التلقائية</h3><span className="nk-ocr-n">{read.filled.length} حقول</span></header>
+          <div className="nk-ocr-chips">{read.filled.map((k) => <span key={k} className={read.unsure.includes(k) ? "is-warn" : undefined}>{LABELS[k] ?? k}</span>)}</div>
+          <div className="nk-ocr-notes">
+            {read.unsure.length ? <p><TriangleAlert size={18} aria-hidden className="is-warn" /><span><b>تحقق بعناية من {read.unsure.map((k) => LABELS[k] ?? k).join("، ")}:</b> قُرئ من نص الصفحة أو ما تطابقت أرقام التحقق في سطر MRZ، فقارنه بالصورة.</span></p> : null}
+            {read.skipped.includes("nationality") ? <p><TriangleAlert size={18} aria-hidden className="is-warn" /><span>الجنسية المقروءة غير متاحة للتقديم حالياً.</span></p> : null}
+            <p><PencilLine size={18} aria-hidden /><span><b>أكمل يدوياً:</b> {[...MANUAL.filter((k) => !read.filled.includes(k)).map((k) => LABELS[k]), "البيانات الإضافية"].join("، ")}.</span></p>
           </div>
-        </div>
+          <input type="hidden" name="ocrFields" value={read.filled.join(",")} />
+        </article>
       ) : null}
     </div>
   );

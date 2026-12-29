@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { SearchSelect } from "./search-select";
 import { ArrowDown, ArrowUp, Bell, ImagePlus, Mail, MessageCircle, Monitor, Plus, Send, Smartphone, Trash2 } from "lucide-react";
 import { askConfirm } from "./confirm-dialog";
 import { Notice } from "./ui";
@@ -116,11 +117,11 @@ export function CampaignEditor(p: {
         {field("اسم الحملة (ليك انت بس)", d.name, (v) => set("name", v))}
         <label className="nk-field">
           <span className="nk-label">لمين؟</span>
-          <select className="nk-input" value={d.audience} disabled={ro} onChange={(e) => set("audience", e.target.value)}>
-            <option value="contest">كل المشاركين في المسابقات الوافقوا على العروض</option>
-            {p.contests.map((c) => <option key={c.id} value={`contest:${c.id}`}>مشاركين مسابقة: {c.title}</option>)}
-            <option value="pilgrims">حسابات المعتمرين (إشعار في المنصة بس)</option>
-          </select>
+          <SearchSelect searchable={false} value={d.audience} disabled={ro} onChange={(v) => set("audience", v)} options={[
+            { value: "contest", label: "كل المشاركين في المسابقات الوافقوا على العروض" },
+            ...p.contests.map((c) => ({ value: `contest:${c.id}`, label: `مشاركين مسابقة: ${c.title}` })),
+            { value: "pilgrims", label: "حسابات المعتمرين (إشعار في المنصة بس)" },
+          ]} />
           <span className="nk-hint">{counts ? `${counts.people} زول · ${counts.email} عندهم إيميل · ${counts.whatsapp} واتساب · ${counts.inapp} عندهم حساب` : "بنحسب…"}</span>
         </label>
         <div className="nk-field">

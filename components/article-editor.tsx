@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { SearchSelect } from "./search-select";
 import { Bold, ExternalLink, Heading2, ImagePlus, Link2, List, ListOrdered, MessageSquareWarning, Trash2, type LucideIcon } from "lucide-react";
 import { deleteArticleAction, saveArticleAction } from "@/app/actions/articles";
 import { ARTICLE_LIMITS, CATEGORIES, IMAGE_LIMITS, imagesIn, slugify, type ArticleInput } from "@/lib/articles";
@@ -92,7 +93,7 @@ export function ArticleEditor({ initial, price }: { initial?: ArticleInput; pric
       <div className="nk-le">
         <section className="card">
           <div className="nk-field"><label className="nk-label" htmlFor={`${uid}t`}>عنوان المقال</label><input id={`${uid}t`} className="nk-input" maxLength={ARTICLE_LIMITS.title} value={a.title} placeholder="مثال: كم تاخد التأشيرة في رمضان؟" onChange={(e) => edit({ title: e.target.value })} /></div>
-          <div className="nk-field"><label className="nk-label" htmlFor={`${uid}c`}>القسم</label><select id={`${uid}c`} className="nk-input" value={a.category} onChange={(e) => edit({ category: e.target.value })}>{CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></div>
+          <div className="nk-field"><label className="nk-label" htmlFor={`${uid}c`}>القسم</label><SearchSelect id={`${uid}c`} searchable={false} value={a.category} onChange={(v) => edit({ category: v })} options={CATEGORIES.map((c) => ({ value: c.key, label: c.label }))} /></div>
           <div className="nk-field">
             <span className="nk-label">صورة الغلاف (اختيارية)</span>
             {picking?.to === "cover" ? <ImagePicker onDone={placed("cover")} onCancel={() => setPicking(null)} /> : a.cover ? (

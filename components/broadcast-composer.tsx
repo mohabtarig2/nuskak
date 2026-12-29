@@ -105,9 +105,7 @@ export function BroadcastComposer({ counts, accounts, active, senders, defaultSe
           {chs.includes("email") ? (
             <label className="nk-bc-from">
               <span className="nk-label">يُرسل البريد من</span>
-              <select className="nk-input ltr" name="fromEmail" defaultValue={defaultSender}>
-                {senders.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
+              <SearchSelect name="fromEmail" defaultValue={defaultSender} searchable={false} options={senders} />
             </label>
           ) : null}
         </fieldset>

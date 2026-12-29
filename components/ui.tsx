@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { RequestStatus } from "@prisma/client";
 import { SearchSelect } from "./search-select";
 import { DateParts, type DateCheck } from "./date-parts";
+import { DatePicker } from "./date-picker";
 import { PasswordInput } from "./password-input";
 
 const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
@@ -23,7 +24,7 @@ export function Button({ variant = "secondary", size = "md", block, href, childr
   return <button type="button" className={cls} {...rest}>{children}</button>;
 }
 
-type Opt = string | { value: string; label: string; hint?: string };
+type Opt = string | { value: string; label: string; hint?: string; flag?: string };
 type FieldProps = {
   /** جوال محلي (مثل جوال الضامن السعودي): خانة عادية بدون قائمة رمز الدولة */
   local?: boolean;
@@ -68,27 +69,24 @@ export function Field(p: FieldProps) {
   // كل حقول التاريخ: يوم / شهر / سنة في خانات منفصلة (parts يضيف فحص المعنى: ميلاد، إصدار، انتهاء)
   if (p.type === "tel" && !p.local) {
     control = <PhoneInput id={id} name={p.name} required={p.required || p.star} disabled={p.disabled} defaultValue={p.defaultValue == null ? null : String(p.defaultValue)} describedBy={desc} invalid={!!p.error} />;
+  } else if (p.type === "date" && !p.parts) {
+    // تاريخ عادي (يسري من، السفر…): زر وتقويم
+    control = <DatePicker id={id} name={p.name} defaultValue={p.defaultValue == null ? null : String(p.defaultValue)} required={p.required} disabled={p.disabled}
+      min={p.min} clearable={!p.required} placeholder={p.placeholder} describedBy={desc} invalid={!!p.error} />;
   } else if (p.type === "date") {
+    // تواريخ المستندات: يوم / شهر / سنة للكتابة من الجواز، وزر تقويم
     control = (
       <DateParts id={id} name={p.name} defaultValue={p.defaultValue == null ? null : String(p.defaultValue)} required={p.required}
         disabled={p.disabled} check={p.parts === true ? undefined : p.parts} describedBy={desc} invalid={!!p.error} />
     );
-  } else if (p.options && (p.search ?? p.options.length > 6)) {
+  } else if (p.options) {
+    // قائمة بشكل الموقع: بحث بالكتابة لو الخيارات كتيرة، وقائمة بسيطة لو قليلة
+    const opts = p.options.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
+    const searchable = p.search ?? p.options.length > 6;
     control = (
       <SearchSelect id={id} name={p.name} required={p.required} disabled={p.disabled} placeholder={p.placeholder} describedBy={desc} invalid={!!p.error}
-        defaultValue={p.defaultValue == null ? null : String(p.defaultValue)}
-        options={p.options.map((o) => (typeof o === "string" ? { value: o, label: o } : o))} />
-    );
-  } else if (p.options) {
-    control = (
-      <select {...common} className="nk-input">
-        <option value="">{p.placeholder || "اختر"}</option>
-        {p.options.map((o) => {
-          const v = typeof o === "string" ? o : o.value;
-          const l = typeof o === "string" ? o : o.label;
-          return <option key={v} value={v}>{l}</option>;
-        })}
-      </select>
+        searchable={searchable} defaultValue={p.defaultValue == null ? null : String(p.defaultValue)}
+        options={!searchable && !p.required && !opts.some((o) => o.value === "") ? [{ value: "", label: p.placeholder || "—" }, ...opts] : opts} />
     );
   } else if (p.textarea) {
     control = <textarea {...common} className="nk-input" />;
