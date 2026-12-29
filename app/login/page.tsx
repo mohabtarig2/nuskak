@@ -23,7 +23,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
     <AuthLayout title="تأشيرة عمرتك تبدأ من هنا" lead="ادخل لحسابك لتقديم الطلبات ومتابعتها حتى تستلم التأشيرة.">
       <div className="stack">
         <h1>تسجيل الدخول</h1>
-        <p className="muted">للوكالات والمعتمرين والموردين.</p>
+        <p className="muted">{sp.next?.startsWith("/portal/ferry/book/") ? "ادخل عشان تكمّل حجز الباخرة. ما عندك حساب؟ سجّل بإيميلك تحت." : "للوكالات والمعتمرين والموردين."}</p>
       </div>
       <Flash sp={sp} />
       {sp.google === "fail" ? <Flash sp={{ error: "تعذّر الدخول بحساب Google. جرّب مرة أخرى." }} /> : null}

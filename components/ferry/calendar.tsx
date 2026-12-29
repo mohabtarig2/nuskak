@@ -18,9 +18,9 @@ const labelOf = (k: string) => { const [y, m, d] = k.split("-").map(Number); ret
 
 /**
  * تقويم الرحلات: بحث بالعبّارة والتاريخ، وشهر كامل بألوان العبّارات، والضغط على يوم يعرض رحلاته.
- * bookHref: رابط الحجز (للزائر: تسجيل الدخول بالجيميل ويرجع لصفحة الحجز)
+ * loginFirst: الزائر بيدخل أو يسجّل (بالإيميل أو جيميل) ويرجع لصفحة الحجز. noBook: حساب ما بيحجز (أدمن أو مورد)
  */
-export function FerryCalendar({ sailings, ships, bookBase, loginFirst }: { sailings: CalSailing[]; ships: { id: string; name: string }[]; bookBase: string; loginFirst?: boolean }) {
+export function FerryCalendar({ sailings, ships, bookBase, loginFirst, noBook }: { sailings: CalSailing[]; ships: { id: string; name: string }[]; bookBase: string; loginFirst?: boolean; noBook?: boolean }) {
   const [ship, setShip] = useState("");
   const [route, setRoute] = useState("");
   const [picked, setPicked] = useState<string>("");
@@ -32,7 +32,7 @@ export function FerryCalendar({ sailings, ships, bookBase, loginFirst }: { saili
   const shown = sailings.filter((s) => (!ship || s.shipId === ship) && (!route || `${s.from} ← ${s.to}` === route));
   const byDay = useMemo(() => { const m = new Map<string, CalSailing[]>(); for (const s of shown) m.set(s.day, [...(m.get(s.day) ?? []), s]); return m; }, [shown]);
   const sailDays = useMemo(() => new Set(shown.map((s) => s.day)), [shown]);
-  const href = (id: string) => (loginFirst ? `/api/auth/google?next=${encodeURIComponent(`${bookBase}${id}`)}` : `${bookBase}${id}`);
+  const href = (id: string) => (loginFirst ? `/login?next=${encodeURIComponent(`${bookBase}${id}`)}` : `${bookBase}${id}`);
 
   // البحث بتاريخ: يفتح شهره، ولو اليوم ما فيهو رحلة يعرض أقرب رحلة بعده
   function goDate(k: string) {
@@ -112,7 +112,7 @@ export function FerryCalendar({ sailings, ships, bookBase, loginFirst }: { saili
               <div className="caption">{labelOf(s.day)}{s.note ? ` · ${s.note}` : ""}</div>
             </div>
             {s.fromPrice !== null ? <span className="fr-price">من {money(s.fromPrice, "SDG")}</span> : null}
-            {s.open ? <Link className="nk-btn nk-btn-primary nk-btn-sm" href={href(s.id)}>{loginFirst ? "احجز (بالجيميل)" : "احجز"}</Link> : <span className="caption">مقفولة</span>}
+            {!s.open ? <span className="caption">مقفولة</span> : noBook ? null : <Link className="nk-btn nk-btn-primary nk-btn-sm" href={href(s.id)}>احجز</Link>}
           </div>
         )) : null}
         {!picked && !all && month.length > 8 ? <button type="button" className="nk-btn nk-btn-secondary" onClick={() => setAll(true)}>اعرض كل رحلات الشهر ({month.length})</button> : null}

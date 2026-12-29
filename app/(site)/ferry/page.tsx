@@ -16,12 +16,12 @@ export default async function FerryPage() {
     <>
       <header className="zs-hero"><div className="zs-wrap">
         <h1>تذكرة الباخرة لجدة، من جوالك</h1>
-        <p>اختار العبّارة واليوم من الجدول، أضف الركاب وجوازاتهم، وتستلم التذكرة PDF.{u ? "" : " الحجز بحساب جيميل، في ثواني."}</p>
+        <p>اختار العبّارة واليوم من الجدول، أضف الركاب وجوازاتهم، وتستلم التذكرة PDF.{u ? "" : " ادخل بإيميلك أو جيميل واحجز في دقايق."}</p>
         {u?.role === "ADMIN" ? <div className="zs-row"><Link className="zs-btn gold" href="/admin/ferry/sailings">إدارة الرحلات</Link><Link className="zs-btn line" href="/admin/ferry/prices">الأسعار</Link></div> : null}
       </div></header>
       <section className="zs-sec"><div className="zs-wrap">
         {sailings.length
-          ? <FerryCalendar sailings={sailings} ships={ships} bookBase="/portal/ferry/book/" loginFirst={!customer} />
+          ? <FerryCalendar sailings={sailings} ships={ships} bookBase="/portal/ferry/book/" loginFirst={!u} noBook={!!u && !customer} />
           : <p className="zs-none">ما في رحلات معلنة هسي. شوف <Link href="/blog/umrah-by-sea-from-suakin">دليل السفر بالباخرة</Link>.</p>}
         <p className="caption" style={{ marginTop: 16 }}>المواعيد ممكن تتغير بسبب الطقس أو ظروف التشغيل. <Link href="/blog/umrah-by-sea-from-suakin">تجهّز للسفر بالبحر كيف؟</Link></p>
       </div></section>
