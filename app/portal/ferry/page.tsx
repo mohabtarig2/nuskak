@@ -17,6 +17,8 @@ export default async function PortalFerry({ searchParams }: { searchParams: Prom
     calendarData(aud),
     db.ferryBooking.findMany({ where: { accountId: u.account.id }, orderBy: { createdAt: "desc" }, take: 50, include: { sailing: { include: { ship: true } }, _count: { select: { passengers: true } } } }),
   ]);
+  const now = Date.now() - 864e5;
+  const upcoming = mine.filter((b) => b.status !== "CANCELLED" && b.sailing.departAt.getTime() > now);
   return (
     <>
       <PageHead title="تذاكر البواخر" sub={aud === "agency" ? "أسعار الوكلاء. اختار اليوم والعبّارة من الجدول، وأضف الركاب." : "اختار اليوم والعبّارة من الجدول، وأضف الركاب."} />
@@ -25,7 +27,18 @@ export default async function PortalFerry({ searchParams }: { searchParams: Prom
         {cal.sailings.length ? <FerryCalendar sailings={cal.sailings} ships={cal.ships} curs={cal.curs} bookBase="/portal/ferry/book/" /> : <Empty>ما في رحلات معلنة هسي. ارجع بعدين.</Empty>}
       </section>
       <section className="card stack">
-        <h2>حجوزاتي</h2>
+        <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+          <h2>حجوزاتي</h2>
+          {mine.some((b) => b.status !== "CANCELLED") ? <a className="nk-btn nk-btn-secondary nk-btn-sm" href="/portal/ferry/passengers">نزّل كشف ركابي (Excel)</a> : null}
+        </div>
+        {upcoming.length ? (
+          <div className="fr-stats">
+            <div><b>{upcoming.length}</b><span>حجز جاي</span></div>
+            <div><b>{upcoming.reduce((n, b) => n + b._count.passengers, 0)}</b><span>راكب</span></div>
+            <div><b>{upcoming.filter((b) => b.status === "TICKETED").length}</b><span>تذكرة جاهزة</span></div>
+            <div><b>{upcoming.filter((b) => b.status === "HELD").length}</b><span>منتظر دفع</span></div>
+          </div>
+        ) : null}
         {mine.length ? (
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th>الحجز</th><th>الرحلة</th><th>الركاب</th><th>المبلغ</th><th>الحالة</th></tr></thead>

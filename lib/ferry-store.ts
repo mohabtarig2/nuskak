@@ -9,15 +9,17 @@ type Tx = Prisma.TransactionClient | typeof db;
 export type Audience = "agency" | "public";
 export const audienceOf = (u: { account?: { kind: string } | null } | null): Audience => (u?.account?.kind === "AGENCY" ? "agency" : "public");
 
-export type FerryCfg = { holdHours: number; currencies: Cur[] };
-const DEFAULT_CFG: FerryCfg = { holdHours: 6, currencies: ["SDG", "SAR", "AED"] };
+/** cutoffHours: الحجز بيتقفل قبل بداية يوم السفر بالساعات دي (12 = لحدي نص نهار اليوم القبلو) */
+export type FerryCfg = { holdHours: number; currencies: Cur[]; cutoffHours: number };
+const DEFAULT_CFG: FerryCfg = { holdHours: 6, currencies: ["SDG", "SAR", "AED"], cutoffHours: 12 };
 
 export async function ferryCfg(tx: Tx = db): Promise<FerryCfg> {
   const s = await tx.setting.findUnique({ where: { key: "ferry" } });
   const v = (s?.value ?? {}) as Partial<FerryCfg>;
   const hours = Number(v.holdHours);
   const curs = Array.isArray(v.currencies) ? v.currencies.filter(isCur) : DEFAULT_CFG.currencies;
-  return { holdHours: Number.isFinite(hours) && hours > 0 && hours <= 72 ? hours : DEFAULT_CFG.holdHours, currencies: curs.includes("SDG") ? curs : ["SDG", ...curs] };
+  const cut = Number(v.cutoffHours);
+  return { holdHours: Number.isFinite(hours) && hours > 0 && hours <= 72 ? hours : DEFAULT_CFG.holdHours, currencies: curs.includes("SDG") ? curs : ["SDG", ...curs], cutoffHours: v.cutoffHours !== undefined && Number.isFinite(cut) && cut >= 0 && cut <= 72 ? cut : DEFAULT_CFG.cutoffHours };
 }
 
 /** السعر الساري لكل عملة: آخر سجل بدأ (والمجدول للمستقبل ما بيدخل لحدي وقته) */
@@ -56,17 +58,36 @@ export async function upcomingSailings(opts: { openOnly?: boolean; days?: number
   });
 }
 
-/** يقبل الحجز لحدي نهاية يوم السفر السابق؟ لا: لحدي يوم السفر نفسه */
-export const sailingBookable = (s: { open: boolean; departAt: Date }) => s.open && s.departAt.getTime() + 24 * 36e5 > Date.now();
+/** الحجز مفتوح لحدي «قبل بداية يوم السفر بـ cutoffHours ساعة» (departAt = منتصف ليل يوم السفر) */
+export const sailingBookable = (s: { open: boolean; departAt: Date }, cutoffHours = DEFAULT_CFG.cutoffHours) => s.open && s.departAt.getTime() - cutoffHours * 36e5 > Date.now();
+
+/** المقاعد المحجوزة لكل رحلة: كل الحجوزات الحية (والمنتظرة دفع لحدي ما تنتهي مدتها) */
+export async function seatsTaken(tx: Tx, sailingIds: string[]) {
+  const out = new Map<string, number>();
+  if (!sailingIds.length) return out;
+  const rows = await tx.ferryPassenger.groupBy({
+    by: ["bookingId"], _count: { _all: true },
+    where: { booking: { sailingId: { in: sailingIds }, OR: [{ status: { in: ["PENDING", "TICKETED"] } }, { status: "HELD", holdUntil: { gt: new Date() } }] } },
+  });
+  if (!rows.length) return out;
+  const map = new Map((await tx.ferryBooking.findMany({ where: { id: { in: rows.map((r) => r.bookingId) } }, select: { id: true, sailingId: true } })).map((b) => [b.id, b.sailingId]));
+  for (const r of rows) { const sid = map.get(r.bookingId)!; out.set(sid, (out.get(sid) ?? 0) + r._count._all); }
+  return out;
+}
+export const seatsLeft = (s: { seats: number | null }, taken: number) => (s.seats === null ? null : Math.max(0, s.seats - taken));
+
+/** زيادة الرحلة (أيام الزحمة): بتنزاد على الجنيه، والريال والدرهم بيتحولوا منو (السعر اليدوي ما بيمشي معاها) */
+export const withSurcharge = (f: FareView, surcharge: number): FareView =>
+  surcharge > 0 ? { ...f, sdg: f.sdg === null ? null : f.sdg + surcharge, manualSar: null, manualAed: null } : f;
 
 /** حساب السعر في الخادم: من جدول الأسعار والسعر الساري، مهما أرسل المتصفح */
-export async function quote(tx: Tx, p: { shipId: string; klass: string; categories: FerryCategory[]; cur: Cur; aud: Audience }) {
+export async function quote(tx: Tx, p: { shipId: string; klass: string; categories: FerryCategory[]; cur: Cur; aud: Audience; surcharge?: number }) {
   if (!p.categories.length) throw new RuleError("أضف راكب واحد على الأقل.");
   const [cfg, rates, rows] = await Promise.all([ferryCfg(tx), currentRates(tx), tx.ferryFare.findMany({ where: { shipId: p.shipId, klass: p.klass, active: true } })]);
   if (!availableCurs(cfg, rates).includes(p.cur)) throw new RuleError("العملة دي ما متاحة هسي. اختار عملة تانية.");
   const lines = p.categories.map((category) => {
     const row = rows.find((f) => f.category === category);
-    const v = row ? viewFare(row, p.aud) : null;
+    const v = row ? withSurcharge(viewFare(row, p.aud), p.surcharge ?? 0) : null;
     const price = v ? fareIn(v, p.cur, rates) : null;
     if (!v || v.sdg === null || price === null) throw new RuleError("في راكب فئته ما ليها سعر في الدرجة دي. غيّر الدرجة أو الفئة.");
     return { category, priceSdg: v.sdg, price };
@@ -95,27 +116,35 @@ export const savePreferredCur = (userId: string, cur: Cur) =>
 
 /** بيانات التقويم: الرحلات الجاية، و«من» أرخص سعر كبير بالجنيه لهذا العميل */
 export async function calendarData(aud: Audience) {
-  const [rows, fares, cfg, rates] = await Promise.all([upcomingSailings({ days: 180 }), faresFor(aud), ferryCfg(), currentRates()]);
+  const [rows, fares, pubFares, cfg, rates] = await Promise.all([upcomingSailings({ days: 180 }), faresFor(aud), aud === "agency" ? faresFor("public") : Promise.resolve([]), ferryCfg(), currentRates()]);
   const curs = availableCurs(cfg, rates);
-  // أرخص سعر كبير لكل عبّارة بكل عملة متاحة (التحويل بنفس طريقة الحجز)
-  const minOf = (shipId: string) => {
+  const taken = await seatsTaken(db, rows.filter((r) => r.seats !== null).map((r) => r.id));
+  // أرخص سعر كبير لكل رحلة بكل عملة متاحة، مع زيادة الرحلة (التحويل بنفس طريقة الحجز)
+  const minOf = (list: FareView[], shipId: string, sur: number) => {
     const out: Partial<Record<Cur, number>> = {};
-    for (const c of curs) { const v = fares.filter((f) => f.shipId === shipId && f.category === "ADULT").map((f) => fareIn(f, c, rates)).filter((n): n is number => n !== null); if (v.length) out[c] = Math.min(...v); }
+    for (const c of curs) { const v = list.filter((f) => f.shipId === shipId && f.category === "ADULT").map((f) => fareIn(withSurcharge(f, sur), c, rates)).filter((n): n is number => n !== null); if (v.length) out[c] = Math.min(...v); }
     return out;
   };
   const ships = [...new Map(rows.map((r) => [r.ship.id, { id: r.ship.id, name: r.ship.name }])).values()];
   return {
     ships,
     curs,
-    sailings: rows.map((r) => ({ id: r.id, day: dayKey(r.departAt), shipId: r.shipId, ship: r.ship.name, from: r.fromPort, to: r.toPort, open: sailingBookable(r), note: r.note || r.ship.note, prices: minOf(r.shipId) })),
+    sailings: rows.map((r) => {
+      const left = seatsLeft(r, taken.get(r.id) ?? 0), sur = Number(r.surcharge);
+      return {
+        id: r.id, day: dayKey(r.departAt), shipId: r.shipId, ship: r.ship.name, from: r.fromPort, to: r.toPort,
+        open: sailingBookable(r, cfg.cutoffHours) && left !== 0, full: left === 0, left, note: r.note || r.ship.note,
+        prices: minOf(fares, r.shipId, sur), ...(aud === "agency" ? { pub: minOf(pubFares, r.shipId, sur) } : {}),
+      };
+    }),
   };
 }
 
 /** بطاقات البواخر في الصفحة الرئيسية: كل عبّارة بأقرب رحلاتها وأقل سعر معروض للمعتمر (لو في) */
 export async function featuredFerries(): Promise<import("./landing").FerryCard[]> {
-  const [rows, fares] = await Promise.all([upcomingSailings({ openOnly: true, days: 60 }), db.ferryFare.findMany({ where: { active: true }, select: { shipId: true, klass: true, category: true, publicSdg: true } })]);
+  const [rows, fares, cfg] = await Promise.all([upcomingSailings({ openOnly: true, days: 60 }), db.ferryFare.findMany({ where: { active: true }, select: { shipId: true, klass: true, category: true, publicSdg: true } }), ferryCfg()]);
   const byShip = new Map<string, typeof rows>();
-  for (const r of rows) if (sailingBookable(r)) byShip.set(r.shipId, [...(byShip.get(r.shipId) ?? []), r]);
+  for (const r of rows) if (sailingBookable(r, cfg.cutoffHours)) byShip.set(r.shipId, [...(byShip.get(r.shipId) ?? []), r]);
   return [...byShip.values()].slice(0, 6).map((list) => {
     const s = list[0].ship;
     const mine = fares.filter((f) => f.shipId === s.id);

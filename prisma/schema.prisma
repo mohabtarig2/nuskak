@@ -1039,6 +1039,8 @@ model FerrySailing {
   departAt  DateTime // اليوم (منتصف الليل بتوقيت مكة)
   note      String         @default("")
   open      Boolean        @default(true)
+  seats     Int? // عدد المقاعد المتاحة للبيع. فاضي = بدون حد
+  surcharge Decimal        @default(0) @db.Decimal(14, 2) // زيادة بالجنيه على كل راكب في الرحلة دي (أيام الزحمة)
   createdAt DateTime       @default(now())
   bookings  FerryBooking[]
 

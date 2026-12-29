@@ -92,9 +92,10 @@ export default async function FerryPrices({ searchParams }: { searchParams: Prom
       </section>
 
       <section className="card stack">
-        <h2>إعدادات الدفع</h2>
+        <h2>إعدادات الحجز والدفع</h2>
         <form action={saveFerryCfgAction} className="grid g3">
           <div className="nk-field"><label className="nk-label" htmlFor="hold">تثبيت سعر الجنيه (ساعات)</label><input id="hold" className="nk-input" name="holdHours" type="number" min={1} max={72} defaultValue={cfg.holdHours} /><div className="caption">المدة البيحوّل فيها العميل ويرفع الإشعار بالسعر المثبّت.</div></div>
+          <div className="nk-field"><label className="nk-label" htmlFor="cutoff">قفل الحجز قبل يوم السفر (ساعات)</label><input id="cutoff" className="nk-input" name="cutoffHours" type="number" min={0} max={72} defaultValue={cfg.cutoffHours} /><div className="caption">12 = الحجز بيتقفل نص نهار اليوم القبل السفر. 0 = لحدي نهاية اليوم القبلو.</div></div>
           <div className="nk-field"><div className="nk-label">العملات المفعّلة</div>
             {CURS.map((c) => <label key={c} className="nk-check"><input type="checkbox" name={`cur_${c}`} value="1" defaultChecked={cfg.currencies.includes(c)} disabled={c === "SDG"} /> {CUR_LABEL[c]}{c === "SDG" ? " (دايماً)" : ""}</label>)}
           </div>

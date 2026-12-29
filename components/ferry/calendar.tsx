@@ -6,7 +6,7 @@ import { CUR_LABEL, fmt, type Cur } from "@/lib/ferry";
 import { SearchSelect } from "../search-select";
 import { DatePicker } from "../date-picker";
 
-export type CalSailing = { id: string; day: string; shipId: string; ship: string; from: string; to: string; open: boolean; note: string; prices: Partial<Record<Cur, number>> };
+export type CalSailing = { id: string; day: string; shipId: string; ship: string; from: string; to: string; open: boolean; full?: boolean; left?: number | null; note: string; prices: Partial<Record<Cur, number>>; pub?: Partial<Record<Cur, number>> };
 const WEEK = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
 // الأسبوع يبدأ بالسبت، زي تقويم اختيار التاريخ
 const HEAD = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
@@ -98,7 +98,7 @@ export function FerryCalendar({ sailings, ships, curs = ["SDG"], bookBase, login
               <button type="button" key={k} className={cls} disabled={!items.length} onClick={() => setPicked(picked === k ? "" : k)} aria-label={`${labelOf(k)}${items.length ? `: ${items.length} رحلة` : ""}`}>
                 <span className="fr-dn">{c.d}</span>
                 <span className="fr-chips">
-                  {items.map((s) => <span key={s.id} className="fr-chip" style={{ ["--c" as string]: color(s.shipId) }}>{s.ship}</span>)}
+                  {items.map((s) => <span key={s.id} className={`fr-chip${s.full ? " is-full" : ""}`} style={{ ["--c" as string]: color(s.shipId) }}>{s.ship}{s.full ? " · مكتملة" : ""}</span>)}
                 </span>
               </button>
             );
@@ -116,7 +116,7 @@ export function FerryCalendar({ sailings, ships, curs = ["SDG"], bookBase, login
           ) : null}
         </div>
         {list.length ? list.map((s) => {
-          const [y, m, d] = s.day.split("-").map(Number), price = s.prices[cur];
+          const [y, m, d] = s.day.split("-").map(Number), price = s.prices[cur], pub = s.pub?.[cur];
           return (
             <article key={s.id} className={`fr-tk${s.open ? "" : " is-closed"}`} style={{ ["--c" as string]: color(s.shipId) }}>
               <div className="fr-tk-date">
@@ -132,10 +132,12 @@ export function FerryCalendar({ sailings, ships, curs = ["SDG"], bookBase, login
                   <span>{s.to}</span>
                 </div>
                 {s.note ? <p className="fr-tk-note">{s.note}</p> : null}
+                {s.full ? <span className="fr-tk-seats is-full">مكتملة</span> : s.left != null && s.left <= 10 ? <span className="fr-tk-seats">فاضل {s.left} مقعد</span> : null}
               </div>
               <div className="fr-tk-buy">
-                {price !== undefined ? <div className="fr-tk-price"><small>من</small><b>{fmt(price)}</b><small>{CUR_LABEL[cur]}</small></div> : <div className="fr-tk-ask">السعر عند الحجز</div>}
-                {!s.open ? <span className="fr-tk-closed">مقفولة</span> : noBook ? null : <Link className="nk-btn nk-btn-primary nk-btn-sm" href={href(s.id)}>احجز</Link>}
+                {price !== undefined ? <div className="fr-tk-price"><small>{s.pub ? "سعرك من" : "من"}</small><b>{fmt(price)}</b><small>{CUR_LABEL[cur]}</small></div> : <div className="fr-tk-ask">السعر عند الحجز</div>}
+                {price !== undefined && pub !== undefined && pub > price ? <div className="fr-tk-margin">سعر المعتمر {fmt(pub)} · ربحك {fmt(pub - price)}</div> : null}
+                {!s.open ? <span className="fr-tk-closed">{s.full ? "مكتملة" : "الحجز اتقفل"}</span> : noBook ? null : <Link className="nk-btn nk-btn-primary nk-btn-sm" href={href(s.id)}>احجز</Link>}
               </div>
             </article>
           );

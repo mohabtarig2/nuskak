@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { claimUpload } from "@/lib/files";
 import { str } from "@/lib/format";
 import { BIG_CHANGE, CATEGORIES, catLabel, changeRatio, CUR_LABEL, CURS, isCur, money, dayDate, dayLabel, type Cur } from "@/lib/ferry";
-import { audienceOf, availableCurs, currentRates, ferryCfg, newCode, quote, sailingBookable, savePreferredCur } from "@/lib/ferry-store";
+import { audienceOf, availableCurs, currentRates, ferryCfg, newCode, quote, sailingBookable, savePreferredCur, seatsLeft, seatsTaken } from "@/lib/ferry-store";
 import { notifyAccount, notifyAdmin } from "@/lib/notify";
 import { RuleError } from "@/lib/requests";
 import { run } from "@/lib/run";
@@ -105,8 +105,11 @@ export async function saveFerryCfgAction(fd: FormData) {
   await run("/admin/ferry/prices", async () => {
     const hours = Number(toLatinDigits(str(fd.get("holdHours"))));
     if (!Number.isFinite(hours) || hours < 1 || hours > 72) throw new RuleError("مدة تثبيت سعر الجنيه: من ساعة لحدي 72 ساعة.");
+    const cutoffHours = Number(toLatinDigits(str(fd.get("cutoffHours")) || "12"));
+    if (!Number.isFinite(cutoffHours) || cutoffHours < 0 || cutoffHours > 72) throw new RuleError("قفل الحجز: من 0 لحدي 72 ساعة قبل يوم السفر.");
     const currencies = CURS.filter((c) => c === "SDG" || fd.get(`cur_${c}`) === "1");
-    await db.setting.upsert({ where: { key: "ferry" }, create: { key: "ferry", value: { holdHours: hours, currencies } }, update: { value: { holdHours: hours, currencies } } });
+    const value = { holdHours: hours, currencies, cutoffHours };
+    await db.setting.upsert({ where: { key: "ferry" }, create: { key: "ferry", value }, update: { value } });
     return "اتحفظت الإعدادات.";
   });
 }
@@ -139,9 +142,35 @@ export async function addSailingsAction(fd: FormData) {
     if (!days.length) throw new RuleError("اكتب تاريخ واحد على الأقل.");
     const fromPort = one(fd, "fromPort", 40) || "سواكن", toPort = one(fd, "toPort", 40) || "جدة";
     if (fromPort === toPort) throw new RuleError("ميناء القيام والوصول نفس الشي.");
-    const r = await db.ferrySailing.createMany({ skipDuplicates: true, data: days.map((k) => ({ shipId, fromPort, toPort, departAt: dayDate(k), note: one(fd, "note", 200) })) });
+    const { seats, surcharge } = seatsAndSurcharge(fd);
+    const r = await db.ferrySailing.createMany({ skipDuplicates: true, data: days.map((k) => ({ shipId, fromPort, toPort, departAt: dayDate(k), note: one(fd, "note", 200), seats, surcharge: D(surcharge) })) });
     revalidatePath("/ferry");
     return r.count === days.length ? `اتضافت ${r.count} رحلة.` : `اتضافت ${r.count} رحلة، والباقي كان موجود من قبل.`;
+  });
+}
+
+/** المقاعد (فاضي = بدون حد) والزيادة بالجنيه على كل راكب */
+function seatsAndSurcharge(fd: FormData) {
+  const rawSeats = toLatinDigits(str(fd.get("seats"))).replace(/[^\d]/g, "");
+  const seats = rawSeats ? Number(rawSeats) : null;
+  if (seats !== null && (seats < 0 || seats > 5000)) throw new RuleError("عدد المقاعد: من 0 لحدي 5000.");
+  const surcharge = Number(toLatinDigits(str(fd.get("surcharge"))).replace(/[^\d]/g, "") || 0);
+  if (surcharge > 10_000_000) throw new RuleError("الزيادة كبيرة شديد. راجع الرقم.");
+  return { seats, surcharge };
+}
+
+export async function updateSailingAction(fd: FormData) {
+  await requireAdmin();
+  await run("/admin/ferry/sailings", async () => {
+    const id = str(fd.get("id"));
+    const { seats, surcharge } = seatsAndSurcharge(fd);
+    if (seats !== null) {
+      const taken = (await seatsTaken(db, [id])).get(id) ?? 0;
+      if (seats < taken) throw new RuleError(`في ${taken} راكب حاجزين في الرحلة دي. المقاعد ما تقل منهم.`);
+    }
+    await db.ferrySailing.update({ where: { id }, data: { seats, surcharge: D(surcharge), note: one(fd, "note", 200) } });
+    revalidatePath("/ferry");
+    return "اتحفظت الرحلة.";
   });
 }
 
@@ -227,7 +256,9 @@ export async function bookFerryAction(fd: FormData): Promise<BookResult> {
   const acc = u.account;
   try {
     const sailing = await db.ferrySailing.findUnique({ where: { id: str(fd.get("sailingId")) }, include: { ship: true } });
-    if (!sailing || !sailing.ship.active || !sailingBookable(sailing)) throw new RuleError("الرحلة دي ما متاحة للحجز. اختار يوم تاني.");
+    const cfg0 = await ferryCfg();
+    if (!sailing || !sailing.ship.active || !sailingBookable(sailing, cfg0.cutoffHours)) throw new RuleError("الحجز في الرحلة دي اتقفل. اختار يوم تاني.");
+    const surcharge = Number(sailing.surcharge);
     const cur = str(fd.get("cur"));
     if (!isCur(cur)) throw new RuleError("اختار العملة.");
     const klass = one(fd, "klass", 60);
@@ -243,7 +274,7 @@ export async function bookFerryAction(fd: FormData): Promise<BookResult> {
       pax.push({ name, category, passportNo, file });
     }
     const aud = audienceOf(u);
-    const q = await quote(db, { shipId: sailing.shipId, klass, categories: pax.map((p) => p.category), cur, aud });
+    const q = await quote(db, { shipId: sailing.shipId, klass, categories: pax.map((p) => p.category), cur, aud, surcharge });
     // السعر اتغيّر من آخر مرة شافه: ما بنخصم قبل ما يأكّد السعر الجديد
     const expected = expectedOf(fd), confirmed = Number(str(fd.get("confirmTotal")));
     if (expected !== q.total && confirmed !== q.total) return { ok: false, changed: { old: expected, now: q.total, cur } };
@@ -254,10 +285,19 @@ export async function bookFerryAction(fd: FormData): Promise<BookResult> {
       phone: one(fd, "phone", 30) || null, note: one(fd, "note", 300), createdById: u.id, createdByName: actorName(u),
       passengers: { create: pax.map((p, i) => ({ name: p.name, category: p.category, passportNo: p.passportNo, passportFileId: p.file, priceSdg: D(q.lines[i].priceSdg), price: D(q.lines[i].price) })) },
     };
+    // المقاعد: نقفل صف الرحلة جوه المعاملة عشان حجزين في نفس اللحظة ما يتعدوا العدد
+    const checkSeats = async (tx: Prisma.TransactionClient) => {
+      if (sailing.seats === null) return;
+      await tx.$executeRaw`SELECT 1 FROM "FerrySailing" WHERE id = ${sailing.id} FOR UPDATE`;
+      const taken = ((await seatsTaken(tx, [sailing.id])).get(sailing.id) ?? 0) - (fromId ? await tx.ferryPassenger.count({ where: { bookingId: fromId, booking: { accountId: acc.id, status: "HELD", holdUntil: { gt: new Date() } } } }) : 0);
+      const left = seatsLeft(sailing, taken) ?? 0;
+      if (left < pax.length) throw new RuleError(left ? `فاضل ${left} مقعد بس في الرحلة دي. قلّل الركاب أو اختار يوم تاني.` : "الرحلة دي اكتملت. اختار يوم تاني.");
+    };
     const dropOld = (tx: Prisma.TransactionClient) => (fromId ? tx.ferryBooking.updateMany({ where: { id: fromId, accountId: acc.id, status: "HELD" }, data: { status: "CANCELLED", cancelReason: "العميل غيّر العملة أو البيانات" } }) : null);
 
     if (cur === "SDG") {
       const b = await db.$transaction(async (tx) => {
+        await checkSeats(tx);
         await dropOld(tx);
         return tx.ferryBooking.create({ data: { ...base, code: await newCode(tx), status: "HELD", holdUntil: new Date(Date.now() + q.cfg.holdHours * 36e5) } });
       });
@@ -267,6 +307,7 @@ export async function bookFerryAction(fd: FormData): Promise<BookResult> {
 
     // ريال أو درهم: من المحفظة، والرصيد يتراجع داخل القفل
     const res = await db.$transaction(async (tx) => {
+      await checkSeats(tx);
       await lockAccount(tx, acc.id);
       const have = await balanceOf(tx, acc.id, cur);
       if (have < q.total) return { short: have };
@@ -279,7 +320,7 @@ export async function bookFerryAction(fd: FormData): Promise<BookResult> {
       const rates = await currentRates(), cfg = await ferryCfg();
       const alts: { cur: Cur; total: number; have: number | null }[] = [];
       for (const c of availableCurs(cfg, rates).filter((c) => c !== cur)) {
-        const qq = await quote(db, { shipId: sailing.shipId, klass, categories: pax.map((p) => p.category), cur: c, aud }).catch(() => null);
+        const qq = await quote(db, { shipId: sailing.shipId, klass, categories: pax.map((p) => p.category), cur: c, aud, surcharge }).catch(() => null);
         if (qq) alts.push({ cur: c, total: qq.total, have: c === "SDG" ? null : await balanceOf(db, acc.id, c) });
       }
       return { ok: false, short: { cur, need: q.total, have: res.short ?? 0, alts } };
@@ -304,7 +345,7 @@ export async function ferryReceiptAction(fd: FormData): Promise<BookResult> {
     const ra = await db.receivingAccount.findFirst({ where: { id: str(fd.get("receivingAccountId")), currency: "SDG", active: true } });
     if (!ra) throw new RuleError("اختار الحساب الحوّلت ليهو.");
     if (b.holdUntil && b.holdUntil < new Date()) {
-      const q = await quote(db, { shipId: b.sailing.shipId, klass: b.klass, categories: b.passengers.map((p) => p.category), cur: "SDG", aud: audienceOf(u) });
+      const q = await quote(db, { shipId: b.sailing.shipId, klass: b.klass, categories: b.passengers.map((p) => p.category), cur: "SDG", aud: audienceOf(u), surcharge: Number(b.sailing.surcharge) });
       if (q.total !== Number(b.total) && Number(str(fd.get("confirmTotal"))) !== q.total) {
         return { ok: false, changed: { old: Number(b.total), now: q.total, cur: "SDG" } };
       }
