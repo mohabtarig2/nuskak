@@ -22,7 +22,7 @@ export default async function PortalFerry({ searchParams }: { searchParams: Prom
       <PageHead title="تذاكر البواخر" sub={aud === "agency" ? "أسعار الوكلاء. اختار اليوم والعبّارة من الجدول، وأضف الركاب." : "اختار اليوم والعبّارة من الجدول، وأضف الركاب."} />
       <Flash sp={sp} />
       <section className="card">
-        {cal.sailings.length ? <FerryCalendar sailings={cal.sailings} ships={cal.ships} bookBase="/portal/ferry/book/" /> : <Empty>ما في رحلات معلنة هسي. ارجع بعدين.</Empty>}
+        {cal.sailings.length ? <FerryCalendar sailings={cal.sailings} ships={cal.ships} curs={cal.curs} bookBase="/portal/ferry/book/" /> : <Empty>ما في رحلات معلنة هسي. ارجع بعدين.</Empty>}
       </section>
       <section className="card stack">
         <h2>حجوزاتي</h2>

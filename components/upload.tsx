@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import { ASPECTS, CropModal } from "./cropper";
-import { PencilLine, ScanLine, TriangleAlert } from "lucide-react";
+
 
 /* ─────────────────────────────────────────────
  * رفع الملفات: سحب وإفلات + ضغط الصورة في المتصفح + مؤشر تقدّم
@@ -367,16 +367,12 @@ export function PassportDrop(p: Omit<FileDropProps, "kind" | "onUploaded">) {
       {read.status === "reading" ? <div className="nk-notice nk-notice-info" role="status"><div className="nk-notice-title"><span className="spin" aria-hidden /> نقرأ بيانات الجواز…</div></div> : null}
       {read.status === "fail" ? <div className="nk-notice nk-notice-warning" role="status"><div className="nk-notice-body">{read.msg}</div></div> : null}
       {read.status === "ok" ? (
-        <article className="nk-ocr-card" role="status">
-          <header><ScanLine size={20} aria-hidden /><h3>ملخص القراءة التلقائية</h3><span className="nk-ocr-n">{read.filled.length} حقول</span></header>
-          <div className="nk-ocr-chips">{read.filled.map((k) => <span key={k} className={read.unsure.includes(k) ? "is-warn" : undefined}>{LABELS[k] ?? k}</span>)}</div>
-          <div className="nk-ocr-notes">
-            {read.unsure.length ? <p><TriangleAlert size={18} aria-hidden className="is-warn" /><span><b>تحقق بعناية من {read.unsure.map((k) => LABELS[k] ?? k).join("، ")}:</b> قُرئ من نص الصفحة أو ما تطابقت أرقام التحقق في سطر MRZ، فقارنه بالصورة.</span></p> : null}
-            {read.skipped.includes("nationality") ? <p><TriangleAlert size={18} aria-hidden className="is-warn" /><span>الجنسية المقروءة غير متاحة للتقديم حالياً.</span></p> : null}
-            <p><PencilLine size={18} aria-hidden /><span><b>أكمل يدوياً:</b> {[...MANUAL.filter((k) => !read.filled.includes(k)).map((k) => LABELS[k]), "البيانات الإضافية"].join("، ")}.</span></p>
-          </div>
+        <div className="nk-ocr-line" role="status">
+          <span className="nk-ocr-ok" aria-hidden>✓</span>
+          <span>قرأنا {read.filled.length} حقول من الجواز، وعليها علامة ✓. راجع اللي عليها علامة تنبيه، وأكمل الباقي.</span>
+          {read.skipped.includes("nationality") ? <span className="is-warn">الجنسية المقروءة غير متاحة للتقديم حالياً.</span> : null}
           <input type="hidden" name="ocrFields" value={read.filled.join(",")} />
-        </article>
+        </div>
       ) : null}
     </div>
   );

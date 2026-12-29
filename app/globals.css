@@ -1504,3 +1504,51 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
   .fr-row .nk-btn { margin-inline-start: auto; padding-inline: 22px; }
   .fr-row-main { min-width: 0; flex-basis: calc(100% - 30px); }
 }
+
+/* ══ رحلات البواخر بشكل تذكرة طيران ══ */
+.fr-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.fr-list-head h3 { margin: 0; }
+.fr-cur { display: inline-flex; padding: 3px; border-radius: 999px; background: #EDE4D3; gap: 2px; }
+.fr-cur button { border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: #5d6b64; padding: 5px 14px; border-radius: 999px; cursor: pointer; }
+.fr-cur button.on { background: #14231C; color: #F3EBDD; }
+.fr-tk { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: stretch; background: #fff; border: 1px solid #ECE3D2; border-radius: 16px; margin-bottom: 10px; overflow: hidden; transition: box-shadow .15s, border-color .15s; }
+.fr-tk:hover { border-color: #DCCDB0; box-shadow: 0 6px 18px rgba(20,35,28,.07); }
+.fr-tk-date { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 12px 6px; background: color-mix(in srgb, var(--c) 10%, #fff); border-inline-end: 2px dashed #E6DCCA; color: color-mix(in srgb, var(--c) 75%, #000); position: relative; }
+.fr-tk-date b { font-size: 34px; line-height: 1; font-weight: 800; }
+.fr-tk-date span { font-size: 12.5px; font-weight: 700; }
+.fr-tk-main { padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.fr-tk-ship { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; color: #14231C; }
+.fr-tk-ship i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
+.fr-tk-route { display: flex; align-items: center; gap: 10px; font-weight: 700; color: #14231C; font-size: 15px; }
+.fr-tk-line { flex: 1; max-width: 220px; display: flex; align-items: center; justify-content: center; position: relative; color: #1F6B43; }
+.fr-tk-line::before { content: ""; position: absolute; inset-inline: 0; top: 50%; border-top: 2px dotted #BFD9C9; }
+.fr-tk-line svg { position: relative; background: #fff; padding: 0 6px; box-sizing: content-box; transform: scaleX(-1); }
+.fr-tk-note { margin: 0; font-size: 13px; color: var(--ink-muted, #5d6b64); }
+.fr-tk-buy { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 8px; padding: 14px 18px; border-inline-start: 1px solid #F1EADC; min-width: 170px; }
+.fr-tk-price { display: flex; align-items: baseline; gap: 5px; color: #1F6B43; white-space: nowrap; }
+.fr-tk-price b { font-size: 22px; font-weight: 800; }
+.fr-tk-price small { font-size: 12.5px; font-weight: 700; color: #5d6b64; }
+.fr-tk-ask { font-size: 13px; font-weight: 700; color: #8A6520; }
+.fr-tk-closed { font-size: 13px; font-weight: 700; color: #A3ACA7; }
+.fr-tk.is-closed { opacity: .65; }
+.fr-tk .nk-btn { min-width: 96px; justify-content: center; }
+@media (max-width: 640px) {
+  .fr-tk { grid-template-columns: 70px minmax(0, 1fr); }
+  .fr-tk-date b { font-size: 28px; }
+  .fr-tk-main { padding: 12px 12px 6px; }
+  .fr-tk-ship { font-size: 15.5px; }
+  .fr-tk-buy { grid-column: 2; flex-direction: row; align-items: center; justify-content: space-between; border: 0; padding: 4px 12px 12px; min-width: 0; }
+  .fr-tk-date { grid-row: span 2; }
+  .fr-tk-price b { font-size: 19px; }
+}
+
+/* ══ القراءة من الجواز: علامة صح صغيرة جنب كل حقل بدل الملخص ══ */
+.nk-ocr-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--ink-muted); padding: 8px 12px; border-radius: var(--radius-md); background: var(--success-soft); }
+.nk-ocr-line .is-warn { color: var(--warning); font-weight: 700; flex-basis: 100%; }
+.nk-ocr-ok { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--success); color: #fff; font-size: 12px; font-weight: 800; flex: none; }
+.nk-field.is-ocr .nk-label::after { content: "✓"; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; display: inline-grid; place-items: center; vertical-align: middle; background: var(--success); color: #fff; font-size: 11px; font-weight: 800; margin-inline-start: 6px; }
+.nk-field.is-ocr .nk-input { border-color: color-mix(in srgb, var(--success) 45%, var(--line-strong)); }
+.nk-field.is-unsure .nk-label::after { content: "! راجع"; width: auto; height: auto; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--warning-soft); color: var(--warning); font-size: 11px; }
+.nk-field.is-unsure .nk-input { border-color: var(--warning); border-width: 1.5px; background-color: var(--surface); }
+.nk-field.is-todo { padding: 0; margin: 0; background: none; outline: 0; }
+.nk-field.is-todo .nk-input { border: 1.5px dashed var(--gold); background-color: var(--surface-field, #fff); }

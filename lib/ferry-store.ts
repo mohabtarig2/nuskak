@@ -95,12 +95,19 @@ export const savePreferredCur = (userId: string, cur: Cur) =>
 
 /** بيانات التقويم: الرحلات الجاية، و«من» أرخص سعر كبير بالجنيه لهذا العميل */
 export async function calendarData(aud: Audience) {
-  const [rows, fares] = await Promise.all([upcomingSailings({ days: 180 }), faresFor(aud)]);
-  const minOf = (shipId: string) => { const v = fares.filter((f) => f.shipId === shipId && f.category === "ADULT").map((f) => f.sdg!); return v.length ? Math.min(...v) : null; };
+  const [rows, fares, cfg, rates] = await Promise.all([upcomingSailings({ days: 180 }), faresFor(aud), ferryCfg(), currentRates()]);
+  const curs = availableCurs(cfg, rates);
+  // أرخص سعر كبير لكل عبّارة بكل عملة متاحة (التحويل بنفس طريقة الحجز)
+  const minOf = (shipId: string) => {
+    const out: Partial<Record<Cur, number>> = {};
+    for (const c of curs) { const v = fares.filter((f) => f.shipId === shipId && f.category === "ADULT").map((f) => fareIn(f, c, rates)).filter((n): n is number => n !== null); if (v.length) out[c] = Math.min(...v); }
+    return out;
+  };
   const ships = [...new Map(rows.map((r) => [r.ship.id, { id: r.ship.id, name: r.ship.name }])).values()];
   return {
     ships,
-    sailings: rows.map((r) => ({ id: r.id, day: dayKey(r.departAt), shipId: r.shipId, ship: r.ship.name, from: r.fromPort, to: r.toPort, open: sailingBookable(r), note: r.note || r.ship.note, fromPrice: minOf(r.shipId) })),
+    curs,
+    sailings: rows.map((r) => ({ id: r.id, day: dayKey(r.departAt), shipId: r.shipId, ship: r.ship.name, from: r.fromPort, to: r.toPort, open: sailingBookable(r), note: r.note || r.ship.note, prices: minOf(r.shipId) })),
   };
 }
 

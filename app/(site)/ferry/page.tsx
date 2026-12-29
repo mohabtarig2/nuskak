@@ -10,7 +10,7 @@ export const metadata = { title, description, alternates: { canonical: `${siteBa
 
 export default async function FerryPage() {
   const u = await currentUser();
-  const { ships, sailings } = await calendarData(audienceOf(u));
+  const { ships, sailings, curs } = await calendarData(audienceOf(u));
   const customer = !!u?.account && u.account.kind !== "SUPPLIER";
   return (
     <>
@@ -21,7 +21,7 @@ export default async function FerryPage() {
       </div></header>
       <section className="zs-sec"><div className="zs-wrap">
         {sailings.length
-          ? <FerryCalendar sailings={sailings} ships={ships} bookBase="/portal/ferry/book/" loginFirst={!u} noBook={!!u && !customer} />
+          ? <FerryCalendar sailings={sailings} ships={ships} curs={curs} bookBase="/portal/ferry/book/" loginFirst={!u} noBook={!!u && !customer} />
           : <p className="zs-none">ما في رحلات معلنة هسي. شوف <Link href="/blog/umrah-by-sea-from-suakin">دليل السفر بالباخرة</Link>.</p>}
         <p className="caption" style={{ marginTop: 16 }}>المواعيد ممكن تتغير بسبب الطقس أو ظروف التشغيل. <Link href="/blog/umrah-by-sea-from-suakin">تجهّز للسفر بالبحر كيف؟</Link></p>
       </div></section>

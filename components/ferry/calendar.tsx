@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { money } from "@/lib/ferry";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Search, Ship } from "lucide-react";
+import { CUR_LABEL, fmt, type Cur } from "@/lib/ferry";
 import { SearchSelect } from "../search-select";
 import { DatePicker } from "../date-picker";
 
-export type CalSailing = { id: string; day: string; shipId: string; ship: string; from: string; to: string; open: boolean; note: string; fromPrice: number | null };
+export type CalSailing = { id: string; day: string; shipId: string; ship: string; from: string; to: string; open: boolean; note: string; prices: Partial<Record<Cur, number>> };
 const WEEK = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
 // الأسبوع يبدأ بالسبت، زي تقويم اختيار التاريخ
 const HEAD = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
@@ -20,7 +20,11 @@ const labelOf = (k: string) => { const [y, m, d] = k.split("-").map(Number); ret
  * تقويم الرحلات: بحث بالعبّارة والتاريخ، وشهر كامل بألوان العبّارات، والضغط على يوم يعرض رحلاته.
  * loginFirst: الزائر بيدخل أو يسجّل (بالإيميل أو جيميل) ويرجع لصفحة الحجز. noBook: حساب ما بيحجز (أدمن أو مورد)
  */
-export function FerryCalendar({ sailings, ships, bookBase, loginFirst, noBook }: { sailings: CalSailing[]; ships: { id: string; name: string }[]; bookBase: string; loginFirst?: boolean; noBook?: boolean }) {
+export function FerryCalendar({ sailings, ships, curs = ["SDG"], bookBase, loginFirst, noBook }: { sailings: CalSailing[]; ships: { id: string; name: string }[]; curs?: Cur[]; bookBase: string; loginFirst?: boolean; noBook?: boolean }) {
+  // العملة اللي يعرض بيها الأسعار: يختارها الزول وتتحفظ في جهازو
+  const [cur, setCur] = useState<Cur>(curs[0] ?? "SDG");
+  useEffect(() => { const c = localStorage.getItem("nk_fcur") as Cur | null; if (c && curs.includes(c)) setCur(c); }, [curs]);
+  const pickCur = (c: Cur) => { setCur(c); localStorage.setItem("nk_fcur", c); };
   const [ship, setShip] = useState("");
   const [route, setRoute] = useState("");
   const [picked, setPicked] = useState<string>("");
@@ -103,18 +107,39 @@ export function FerryCalendar({ sailings, ships, bookBase, loginFirst, noBook }:
       </div>
 
       <div className="fr-list">
-        <h3>{picked ? `رحلات ${labelOf(picked)}` : `رحلات ${MONTHS[ym.m]}`}{picked ? <button type="button" className="fr-clear" onClick={() => setPicked("")}>اعرض الشهر كله</button> : null}</h3>
-        {list.length ? list.map((s) => (
-          <div key={s.id} className="fr-row">
-            <span className="fr-dot" style={{ background: color(s.shipId) }} />
-            <div className="fr-row-main">
-              <b>{s.ship}</b> <span className="caption">{s.from} ← {s.to}</span>
-              <div className="caption">{labelOf(s.day)}{s.note ? ` · ${s.note}` : ""}</div>
+        <div className="fr-list-head">
+          <h3>{picked ? `رحلات ${labelOf(picked)}` : `رحلات ${MONTHS[ym.m]}`}{picked ? <button type="button" className="fr-clear" onClick={() => setPicked("")}>اعرض الشهر كله</button> : null}</h3>
+          {curs.length > 1 ? (
+            <div className="fr-cur" role="radiogroup" aria-label="عملة الأسعار">
+              {curs.map((c) => <button type="button" key={c} role="radio" aria-checked={cur === c} className={cur === c ? "on" : ""} onClick={() => pickCur(c)}>{CUR_LABEL[c]}</button>)}
             </div>
-            {s.fromPrice !== null ? <span className="fr-price">من {money(s.fromPrice, "SDG")}</span> : null}
-            {!s.open ? <span className="caption">مقفولة</span> : noBook ? null : <Link className="nk-btn nk-btn-primary nk-btn-sm" href={href(s.id)}>احجز</Link>}
-          </div>
-        )) : null}
+          ) : null}
+        </div>
+        {list.length ? list.map((s) => {
+          const [y, m, d] = s.day.split("-").map(Number), price = s.prices[cur];
+          return (
+            <article key={s.id} className={`fr-tk${s.open ? "" : " is-closed"}`} style={{ ["--c" as string]: color(s.shipId) }}>
+              <div className="fr-tk-date">
+                <span>{WEEK[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}</span>
+                <b>{d}</b>
+                <span>{MONTHS[m - 1]}</span>
+              </div>
+              <div className="fr-tk-main">
+                <div className="fr-tk-ship"><i />{s.ship}</div>
+                <div className="fr-tk-route">
+                  <span>{s.from}</span>
+                  <span className="fr-tk-line" aria-hidden><Ship size={15} /></span>
+                  <span>{s.to}</span>
+                </div>
+                {s.note ? <p className="fr-tk-note">{s.note}</p> : null}
+              </div>
+              <div className="fr-tk-buy">
+                {price !== undefined ? <div className="fr-tk-price"><small>من</small><b>{fmt(price)}</b><small>{CUR_LABEL[cur]}</small></div> : <div className="fr-tk-ask">السعر عند الحجز</div>}
+                {!s.open ? <span className="fr-tk-closed">مقفولة</span> : noBook ? null : <Link className="nk-btn nk-btn-primary nk-btn-sm" href={href(s.id)}>احجز</Link>}
+              </div>
+            </article>
+          );
+        }) : null}
         {!picked && !all && month.length > 8 ? <button type="button" className="nk-btn nk-btn-secondary" onClick={() => setAll(true)}>اعرض كل رحلات الشهر ({month.length})</button> : null}
         {list.length ? null : <p className="caption">ما في رحلات {picked ? "في اليوم دا" : "في الشهر دا"} بالبحث دا.</p>}
       </div>
