@@ -207,6 +207,19 @@ async function main() {
     console.log("✓ خدمة البواخر: 4 عبّارات، أسعارها، ورحلات يناير");
   }
 
+  // أسعار البواخر: سعر القروب (الأساس) + 100 ألف للوكيل، و+ 200 ألف للمعتمر والزائر.
+  // الريال والدرهم بيتحولوا من الجنيه بسعر الصرف (السعر اليدوي بيتمسح). مرة واحدة، ومن الأساس الثابت عشان ما تتكرر الزيادة
+  if (!(await db.setting.findUnique({ where: { key: "oneoff.ferryMarkup1" } }))) {
+    const BASE: Record<string, [number, number, number]> = { "بولمان (سرير)": [2280000, 2030000, 1870000], "بولمان (كراسي)": [2080000, 1830000, 1710000], "درجة أولى (غرف)": [2280000, 2030000, 1860000] };
+    const CAT = { ADULT: 0, CHILD: 1, INFANT: 2 } as const;
+    const rows = await db.ferryFare.findMany({ where: { klass: { in: Object.keys(BASE) } } });
+    await db.$transaction([
+      ...rows.map((f) => { const base = BASE[f.klass][CAT[f.category]]; return db.ferryFare.update({ where: { id: f.id }, data: { sdg: base + 100000, publicSdg: base + 200000, manualSar: null, manualAed: null } }); }),
+      db.setting.create({ data: { key: "oneoff.ferryMarkup1", value: { fares: rows.length, at: new Date().toISOString() } } }),
+    ]);
+    console.log(`✓ أسعار البواخر: ${rows.length} سعر (الوكيل +100 ألف، المعتمر +200 ألف)`);
+  }
+
   // أول مسابقة (عمرة رجب) للتجربة: مرة واحدة، وما ترجع لو اتحذفت من الإدارة
   if (!(await db.setting.findUnique({ where: { key: "oneoff.contest1" } }))) {
     await db.$transaction([
