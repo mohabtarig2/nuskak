@@ -19,6 +19,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
   if (u) redirect(contestNext(sp.next) ?? homeFor(u));
   const [regOff, joinOff] = await Promise.all([registerClosed(), joinClosed()]);
   const google = !!(await googleConfig());
+  const partners = `partners@${mailDomain((await getIntegrations()).email.user)}`, subject = "أرغب في الانضمام لزائرون كوكيل";
   return (
     <AuthLayout title="تأشيرة عمرتك تبدأ من هنا" lead="ادخل لحسابك لتقديم الطلبات ومتابعتها حتى تستلم التأشيرة.">
       <div className="stack">
@@ -39,7 +40,9 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
       <hr className="sep" />
       <div className="stack">
         <div><strong>وكالة سفر أو شركة سياحة؟</strong><p className="muted">الحسابات بتتفتح من فريق زائرون بعد التواصل والاتفاق.</p></div>
-        <a className="nk-btn nk-btn-secondary nk-btn-block" href={`mailto:partners@${mailDomain((await getIntegrations()).email.user)}?subject=${encodeURIComponent("أرغب في الانضمام لزائرون كوكيل")}`}>تواصل معنا بالإيميل</a>
+        {/* mailto ما بيفتح حاجة في جهاز ما فيهو برنامج بريد، فالزر بيفتح رسالة في Gmail والعنوان ظاهر تحت للنسخ */}
+        <a className="nk-btn nk-btn-secondary nk-btn-block" target="_blank" rel="noopener" href={`https://mail.google.com/mail/?view=cm&fs=1&to=${partners}&su=${encodeURIComponent(subject)}`}>تواصل معنا بالإيميل</a>
+        <p className="caption" style={{ textAlign: "center" }}>أو راسلنا على <a className="ltr" href={`mailto:${partners}?subject=${encodeURIComponent(subject)}`}>{partners}</a></p>
         {!joinOff ? <p className="muted" style={{ textAlign: "center" }}><Link href="/join">أو سجّل بيانات وكالتك هنا</Link> وحنتواصل معك</p> : null}
       </div>
     </AuthLayout>

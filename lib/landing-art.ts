@@ -185,7 +185,7 @@ p b,p strong{color:inherit}
 .fer-top>svg{flex:none;width:48px;height:48px;padding:9px;border-radius:14px;background:var(--g);color:var(--gold2)}
 .fer-top h3{font-size:21px;font-weight:800;line-height:1.4}
 .fer-top small{color:var(--mut);font-size:13px}
-.fer-route{margin-inline-start:auto;align-self:flex-start;background:#F6E9CF;color:#7A5A1E;font-weight:700;font-size:13px;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.fer-route{margin-inline-start:auto;align-self:flex-start;background:#E4F1E8;color:#1F6B43;font-weight:700;font-size:11.5px;line-height:1.5;padding:2px 9px;border-radius:999px;white-space:nowrap}
 .fer-k{margin:0;display:flex;flex-wrap:wrap;gap:6px}
 .fer-k span{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--mut)}
 .fer-d{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
