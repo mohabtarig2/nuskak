@@ -8,6 +8,8 @@ import { DatePicker } from "../date-picker";
 
 export type CalSailing = { id: string; day: string; shipId: string; ship: string; from: string; to: string; open: boolean; note: string; fromPrice: number | null };
 const WEEK = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+// الأسبوع يبدأ بالسبت، زي تقويم اختيار التاريخ
+const HEAD = ["سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة"];
 const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 const COLORS = ["#1F7A4D", "#8A4FB5", "#B8893B", "#2F6FA8", "#B5523B", "#3E8C8C"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -39,8 +41,12 @@ export function FerryCalendar({ sailings, ships, bookBase, loginFirst }: { saili
     setYm({ y, m: m - 1 });
     setPicked(byDay.has(k) ? k : shown.find((s) => s.day >= k)?.day ?? k);
   }
-  const days = new Date(Date.UTC(ym.y, ym.m + 1, 0)).getUTCDate(), lead = new Date(Date.UTC(ym.y, ym.m, 1)).getUTCDay();
-  const cells = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+  const days = new Date(Date.UTC(ym.y, ym.m + 1, 0)).getUTCDate(), lead = (new Date(Date.UTC(ym.y, ym.m, 1)).getUTCDay() + 1) % 7;
+  const prevDays = new Date(Date.UTC(ym.y, ym.m, 0)).getUTCDate();
+  const total = Math.ceil((lead + days) / 7) * 7;
+  // خانات الشهر الفات والجاي بتظهر باهتة عشان الجدول يكون مستطيل كامل
+  const cells = Array.from({ length: total }, (_, i) => i < lead ? { d: prevDays - lead + i + 1, out: true } : i < lead + days ? { d: i - lead + 1, out: false } : { d: i - lead - days + 1, out: true });
+  const today = new Date().toISOString().slice(0, 10);
   const move = (d: number) => setYm(({ y, m }) => { const t = new Date(Date.UTC(y, m + d, 1)); return { y: t.getUTCFullYear(), m: t.getUTCMonth() }; });
   const month = shown.filter((s) => s.day.startsWith(`${ym.y}-${pad(ym.m + 1)}`));
   // بدون يوم مختار: أول 8 رحلات بس، والباقي بزر (القائمة الكاملة طويلة)
@@ -69,15 +75,27 @@ export function FerryCalendar({ sailings, ships, bookBase, loginFirst }: { saili
           <b>{MONTHS[ym.m]} {ym.y}</b>
           <button type="button" onClick={() => move(1)} aria-label="الشهر الجاي"><ChevronLeft size={18} /></button>
         </div>
+        {ships.length > 1 ? (
+          <div className="fr-legend">
+            {ships.map((s) => (
+              <button type="button" key={s.id} className={ship === s.id ? "on" : ""} aria-pressed={ship === s.id} onClick={() => { setShip(ship === s.id ? "" : s.id); setPicked(""); }}>
+                <i style={{ background: color(s.id) }} />{s.name}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="fr-grid" role="grid">
-          {WEEK.map((w) => <div key={w} className="fr-wd">{w}</div>)}
-          {cells.map((d, i) => {
-            if (d === null) return <div key={`x${i}`} />;
-            const k = keyOf(ym.y, ym.m, d), items = byDay.get(k) ?? [];
+          {HEAD.map((w, i) => <div key={w} className={`fr-wd${i === 0 || i === 6 ? " is-we" : ""}`}>{w}</div>)}
+          {cells.map((c, i) => {
+            if (c.out) return <div key={`x${i}`} className="fr-day is-out" aria-hidden><span className="fr-dn">{c.d}</span></div>;
+            const k = keyOf(ym.y, ym.m, c.d), items = byDay.get(k) ?? [];
+            const cls = `fr-day${items.length ? " has" : ""}${picked === k ? " on" : ""}${k === today ? " is-today" : ""}${k < today ? " is-past" : ""}`;
             return (
-              <button type="button" key={k} className={`fr-day${items.length ? " has" : ""}${picked === k ? " on" : ""}`} disabled={!items.length} onClick={() => setPicked(picked === k ? "" : k)} aria-label={`${labelOf(k)}${items.length ? `: ${items.length} رحلة` : ""}`}>
-                <span className="fr-dn">{d}</span>
-                {items.map((s) => <span key={s.id} className="fr-chip" style={{ background: color(s.shipId) }}>{s.ship}</span>)}
+              <button type="button" key={k} className={cls} disabled={!items.length} onClick={() => setPicked(picked === k ? "" : k)} aria-label={`${labelOf(k)}${items.length ? `: ${items.length} رحلة` : ""}`}>
+                <span className="fr-dn">{c.d}</span>
+                <span className="fr-chips">
+                  {items.map((s) => <span key={s.id} className="fr-chip" style={{ ["--c" as string]: color(s.shipId) }}>{s.ship}</span>)}
+                </span>
               </button>
             );
           })}
