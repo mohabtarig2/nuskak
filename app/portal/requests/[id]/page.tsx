@@ -2,6 +2,8 @@ import Link from "next/link";
 import { AE_FILES, fmtEid, SERVICES } from "@/lib/services";
 import { notFound } from "next/navigation";
 import { can, requireCustomer } from "@/lib/auth";
+import { audienceOf } from "@/lib/ferry-store";
+import { Upsell } from "@/components/upsell";
 import { db } from "@/lib/db";
 import { dateOnly, dateTime, money, reqNo } from "@/lib/format";
 import { customerEvents, FINAL, REOPENABLE, RETURNABLE_FIELDS } from "@/lib/requests";
@@ -148,6 +150,8 @@ export default async function RequestDetail({ params, searchParams }: { params: 
       )}
 
       {r.status !== "draft" && (r.extraFiles.length || r.status !== "cancelled") ? <ExtraFiles id={r.id} rows={r.extraFiles} action={extraFileAction} who="customer" open={r.status !== "cancelled"} /> : null}
+
+      {!["draft", "cancelled", "rejected"].includes(r.status) ? <Upsell after="visa" aud={audienceOf(u)} /> : null}
 
       {canCancel && can(u, "track") ? (
         <ActionBar>

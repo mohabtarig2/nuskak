@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireCustomer } from "@/lib/auth";
+import { can, requireCustomer } from "@/lib/auth";
+import { audienceOf } from "@/lib/ferry-store";
+import { Upsell } from "@/components/upsell";
 import { db } from "@/lib/db";
 import { catLabel, dayLabel, money, stamp, STATUS } from "@/lib/ferry";
 import { cancelHeldAction } from "@/app/actions/ferry";
@@ -44,6 +46,8 @@ export default async function MyFerryBooking({ params, searchParams }: { params:
           <tbody>{b.passengers.map((p) => <tr key={p.id}><td>{p.name}</td><td>{catLabel(p.category)}</td><td dir="ltr">{p.passportNo}</td><td>{money(Number(p.price), b.currency)}</td></tr>)}</tbody>
         </table></div>
       </section>
+
+      {b.status === "PENDING" || b.status === "TICKETED" ? <Upsell after="ferry" aud={audienceOf(u)} canSubmit={can(u, "submit")} /> : null}
 
       {held ? (
         <section className="card stack">

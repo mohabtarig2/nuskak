@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { intlPhone } from "@/lib/phone";
 import { can, requireCustomer } from "@/lib/auth";
+import { audienceOf } from "@/lib/ferry-store";
+import { Upsell } from "@/components/upsell";
 import { db } from "@/lib/db";
 import { balances } from "@/lib/wallet";
 import { dateTime, reqNo } from "@/lib/format";
@@ -27,7 +29,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
     db.notification.count({ where: { accountId: acc.id } }),
     db.visaRequest.groupBy({ by: ["status"], where: scope, _count: true }),
   ]);
-  const gifts = acc.kind === "PILGRIM" ? await openGifts(acc.id) : [];
+  const [gifts, ferryCount] = await Promise.all([acc.kind === "PILGRIM" ? openGifts(acc.id) : [], db.ferryBooking.count({ where: { accountId: acc.id, status: { not: "CANCELLED" } } })]);
   const c = (s: string[]) => counts.filter((x) => s.includes(x.status)).reduce((a, b) => a + b._count, 0);
 
   return (
@@ -50,6 +52,8 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
         <Link className="stat" href="/portal/requests?s=in_progress"><span className="k">قيد الإجراء</span><span className="v">{c(["in_progress", "supplier_returned", "issued"])}</span></Link>
         <Link className="stat" href="/portal/requests?s=approved"><span className="k">مقبولة</span><span className="v" style={{ color: "var(--success)" }}>{c(["approved"])}</span></Link>
       </section>
+
+      <Upsell after="home" aud={audienceOf(u)} hasVisa={counts.length > 0} hasFerry={ferryCount > 0} canSubmit={can(u, "submit")} />
 
       {bals ? (
         <section className="stack">

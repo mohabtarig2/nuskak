@@ -1563,3 +1563,19 @@ form:has(.nk-mode input[value=all]:checked) .nk-matrix { opacity: .45; pointer-e
 .fr-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .fr-stats b { font-size: 24px; font-weight: 800; color: var(--ink); }
 .fr-stats span { font-size: 13px; color: var(--ink-muted); }
+
+/* ══ خدمات تكمّل الرحلة (بعد المعاملة) ══ */
+.nk-upsell { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 18px; background: linear-gradient(135deg, #14231C, #1F3A2C); color: #F3EBDD; }
+.nk-upsell-head h2 { color: #F3EBDD; margin: 0; font-size: 20px; }
+.nk-upsell-head .caption { color: rgba(243,235,221,.75); margin: 4px 0 0; }
+.nk-upsell-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.nk-up-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 14px; background: #FBF7EF; color: #14231C; text-decoration: none; border: 1px solid transparent; transition: transform .15s, border-color .15s; }
+.nk-up-card:hover { transform: translateY(-2px); border-color: #D9B36A; text-decoration: none; }
+.nk-up-card b { font-size: 16px; font-weight: 800; }
+.nk-up-card .caption { color: #5d6b64; }
+.nk-up-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #E4F1E8; color: #1F6B43; }
+.nk-up-card.is-ferry .nk-up-ico { background: #E3EEF8; color: #2F6FA8; }
+.nk-up-card.is-visa .nk-up-ico { background: #FBF0DA; color: #8A6520; }
+.nk-up-price { color: #1F6B43; font-size: 13px; font-weight: 700; }
+.nk-up-price b { font-size: 18px; }
+.nk-up-go { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; color: #1F6B43; }
